@@ -9,7 +9,12 @@ namespace PosTouch.App.Servizi
         private static bool _occupato;
 
         /// <summary>Restituisce false se la navigazione non è avvenuta (un'altra era in corso o errore).</summary>
-        public static Task<bool> Apri(Page da, Func<Page> crea) => Esegui(() => da.Navigation.PushAsync(crea(), animated: false));
+        public static Task<bool> Apri(Page da, Func<Page> crea) => Esegui(() =>
+        {
+            var pagina = crea();
+            (pagina as Controlli.PaginaPos)?.Prepara();   // tema pronto prima di andare a schermo: un solo disegno
+            return da.Navigation.PushAsync(pagina, animated: false);
+        });
 
         /// <summary>Restituisce false se la pagina non è stata chiusa (un'altra navigazione era in corso o errore).</summary>
         public static Task<bool> Chiudi(Page pagina) => Esegui(() => pagina.Navigation.PopAsync(animated: false));

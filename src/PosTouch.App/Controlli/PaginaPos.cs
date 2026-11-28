@@ -40,9 +40,13 @@ namespace PosTouch.App.Controlli
         protected virtual bool TemaPagina => true;
         private bool _temaApplicato;
 
-        protected override void OnAppearing()
+        /// <summary>
+        /// Colori del tema e spunte toccabili, PRIMA che la pagina vada a schermo (Navigazione.Apri).
+        /// Prima si faceva quando la pagina era già visibile: si vedeva disegnata due volte (colori di base, poi del
+        /// tema) e il passaggio tra le schermate risultava scattoso.
+        /// </summary>
+        internal void Prepara()
         {
-            base.OnAppearing();
             if (TemaPagina && !_temaApplicato)
             {
                 _temaApplicato = true;
@@ -53,11 +57,19 @@ namespace PosTouch.App.Controlli
                     try { if (!DentroFinestra(e.Element)) StilePagine.Adatta(e.Element); } catch { }
                 };
             }
+            if (!_spunteFatte)
+            {
+                _spunteFatte = true;
+                RendiSpunteToccabili(Content);
+            }
+        }
+
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            Prepara();   // pagine aperte senza Navigazione.Apri (la prima): come prima
             Servizi.TastieraSchermo.Cambiata += OnTastiera;
             OnTastiera();
-            if (_spunteFatte) return;
-            _spunteFatte = true;
-            RendiSpunteToccabili(Content);
         }
 
         protected override void OnDisappearing()
