@@ -72,8 +72,8 @@ namespace PosTouch.App.Pagine
                 var t = _sessione.Tavolo;
                 colore = TavoliPage.ColoreDi(t.SalaId);
                 var parti = new List<string>();
-                if (_sessione.IsAsporto) titolo = TitoloAsporto(parti, nuovo);
                 BtnFoglioConsegna.IsVisible = _sessione.IsAsporto && t.Asporto?.Consegna == true;
+                if (_sessione.IsAsporto) titolo = TitoloAsporto(parti, nuovo);
                 else if (_sessione.IsContoCliente) titolo = nuovo ? $"Conto {_sessione.NomeTavolo}" : $"👤 {_sessione.NomeTavolo.ToUpperInvariant()}";
                 else
                 {
