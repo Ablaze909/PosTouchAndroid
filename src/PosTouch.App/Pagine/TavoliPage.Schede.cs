@@ -57,7 +57,7 @@ namespace PosTouch.App.Pagine
 
         private static string Pallino(Sala sala, List<TavoloAperto> aperti)
         {
-            if (sala.Id == ConfigSale.SalaAsporto) return aperti.Any(t => t.SalaId == sala.Id && t.Occupato) ? "🟢 " : "";
+            if (sala.Id == ConfigSale.SalaAsporto) return "";   // l'asporto non è "pieno" o "libero": niente pallino
             int tot = Math.Max(1, sala.NumeroTavoli);
             int occupati = aperti.Count(t => t.SalaId == sala.Id && t.Occupato
                                              && t.Numero >= sala.NumeroIniziale && t.Numero < sala.NumeroIniziale + tot);

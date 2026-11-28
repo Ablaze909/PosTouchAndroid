@@ -26,7 +26,7 @@ namespace PosTouch.App.Pagine
         private string _firmaAsporto;
 
         // filtri ricordati finché l'app è aperta
-        private static bool _perNome;
+        private static int _ordine;          // 0 orario, 1 nome, 2 numero
         private static int _giorno;          // 0 oggi, 1 domani, 2 tutti
         private static bool _mostraPagati = true;
 
@@ -66,7 +66,7 @@ namespace PosTouch.App.Pagine
         private void DisegnaFiltri()
         {
             _filtriAsporto.Children.Clear();
-            _filtriAsporto.Add(Segmento(new[] { "ORARIO", "NOME" }, _perNome ? 1 : 0, i => _perNome = i == 1));
+            _filtriAsporto.Add(Segmento(new[] { "ORARIO", "NOME", "N°" }, _ordine, i => _ordine = i));
             _filtriAsporto.Add(Segmento(new[] { "OGGI", "DOMANI", "TUTTI" }, _giorno, i => _giorno = i));
             var pagati = Ui.Tasto("✓ PAGATI", _mostraPagati ? "#546E7A" : "#FFFFFF", _mostraPagati ? "#FFFFFF" : "#546E7A", 13, 8, altezza: 34);
             pagati.BorderColor = Ui.C("#B0BEC5"); pagati.BorderWidth = 1; pagati.Padding = new Thickness(12, 0);
@@ -151,9 +151,10 @@ namespace PosTouch.App.Pagine
                     });
             }
             // senza orario (cliente a fine ordine) in fondo; i pagati dopo gli aperti a parità di ordine
-            return (_perNome
-                    ? l.OrderBy(v => v.Pagato).ThenBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Orario ?? DateTime.MaxValue)
-                    : l.OrderBy(v => v.Pagato).ThenBy(v => v.Orario ?? DateTime.MaxValue).ThenBy(v => v.Numero)).ToList();
+            var aperti = l.OrderBy(v => v.Pagato);
+            return (_ordine == 1 ? aperti.ThenBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Orario ?? DateTime.MaxValue)
+                    : _ordine == 2 ? aperti.ThenBy(v => v.Numero)
+                    : aperti.ThenBy(v => v.Orario ?? DateTime.MaxValue).ThenBy(v => v.Numero)).ToList();
         }
 
         private void CostruisciAsporto()
@@ -161,7 +162,7 @@ namespace PosTouch.App.Pagine
             var voci = VociAsporto();
             bool consegne = CfgAsporto.AbilitaConsegna || voci.Any(v => v.Consegna);
             // ogni 10 s: si ridisegna solo se cambia qualcosa
-            string firma = $"{consegne}|{_perNome}|{_giorno}|{_mostraPagati}|" + string.Join(";", voci.Select(v =>
+            string firma = $"{consegne}|{_ordine}|{_giorno}|{_mostraPagati}|" + string.Join(";", voci.Select(v =>
                 $"{v.TavoloId}:{v.Consegna}:{v.Orario:HHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.Pagato}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
             int ritiri = voci.Count(v => !v.Consegna && !v.Pagato), cons = voci.Count(v => v.Consegna && !v.Pagato);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
@@ -194,15 +195,23 @@ namespace PosTouch.App.Pagine
             string colore = v.Consegna ? ColoreConsegna : ColoreRitiro;
             var g = new Grid
             {
-                ColumnDefinitions = { new(new GridLength(6)), new(new GridLength(70)), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
+                ColumnDefinitions = { new(new GridLength(6)), new(new GridLength(50)), new(new GridLength(66)), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
                 ColumnSpacing = 10, HeightRequest = 56
             };
             g.Add(new BoxView { Color = Ui.C(colore) }, 0, 0);
+            // numero dell'ordine ben visibile: è quello che si dice al cliente e che si cerca per riaprirlo
+            g.Add(new Border
+            {
+                BackgroundColor = Ui.C(colore), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 },
+                WidthRequest = 46, HeightRequest = 40, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(6, 0, 0, 0),
+                Content = new Label { Text = v.Numero.ToString(), FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Colors.White,
+                                      HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
+            }, 1, 0);
             g.Add(new Label
             {
-                Text = v.Orario?.ToString("HH:mm") ?? "--:--", FontSize = 20, FontAttributes = FontAttributes.Bold,
+                Text = v.Orario?.ToString("HH:mm") ?? "--:--", FontSize = 19, FontAttributes = FontAttributes.Bold,
                 TextColor = Ui.C(v.Orario.HasValue ? "#263238" : "#EF6C00"), VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Center
-            }, 1, 0);
+            }, 2, 0);
             var testi = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 0 };
             testi.Add(new Label
             {
@@ -210,22 +219,21 @@ namespace PosTouch.App.Pagine
                 {
                     Spans =
                     {
-                        new Span { Text = v.Nome.ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238") },
-                        new Span { Text = $"   n° {v.Numero}", FontSize = 12, TextColor = Ui.C("#78909C") }
+                        new Span { Text = v.Nome.ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238") }
                     }
                 },
                 LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1
             });
             if (!string.IsNullOrWhiteSpace(v.Sotto))
                 testi.Add(new Label { Text = v.Sotto, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 });
-            g.Add(testi, 2, 0);
+            g.Add(testi, 3, 0);
             var stato = Stato(v);
-            if (stato != null) g.Add(stato, 3, 0);
+            if (stato != null) g.Add(stato, 4, 0);
             g.Add(new Label
             {
                 Text = $"€ {v.TotaleCent / 100m:N2}", FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"),
                 VerticalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 12, 0)
-            }, 4, 0);
+            }, 5, 0);
 
             var b = new Border
             {
