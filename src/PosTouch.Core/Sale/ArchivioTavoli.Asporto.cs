@@ -263,6 +263,17 @@ namespace PosTouch.Core.Sale
             }
         }
 
+        public int ContaClienti()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "SELECT COUNT(*) FROM Clienti";
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
         public void EliminaCliente(long id)
         {
             lock (_lock)

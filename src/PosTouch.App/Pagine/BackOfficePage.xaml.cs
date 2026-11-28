@@ -51,6 +51,7 @@ namespace PosTouch.App.Pagine
         {
             base.OnAppearing();
             SchedaOperatori.IsVisible = ContestoCassa.Impostazioni.AbilitaGestioneOperatori;
+            SchedaClienti.IsVisible = ContestoCassa.Impostazioni.Sale?.Asporto?.Abilita == true;
             Ricarica();
         }
 
@@ -92,6 +93,9 @@ namespace PosTouch.App.Pagine
         // ══════════════ schede ══════════════
 
         private async void OnSchedaVarianti(object sender, TappedEventArgs e) => await Navigazione.Apri(this, () => new VariantiPage());
+
+        /// <summary>📇 CLIENTI: archivio clienti dell'asporto (correggere ed eliminare le schede).</summary>
+        private async void OnSchedaClienti(object sender, TappedEventArgs e) => await Navigazione.Apri(this, () => new ClientiPage());
 
         /// <summary>👥 OPERATORI: creazione/modifica operatori, PIN e permessi. Anche chi ha il Back office deve dare il PIN amministratore.</summary>
         private async void OnSchedaOperatori(object sender, TappedEventArgs e)

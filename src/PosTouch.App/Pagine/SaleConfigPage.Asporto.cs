@@ -77,6 +77,16 @@ namespace PosTouch.App.Pagine
                     Spunta("Dati del cliente in comanda (l'orario si stampa sempre)", a.ClienteInComanda, x => a.ClienteInComanda = x),
                     Spunta("Nome del cliente in doppia larghezza sulla comanda", a.ClienteDoppiaLarghezza, x => a.ClienteDoppiaLarghezza = x),
                     Spunta("Dati del cliente su conto e preconto", a.ClienteSuConto, x => a.ClienteSuConto = x),
+                    Spunta("Avvisa la cucina se cambiano orario o cliente dopo la comanda (stampa VARIAZIONE)", a.AvvisaVariazioni, x => a.AvvisaVariazioni = x),
+                    new HorizontalStackLayout
+                    {
+                        Spacing = 10, Margin = new Thickness(0, 6, 0, 0),
+                        Children =
+                        {
+                            new Label { Text = "Aggiunte e variazioni:", FontSize = 15, VerticalOptions = LayoutOptions.Center },
+                            InBox(Scelta("Aggiunte e variazioni", new[] { "Stampa solo le novità", "Ristampa l'ordine completo" }, a.OrdineCompleto ? 1 : 0, i => a.OrdineCompleto = i == 1, 1))
+                        }
+                    },
                     Ui.Testo("Le stampanti dell'asporto si scelgono in IMPOSTAZIONI → STAMPE, pagina \"Asporto\" (con le impostazioni per sala), come per le sale.", 13, "#999999")
                 }
             }));

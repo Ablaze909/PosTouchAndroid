@@ -36,6 +36,10 @@ namespace PosTouch.Core.Configurazione
         public bool ClienteDoppiaLarghezza { get; set; }
         /// <summary>Dati del cliente su conto e preconto.</summary>
         public bool ClienteSuConto { get; set; } = true;
+        /// <summary>Orario o cliente cambiati dopo la comanda: stampa la VARIAZIONE ai reparti che hanno già ricevuto l'ordine.</summary>
+        public bool AvvisaVariazioni { get; set; } = true;
+        /// <summary>Aggiunte e variazioni: false = solo le novità, true = l'ordine completo del reparto (comanda sostitutiva).</summary>
+        public bool OrdineCompleto { get; set; }
         /// <summary>Campi della scheda cliente: chiave → <see cref="ModoCampo"/>.</summary>
         public Dictionary<string, int> Campi { get; set; } = new Dictionary<string, int>();
 

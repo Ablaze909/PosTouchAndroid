@@ -27,6 +27,10 @@ namespace PosTouch.Core.Stampa
         public DateTime Quando { get; set; } = DateTime.Now;
         /// <summary>Ordine da asporto: tipo, orario e dati del cliente in testa (null = tavolo normale o dati nascosti).</summary>
         public DatiAsporto Asporto { get; set; }
+        /// <summary>Asporto con "ordine completo": articoli già mandati, stampati prima delle aggiunte (null = solo le novità).</summary>
+        public List<RigaScontrino> Precedenti { get; set; }
+        /// <summary>Variazione dell'ordine (orario/cliente cambiati): righe che descrivono cosa è cambiato.</summary>
+        public List<string> Variazioni { get; set; }
         /// <summary>Nome del cliente dell'asporto in doppia larghezza.</summary>
         public bool ClienteGrande { get; set; }
         /// <summary>Operatore del turno (vuoto = gestione operatori spenta).</summary>
@@ -98,7 +102,13 @@ namespace PosTouch.Core.Stampa
             string op = string.IsNullOrEmpty(d.Operatore) ? "" : $"Op: {d.Operatore}";
             if (d.Progressivo > 0 || op.Length > 0) p.Testo(EscPos.DueColonne(d.Progressivo > 0 ? $"Com.{d.Progressivo}" : "", op));
 
-            if (d.Riordino)
+            if (d.Precedenti != null && d.Precedenti.Count > 0)
+            {
+                p.Centro().Grassetto(true).DoppiaDimensione().Inverso(true)
+                 .Testo(" ORDINE COMPLETO ")
+                 .Inverso(false).Normale().Testo("(sostituisce la comanda precedente)").Grassetto(false).Sinistra();
+            }
+            else if (d.Riordino)
             {
                 p.Centro().Grassetto(true).DoppiaDimensione().Inverso(true)
                  .Testo(" *** RIORDINO *** ")
@@ -149,6 +159,17 @@ namespace PosTouch.Core.Stampa
             }
             else
             {
+                if (d.Precedenti != null && d.Precedenti.Count > 0)
+                {
+                    // ordine completo: prima quello già mandato, poi le aggiunte ben separate
+                    foreach (var r in accorpa ? Accorpa(d.Precedenti) : Esplodi(d.Precedenti))
+                    {
+                        p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
+                        Varianti(p, r, stileVariante);
+                    }
+                    if (d.Righe.Count > 0)
+                        p.Normale().Grassetto(true).Centro().Testo("+++++ AGGIUNTI +++++").Grassetto(false).Sinistra();
+                }
                 foreach (var r in accorpa ? Accorpa(d.Righe) : Esplodi(d.Righe))
                 {
                     p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
@@ -165,8 +186,41 @@ namespace PosTouch.Core.Stampa
             }
 
             p.Normale().Testo(Trattini);
-            p.Grassetto(true).Testo($"Pezzi: {Pezzi(d.Righe)}").Grassetto(false);
+            p.Grassetto(true).Testo($"Pezzi: {Pezzi(d.Righe.Concat(d.Precedenti ?? new List<RigaScontrino>()))}").Grassetto(false);
             return p.Byte();   // salto righe, cicalino e taglio: Finitura (parametri dell'uscita)
+        }
+
+        // ══════════════ VARIAZIONE (asporto: orario o cliente cambiati dopo la comanda) ══════════════
+
+        /// <summary>
+        /// Avviso alla cucina: "VARIAZIONE", cosa è cambiato, i dati nuovi dell'ordine e (con "ordine completo")
+        /// gli articoli già mandati a questo reparto.
+        /// </summary>
+        public static byte[] Variazione(DatiComanda d, int stileProdotto, bool accorpa, int stileVariante = 5)
+        {
+            var p = new EscPos();
+            p.Normale().Sinistra();
+            p.Testo(EscPos.DueColonne(d.NomeCentro.ToUpperInvariant(), d.Quando.ToString("dd/MM/yy HH:mm", It)));
+            if (!string.IsNullOrEmpty(d.Operatore)) p.Testo($"Op: {d.Operatore}");
+            p.Centro().Grassetto(true).DoppiaDimensione().Inverso(true).Testo(" VARIAZIONE ").Inverso(false).Normale().Grassetto(false).Sinistra();
+            p.Normale().Testo(Trattini);
+            p.Centro().Grassetto(true).DoppiaDimensione().Testo(Tavolo(d)).Normale().Grassetto(false);
+            TestaAsporto(p, d);
+            p.Sinistra().Testo(Trattini);
+            if (d.Variazioni != null)
+                foreach (var v in d.Variazioni) p.Grassetto(true).DoppiaAltezza().Testo(v).Normale().Grassetto(false);
+            if (d.Righe != null && d.Righe.Count > 0)
+            {
+                p.Normale().Testo(Trattini);
+                foreach (var r in accorpa ? Accorpa(d.Righe) : Esplodi(d.Righe))
+                {
+                    p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
+                    Varianti(p, r, stileVariante);
+                }
+                p.Normale().Testo(Trattini);
+                p.Grassetto(true).Testo($"Pezzi: {Pezzi(d.Righe)}").Grassetto(false);
+            }
+            return p.Byte();
         }
 
         // ══════════════ TICKET ELIMINACODE (comanda da banco) ══════════════

@@ -248,7 +248,7 @@ namespace PosTouch.App.Pagine
                 if (v.Pagato) await AnteprimaAsportoAsync(v);
                 else await ApriAsportoAsync(v.Numero);
             });
-            Ui.TenutoPremuto(b, () => _ = AnteprimaAsportoAsync(v));
+            Ui.TenutoPremuto(b, () => _ = MenuAsportoAsync(v));
             return b;
         }
 
@@ -305,6 +305,48 @@ namespace PosTouch.App.Pagine
             string tipo = v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO";
             string ora = v.Orario.HasValue ? $" · ORE {v.Orario:HH:mm}" : "";
             await MessaggioBox.Info($"{tipo} N° {v.Numero}{ora}\n{v.Nome.ToUpperInvariant()}", string.Join("\n", righe));
+        }
+
+        /// <summary>Dito tenuto su un ordine aperto: vedi ordine, scheda cliente (o salva come cliente), cambia cliente e orario.</summary>
+        private async Task MenuAsportoAsync(VoceAsporto v)
+        {
+            if (v.Pagato || v.Tavolo == null) { await AnteprimaAsportoAsync(v); return; }
+            var a = v.Tavolo.Asporto ?? new DatiAsporto();
+            Cliente c = null;
+            if (a.ClienteId > 0) { try { c = ContestoCassa.Tavoli.LeggiCliente(a.ClienteId); } catch { c = null; } }
+            var voci = new List<string> { "📋 VEDI ORDINE", c != null ? "✏️ SCHEDA CLIENTE" : "💾 SALVA COME CLIENTE", "🕒 CAMBIA CLIENTE O ORARIO" };
+            int scelta = await SceltaBox.Testi($"ORDINE N° {v.Numero}\n{v.Nome.ToUpperInvariant()}", voci, 1);
+            if (scelta == 0) { await AnteprimaAsportoAsync(v); return; }
+            DatiAsporto dati;
+            if (scelta == 1)
+            {
+                // la scheda corretta (o creata dal "solo nome") aggiorna anche questo ordine
+                var base_ = c ?? new Cliente { Nome = a.Nome, Telefono = a.Telefono, Via = a.Indirizzo, Note = a.NotaCliente };
+                var salvato = await ClienteBox.Mostra(base_, a.Consegna, salva: true);
+                if (salvato == null) return;
+                dati = a.Copia();
+                string dettagli = dati.Dettagli;
+                dati.DaCliente(salvato);
+                if (c == null && string.IsNullOrEmpty(dati.Dettagli)) dati.Dettagli = dettagli;
+            }
+            else if (scelta == 2)
+            {
+                dati = await AsportoBox.Chiedi(a, v.TavoloId);
+                if (dati == null) return;
+            }
+            else return;
+            try
+            {
+                var s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, v.Numero);
+                var esito = s.ImpostaAsporto(dati);
+                if (esito.Avvisi.Count > 0) await MessaggioBox.Avviso("⚠️ COMANDE", string.Join("\n\n", esito.Avvisi));
+            }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Modifica ordine asporto: {ex}");
+                await MessaggioBox.Errore("ASPORTO", $"Ordine NON aggiornato:\n{ex.Message}");
+            }
+            RinfrescaAsporto();
         }
 
         private Task ApriAsportoAsync(int numero)

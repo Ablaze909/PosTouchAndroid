@@ -43,7 +43,8 @@ namespace PosTouch.App.Pagine
             var s = _sessione;
             var dati = await AsportoBox.Chiedi(s.Tavolo.Asporto, s.Tavolo.Id);
             if (dati == null || !ReferenceEquals(s, _sessione)) return false;
-            try { s.ImpostaAsporto(dati); }
+            EsitoTavolo esito;
+            try { esito = s.ImpostaAsporto(dati); }
             catch (Exception ex)
             {
                 LogManager.Error($"Dati asporto non salvati: {ex}");
@@ -51,6 +52,7 @@ namespace PosTouch.App.Pagine
                 return false;
             }
             AggiornaPosto();
+            await MostraAvvisiAsync(esito);   // variazione senza stampante
             return true;
         }
 

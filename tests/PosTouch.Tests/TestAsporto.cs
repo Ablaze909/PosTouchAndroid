@@ -61,6 +61,23 @@ namespace PosTouch.Tests
             d.Asporto.Orario = giorno.AddDays(1).AddHours(20);
             testo = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(d, 8, 4, 0, true));
             Ok(testo.Contains("29/11 ORE 20:00"), "ordine per domani: data accanto all'ora");
+
+            // variazioni e ordine completo
+            var prima = new DatiAsporto { Orario = giorno.AddHours(20), Nome = "ROSSI", Indirizzo = "Via A 1", Completo = true };
+            var dopo = prima.Copia(); dopo.Orario = giorno.AddHours(20).AddMinutes(30);
+            var diff = SessioneTavolo.Differenze(prima, dopo);
+            Ok(diff.Count == 1 && diff[0] == "ORE 20:00 -> 20:30", "variazione: orario cambiato");
+            dopo.Indirizzo = "Via B 2";
+            Ok(SessioneTavolo.Differenze(prima, dopo).Contains("NUOVO INDIRIZZO"), "variazione: indirizzo cambiato");
+            Uguale(0, SessioneTavolo.Differenze(prima, prima.Copia()).Count, "nessuna differenza: nessuna variazione");
+            d.Variazioni = diff;
+            testo = System.Text.Encoding.Latin1.GetString(LayoutComanda.Variazione(d, 8, true));
+            Ok(testo.Contains("VARIAZIONE") && testo.Contains("ORE 20:00 -> 20:30") && testo.Contains("MARGHERITA"), "stampa della variazione con l'ordine");
+            d.Variazioni = null;
+            d.Precedenti = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "DIAVOLA", Quantita = 1, PrezzoCentesimi = 700, CentroProduzioneId = 1 } };
+            testo = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(d, 8, 4, 0, true));
+            Ok(testo.Contains("ORDINE COMPLETO") && testo.IndexOf("DIAVOLA") < testo.IndexOf("AGGIUNTI") && testo.IndexOf("AGGIUNTI") < testo.IndexOf("MARGHERITA") && testo.Contains("Pezzi: 3"),
+               "ordine completo: prima il già mandato, poi le aggiunte, pezzi totali");
         }
 
         /// <summary>Con SQLite vero: numeri che saltano gli aperti, registro che resta dopo il pagamento, ricerca clienti.</summary>

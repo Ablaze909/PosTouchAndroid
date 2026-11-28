@@ -64,7 +64,10 @@ namespace PosTouch.Core.Sale
                     NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala,
                     Progressivo = progressivo, Coperti = coperti, Riordino = riordino,
                     Righe = g.ToList(), AltriCentri = altri, FlussoPortate = FlussoCentro(g.Key, flusso, righe),
-                    Asporto = DatiAsportoStampa, ClienteGrande = Cfg.Asporto.ClienteDoppiaLarghezza
+                    Asporto = DatiAsportoStampa, ClienteGrande = Cfg.Asporto.ClienteDoppiaLarghezza,
+                    // asporto con "ordine completo": il reparto riceve di nuovo anche quello che aveva già, poi le aggiunte
+                    Precedenti = IsAsporto && riordino && Cfg.Asporto.OrdineCompleto
+                        ? righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && r.CentroProduzioneId == g.Key).ToList() : null
                 };
                 stampe.Add(new JobStampa
                 {
@@ -166,6 +169,51 @@ namespace PosTouch.Core.Sale
         /// <summary>Testa asporto della comanda: orario sempre, dati del cliente solo se l'opzione è accesa (null se non è asporto).</summary>
         private DatiAsporto DatiAsportoStampa => !IsAsporto || Tavolo.Asporto == null ? null
             : Cfg.Asporto.ClienteInComanda ? Tavolo.Asporto : new DatiAsporto { Consegna = Tavolo.Asporto.Consegna, Orario = Tavolo.Asporto.Orario, NotaOrdine = Tavolo.Asporto.NotaOrdine };
+
+        // ══════════════ VARIAZIONE ASPORTO ══════════════
+
+        /// <summary>Cosa è cambiato tra i dati vecchi e i nuovi (vuoto = niente che interessi la cucina).</summary>
+        public static List<string> Differenze(DatiAsporto prima, DatiAsporto dopo)
+        {
+            var l = new List<string>();
+            if (prima == null || dopo == null) return l;
+            string Ora(DatiAsporto a) => a.Orario.HasValue ? a.Orario.Value.ToString("HH:mm") : "--:--";
+            if (prima.Consegna != dopo.Consegna) l.Add($"{prima.Tipo} -> {dopo.Tipo}");
+            if (prima.Orario != dopo.Orario) l.Add($"ORE {Ora(prima)} -> {Ora(dopo)}");
+            if (!Uguale(prima.Nome, dopo.Nome)) l.Add("NUOVO CLIENTE");
+            else if (!Uguale(prima.Indirizzo, dopo.Indirizzo) || !Uguale(prima.Dettagli, dopo.Dettagli)) l.Add("NUOVO INDIRIZZO");
+            if (!Uguale(prima.NotaOrdine, dopo.NotaOrdine)) l.Add("NOTA CAMBIATA");
+            return l;
+        }
+
+        private static bool Uguale(string a, string b) => string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Una VARIAZIONE per ogni reparto che ha già ricevuto articoli di questo ordine.</summary>
+        private List<JobStampa> PreparaVariazioni(List<string> differenze, EsitoTavolo esito)
+        {
+            var stampe = new List<JobStampa>();
+            var mandate = Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && r.CentroProduzioneId > 0).GroupBy(r => r.CentroProduzioneId);
+            foreach (var g in mandate)
+            {
+                var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
+                string nomeCentro = Stampe.NomeUscita(g.Key);
+                if (st == null) { esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, variazione NON stampata."); continue; }
+                var dati = new DatiComanda
+                {
+                    NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala, Asporto = DatiAsportoStampa,
+                    ClienteGrande = Cfg.Asporto.ClienteDoppiaLarghezza, Variazioni = differenze,
+                    Righe = Cfg.Asporto.OrdineCompleto ? g.ToList() : new List<RigaScontrino>()
+                };
+                stampe.Add(new JobStampa
+                {
+                    Tipo = TipoJob.Comanda, Descrizione = $"VARIAZIONE {Titolo} → {nomeCentro}",
+                    Stampante = nomeCentro, IP = st.IP, Porta = st.Porta, ControlloStato = st.ControlloStato,
+                    Dati = Finitura.Applica(LayoutComanda.Variazione(dati, Cfg.StileComandaProdotto, Cfg.AccorpaStampaComanda, Cfg.StileComandaVariante), st, Cfg.CicalinoComande)
+                });
+            }
+            LogManager.Info($"VARIAZIONE {Titolo}: {string.Join(", ", differenze)} ({stampe.Count} stampe)");
+            return stampe;
+        }
 
         // ══════════════ STORNO ══════════════
 
