@@ -41,6 +41,13 @@ namespace PosTouch.Core.Sale
             UltimoVai.HasValue && (!UltimoOrdine.HasValue || UltimoVai >= UltimoOrdine) ? ("VAI", UltimoVai.Value)
             : UltimoOrdine.HasValue ? ("ORD", UltimoOrdine.Value) : null;
 
+        /// <summary>Ordine da asporto (sala <see cref="Configurazione.ConfigSale.SalaAsporto"/>): cliente, tipo e orario. null negli altri tavoli.</summary>
+        public DatiAsporto Asporto { get; set; }
+        /// <summary>Si sta chiudendo perché pagato: l'ordine da asporto resta nel registro della giornata (non si cancella).</summary>
+        public bool PagatoOra { get; set; }
+        /// <summary>Righe del documento pagato, per il riepilogo dell'ordine da asporto già incassato.</summary>
+        public string RiepilogoPagato { get; set; }
+
         internal static DateTime? LeggiData(string s) => !string.IsNullOrEmpty(s) && DateTime.TryParse(s, out var d) ? d : null;
         internal static string ScriviData(DateTime? d) => d?.ToString("yyyy-MM-dd HH:mm:ss") ?? "";
     }

@@ -17,11 +17,13 @@ namespace PosTouch.App.Pagine
         private static readonly string[] ColoriSale = { "#00897B", "#E07A5F", "#7CB342" };   // teal, corallo, lime (PC)
         public const string ColoreBanco = "#37474F";
         public const string ColoreConti = "#1E88E5";
+        public const string ColoreAsporto = "#8D6E63";
 
         /// <summary>Colore di una sala come la sua scheda (Banco antracite, conti azzurro): lo usa anche la vendita per dire "dove sei".</summary>
         public static string ColoreDi(int salaId)
         {
             if (salaId == ConfigSale.SalaConti) return ColoreConti;
+            if (salaId == ConfigSale.SalaAsporto) return ColoreAsporto;
             var sale = ContestoCassa.Impostazioni.Sale.Sale;
             int i = sale.FindIndex(s => s.Id == salaId);
             return i < 0 ? ColoreBanco : ColoriSale[i % ColoriSale.Length];
@@ -40,6 +42,8 @@ namespace PosTouch.App.Pagine
         private static int _ultimaSala;
         private bool _apertura;
         private IDispatcherTimer _aggiorna;
+        private View _legenda;
+        private ScrollView _scrollGriglia;
 
         private ConfigSale Cfg => ContestoCassa.Impostazioni.Sale;
 
@@ -55,13 +59,18 @@ namespace PosTouch.App.Pagine
 
             var infoBar = new Grid { BackgroundColor = Ui.C("#ECEFF1"), Padding = new Thickness(12, 4), ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12 };
             infoBar.Add(_info, 0, 0);
-            infoBar.Add(Legenda(), 1, 0);
+            _legenda = Legenda();
+            infoBar.Add(_legenda, 1, 0);
+            infoBar.Add(_filtriAsporto, 1, 0);
 
             var radice = new Grid { RowDefinitions = { new(new GridLength(48)), new(GridLength.Auto), new(GridLength.Star) } };
             radice.Add(testa, 0, 0);
             radice.Add(infoBar, 0, 1);
-            radice.Add(new ScrollView { Content = _griglia, Margin = new Thickness(10, 6, 10, 10) }, 0, 2);
+            _scrollGriglia = new ScrollView { Content = _griglia, Margin = new Thickness(10, 6, 10, 10) };
+            radice.Add(_scrollGriglia, 0, 2);
+            radice.Add(_vistaAsporto, 0, 2);
             Content = radice;
+            PreparaAsporto();
 
             var sale = Sale();
             _salaCorrente = sale.Any(x => x.Id == _ultimaSala) ? _ultimaSala : sale.FirstOrDefault()?.Id ?? 0;

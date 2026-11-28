@@ -56,7 +56,7 @@ namespace PosTouch.Core.Conti
 
         /// <param name="salaId">Sala del conto (Banco = <see cref="ConfigStampe.SalaBanco"/>): decide la stampante PRECONTI.</param>
         /// <param name="eliminacode">Comanda da banco: numero stampato sul conto (0 = nessuno).</param>
-        public async Task<EsitoConto> StampaAsync(List<RigaScontrino> righe, int salaId = ConfigStampe.SalaBanco, int eliminacode = 0)
+        public async Task<EsitoConto> StampaAsync(List<RigaScontrino> righe, int salaId = ConfigStampe.SalaBanco, int eliminacode = 0, IList<string> cliente = null)
         {
             if (Interlocked.CompareExchange(ref _inCorso, 1, 0) != 0)
                 return EsitoConto.Errore("ATTENDERE", "Stampa in corso...\nAttendere il completamento.");
@@ -93,7 +93,7 @@ namespace PosTouch.Core.Conti
                 var quando = DateTime.Now;
                 var dati = Finitura.Applica(LayoutConto.Crea(righe, numero, cfg.IntestazioneConto1, cfg.IntestazioneConto2, cfg.IntestazioneConto3,
                                             cfg.AccorpaRigheConto, quando, stampaNumero: cfg.StampaNumeroConto, varianti: cfg.VariantiSuConto, eliminacode: eliminacode,
-                                            coperti: cfg.StampaMediaPerCoperto ? Coperti(righe, cfg.Sale?.SalaDa(salaId)?.CopertoProdottoId ?? 0) : 0),
+                                            coperti: cfg.StampaMediaPerCoperto ? Coperti(righe, cfg.Sale?.SalaDa(salaId)?.CopertoProdottoId ?? 0) : 0, cliente: cliente),
                                             pre, cfg.Sale.CicalinoComande);
                 try
                 {

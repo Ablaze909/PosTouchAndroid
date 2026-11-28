@@ -17,7 +17,8 @@ namespace PosTouch.Core.Stampa
 
         public static byte[] Crea(IList<RigaScontrino> righe, int numero, string intestazione1, string intestazione2,
                                   string intestazione3, bool accorpa, DateTime quando, decimal versato = 0, decimal resto = 0,
-                                  bool stampaNumero = false, bool varianti = false, int eliminacode = 0, int coperti = 0)
+                                  bool stampaNumero = false, bool varianti = false, int eliminacode = 0, int coperti = 0,
+                                  IList<string> cliente = null)
         {
             const int L = EscPos.Colonne;
             var p = new EscPos();
@@ -26,6 +27,13 @@ namespace PosTouch.Core.Stampa
             if (!string.IsNullOrWhiteSpace(intestazione2)) p.Centrato(intestazione2, false, false);
             if (!string.IsNullOrWhiteSpace(intestazione3)) p.Centrato(intestazione3, false, false);
             p.Linea().Vuota();
+            if (cliente != null && cliente.Count > 0)
+            {
+                // asporto: tipo, orario e cliente sotto l'intestazione
+                p.Sinistra().Grassetto(true).Testo(cliente[0]).Grassetto(false);
+                foreach (var riga in cliente.Skip(1)) p.Testo(riga);
+                p.Linea().Vuota();
+            }
 
             var prodotti = righe.Where(r => r.Tipo == TipoRiga.Prodotto).ToList();
             var daStampare = accorpa ? Accorpa(prodotti) : Esplodi(prodotti);

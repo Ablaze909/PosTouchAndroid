@@ -21,6 +21,7 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!");
                 return;
             }
+            if (!await AsportoProntoAsync()) return;
             OverlayPagamento.IsVisible = true;
         }
 
@@ -37,17 +38,19 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!\n\nAggiungi almeno un prodotto prima di stampare il conto.");
                 return;
             }
+            if (!await AsportoProntoAsync()) return;
             _venditaAvviata = true;
             try
             {
                 var righe = Carrello.Fotografia();
                 int salaId = _sessione?.Tavolo.SalaId ?? ConfigStampe.SalaBanco;
+                var cliente = _sessione?.RigheClienteConto;   // asporto: tipo, orario e cliente sul conto
                 int eliminacode = _sessione == null ? NumeroEliminacode(righe) : 0;   // comanda da banco
                 MostraAttesa(true, "⏳ Stampa conto in corso...");
                 PosTouch.Core.Conti.EsitoConto esito;
                 // con il ticket eliminacode attivo il numero esce SOLO sul ticket (come con lo scontrino), non anche sul conto
                 int appendiceConto = ContestoCassa.ComandaBanco.InAppendice ? eliminacode : 0;
-                try { esito = await Task.Run(() => ContestoCassa.ServizioConto.StampaAsync(righe, salaId, appendiceConto)); }
+                try { esito = await Task.Run(() => ContestoCassa.ServizioConto.StampaAsync(righe, salaId, appendiceConto, cliente)); }
                 finally { MostraAttesa(false); }
 
                 if (esito.Stato == PosTouch.Core.Conti.StatoConto.NonStampato)
@@ -125,6 +128,7 @@ namespace PosTouch.App.Pagine
             if (ContestoCassa.ServizioVendita.InCorso || Carrello.Vuoto) return;
             if (Carrello.TotaleCent <= 0) { await MessaggioBox.Avviso("TOTALE NON VALIDO", $"Il totale è € {Carrello.TotaleCent / 100m:N2}: controlla prezzi e sconti."); return; }
             if (_venditaAvviata || !await TurnoValidoAsync()) return;   // turno chiuso: lo si dice subito, non dopo aver battuto i contanti
+            if (!await AsportoProntoAsync()) return;
             var esito = await CalcoloResto.Mostra(Carrello.TotaleEuro);
             if (esito == null) return;
 
@@ -151,6 +155,7 @@ namespace PosTouch.App.Pagine
         {
             if (Carrello.Vuoto || ContestoCassa.ServizioVendita.InCorso || ContestoCassa.ServizioConto.InCorso || _venditaAvviata) return;
             if (!await TurnoValidoAsync()) return;
+            if (!await AsportoProntoAsync()) return;
             _venditaAvviata = true;
             try { await EseguiVenditaInternaAsync(pagamento, restoCent); }
             finally { _venditaAvviata = false; }

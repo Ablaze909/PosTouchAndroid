@@ -58,7 +58,8 @@ namespace PosTouch.App.Pagine
             BtnContoTavolo.IsVisible = BtnPreconto.IsVisible = Cfg.AbilitaStampanteTermica;
             BtnAvanza.IsVisible = tavolo && sale.AbilitaPortate && sale.AbilitaComande;
             AggiornaBarraPortate();
-            bool inSala = tavolo && !_sessione.IsContoCliente;   // come il PC: sposta/unisci solo per i tavoli delle sale
+            bool inSala = tavolo && !_sessione.IsContoCliente && !_sessione.IsAsporto;   // come il PC: sposta/unisci solo per i tavoli delle sale
+            BtnClienteAsporto.IsVisible = tavolo && _sessione.IsAsporto;
             BtnSposta.IsVisible = inSala && sale.AbilitaSpostaTavolo;
             BtnUnisci.IsVisible = inSala && sale.AbilitaUnisciConti;
             SistemaRigaTasti();
@@ -97,11 +98,17 @@ namespace PosTouch.App.Pagine
         // ══════════════ USCITE ══════════════
 
         /// <summary>⬅ SALA: salva, manda la comanda delle righe nuove e gli storni.</summary>
-        private void OnTornaSala() => _ = EsciDalTavoloAsync(s => s.EsciConComanda());
+        private async void OnTornaSala()
+        {
+            if (!UscitaPossibile()) return;
+            if (!await AsportoProntoAsync()) return;   // asporto con cliente a fine ordine: la maschera prima della comanda
+            await EsciDalTavoloAsync(s => s.EsciConComanda());
+        }
         private async void OnNoStampa(object sender, EventArgs e)
         {
             // NO STAMPA segna tutto come inviato senza stampare: con articoli nuovi si chiede (la cucina non riceverebbe nulla)
             if (!UscitaPossibile()) return;   // prima i controlli, poi la domanda (niente conferma inutile)
+            if (!await AsportoProntoAsync()) return;
             int nuovi = Carrello.Righe.Count(r => r.Tipo == TipoRiga.Prodotto && !r.Comandata);
             if (nuovi > 0 && !await MessaggioBox.Conferma("🚫 NO STAMPA",
                     $"{nuovi} articoli non ancora inviati verranno segnati come comandati SENZA stampare la comanda.\n\nLa cucina non li riceverà. Continuare?")) return;

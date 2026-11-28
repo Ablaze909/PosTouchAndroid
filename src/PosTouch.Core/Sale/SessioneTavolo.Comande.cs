@@ -63,7 +63,8 @@ namespace PosTouch.Core.Sale
                 {
                     NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala,
                     Progressivo = progressivo, Coperti = coperti, Riordino = riordino,
-                    Righe = g.ToList(), AltriCentri = altri, FlussoPortate = FlussoCentro(g.Key, flusso, righe)
+                    Righe = g.ToList(), AltriCentri = altri, FlussoPortate = FlussoCentro(g.Key, flusso, righe),
+                    Asporto = DatiAsportoStampa, ClienteGrande = Cfg.Asporto.ClienteDoppiaLarghezza
                 };
                 stampe.Add(new JobStampa
                 {
@@ -162,6 +163,10 @@ namespace PosTouch.Core.Sale
             return f;
         }
 
+        /// <summary>Testa asporto della comanda: orario sempre, dati del cliente solo se l'opzione è accesa (null se non è asporto).</summary>
+        private DatiAsporto DatiAsportoStampa => !IsAsporto || Tavolo.Asporto == null ? null
+            : Cfg.Asporto.ClienteInComanda ? Tavolo.Asporto : new DatiAsporto { Consegna = Tavolo.Asporto.Consegna, Orario = Tavolo.Asporto.Orario, NotaOrdine = Tavolo.Asporto.NotaOrdine };
+
         // ══════════════ STORNO ══════════════
 
         private (List<JobStampa> stampe, List<StornoRegistrato> registro) PreparaStorni(bool stampaStorni, EsitoTavolo esito)
@@ -177,7 +182,7 @@ namespace PosTouch.Core.Sale
                 bool stampato = stampaStorni && st != null;
                 if (stampato)
                 {
-                    var dati = new DatiComanda { NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala, Righe = g.ToList() };
+                    var dati = new DatiComanda { NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala, Righe = g.ToList(), Asporto = DatiAsportoStampa };
                     stampe.Add(new JobStampa
                     {
                         Tipo = TipoJob.Storno, Descrizione = $"STORNO {Titolo} → {nomeCentro}",

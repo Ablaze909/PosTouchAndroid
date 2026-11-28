@@ -87,6 +87,9 @@ namespace PosTouch.App.Pagine
             TastoBanda(BtnFunzioniCassa, "💰 FUNZIONI", IcoFunzioni, tema);
             BtnFunzioniCassa.WidthRequest = tema == Classico ? -1 : 44;
             BtnFunzioniCassa.Padding = tema == Classico ? new Thickness(10, 0) : new Thickness(0);
+            TastoBanda(BtnClienteAsporto, "✏️ CLIENTE", G(0xF06BC), tema);   // account-edit
+            BtnClienteAsporto.WidthRequest = tema == Classico ? -1 : 44;
+            BtnClienteAsporto.Padding = tema == Classico ? new Thickness(10, 0) : new Thickness(0);
             // operatore: etichetta col nome
             BtnOperatore.BackgroundColor = tema == Scuro ? Ui.C("#37474F") : tema == Chiaro ? Colors.White : Ui.C("#4527A0");
             BtnOperatore.TextColor = testo;

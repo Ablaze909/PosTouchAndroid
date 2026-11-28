@@ -16,6 +16,10 @@ namespace PosTouch.App.Pagine
         private void CostruisciTavoli()
         {
             var sala = Sale().FirstOrDefault(x => x.Id == _salaCorrente);
+            bool asporto = sala?.Id == ConfigSale.SalaAsporto;
+            _scrollGriglia.IsVisible = _legenda.IsVisible = !asporto;
+            _vistaAsporto.IsVisible = _filtriAsporto.IsVisible = asporto;
+            if (asporto) { CostruisciAsporto(); return; }
             if (sala == null) { _griglia.Children.Clear(); _firmaTavoli = null; _info.Text = "Nessuna sala configurata: IMPOSTAZIONI → SALE E COMANDE"; return; }
             var aperti = ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == sala.Id && t.Occupato).ToDictionary(t => t.Numero);
             var errori = ContestoCassa.Tavoli.TavoliConErroreStampa();

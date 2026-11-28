@@ -55,6 +55,7 @@ namespace PosTouch.App.Pagine
             var l = new List<(int, string)> { (ConfigStampe.SalaBanco, "Banco") };
             l.AddRange(Sale.Sale.Select(s => (s.Id, s.Nome)));
             if (Sale.AbilitaContiClienti) l.Add((ConfigSale.SalaConti, "Conti clienti"));
+            if (Sale.Asporto?.Abilita == true) l.Add((ConfigSale.SalaAsporto, "Asporto"));
             return l;
         }
 

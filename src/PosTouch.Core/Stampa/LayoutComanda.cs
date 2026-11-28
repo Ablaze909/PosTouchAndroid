@@ -25,6 +25,10 @@ namespace PosTouch.Core.Stampa
         public List<RigaScontrino> FlussoPortate { get; set; }
         public string NomeSeparatore { get; set; } = "SEGUE";
         public DateTime Quando { get; set; } = DateTime.Now;
+        /// <summary>Ordine da asporto: tipo, orario e dati del cliente in testa (null = tavolo normale o dati nascosti).</summary>
+        public DatiAsporto Asporto { get; set; }
+        /// <summary>Nome del cliente dell'asporto in doppia larghezza.</summary>
+        public bool ClienteGrande { get; set; }
         /// <summary>Operatore del turno (vuoto = gestione operatori spenta).</summary>
         public string Operatore { get; set; } = OperatoreStampa.Corrente();
     }
@@ -60,6 +64,32 @@ namespace PosTouch.Core.Stampa
             }
         }
 
+        /// <summary>Asporto: ORE grande sotto il numero, poi cliente, indirizzo, telefono e note.</summary>
+        private static void TestaAsporto(EscPos p, DatiComanda d)
+        {
+            var a = d.Asporto;
+            if (a == null) return;
+            if (a.Orario.HasValue)
+            {
+                bool altroGiorno = ArchivioTavoli.GiornataLavorativa(a.Orario.Value) != ArchivioTavoli.GiornataLavorativa(d.Quando);
+                string ore = altroGiorno ? $"{a.Orario.Value:dd/MM} ORE {a.Orario.Value:HH:mm}" : $"ORE {a.Orario.Value:HH:mm}";
+                p.Centro().Grassetto(true).DoppiaDimensione().Inverso(true).Testo($" {ore} ").Inverso(false).Normale().Grassetto(false);
+            }
+            p.Sinistra().Normale().Testo(Trattini);
+            if (!string.IsNullOrWhiteSpace(a.Nome))
+            {
+                p.Grassetto(true);
+                if (d.ClienteGrande) p.DoppiaDimensione(); else p.DoppiaAltezza();
+                p.Testo(a.Nome.Trim().ToUpperInvariant()).Normale().Grassetto(false);
+            }
+            if (a.Consegna && !string.IsNullOrWhiteSpace(a.Indirizzo)) p.Grassetto(true).Testo(a.Indirizzo.Trim()).Grassetto(false);
+            if (a.Consegna && !string.IsNullOrWhiteSpace(a.Dettagli)) p.Testo(a.Dettagli.Trim());
+            if (!string.IsNullOrWhiteSpace(a.Telefono)) p.Testo($"Tel. {a.Telefono.Trim()}");
+            if (!string.IsNullOrWhiteSpace(a.NotaCliente)) p.Testo($"Nota: {a.NotaCliente.Trim()}");
+            if (!string.IsNullOrWhiteSpace(a.NotaOrdine))
+                p.Grassetto(true).Inverso(true).Testo($" *** {a.NotaOrdine.Trim()} *** ").Inverso(false).Grassetto(false);
+        }
+
         public static byte[] Comanda(DatiComanda d, int stileProdotto, int stileSeparatore, int cicalino, bool accorpa, int stileVariante = 5)
         {
             var p = new EscPos();
@@ -82,6 +112,7 @@ namespace PosTouch.Core.Stampa
 
             p.Normale().Testo(Trattini);
             p.Centro().Grassetto(true).DoppiaDimensione().Testo(Tavolo(d)).Normale().Grassetto(false);
+            TestaAsporto(p, d);
             p.Sinistra().Testo(Trattini);
 
             if (d.FlussoPortate != null && d.FlussoPortate.Count > 0)
@@ -170,6 +201,7 @@ namespace PosTouch.Core.Stampa
 
             p.Testo(Trattini);
             p.Centro().Grassetto(true).DoppiaDimensione().Testo(Tavolo(d)).Normale().Grassetto(false);
+            if (!string.IsNullOrWhiteSpace(d.Asporto?.Nome)) p.Grassetto(true).DoppiaAltezza().Testo(d.Asporto.Nome.Trim().ToUpperInvariant()).Normale().Grassetto(false);
             p.Sinistra().Testo(Trattini);
 
             foreach (var r in d.Righe.Where(x => x.Tipo == TipoRiga.Prodotto))
@@ -204,6 +236,7 @@ namespace PosTouch.Core.Stampa
 
             p.Testo(Trattini);
             p.Centro().Grassetto(true).DoppiaDimensione().Testo(Tavolo(d)).Normale().Grassetto(false);
+            if (!string.IsNullOrWhiteSpace(d.Asporto?.Nome)) p.Grassetto(true).DoppiaAltezza().Testo(d.Asporto.Nome.Trim().ToUpperInvariant()).Normale().Grassetto(false);
             p.Sinistra().Testo(Trattini);
 
             foreach (var r in d.Righe.Where(x => x.Tipo == TipoRiga.Prodotto))

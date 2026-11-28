@@ -128,6 +128,7 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "CodaStampa", "SalaId", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "NumeroTavolo", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "ControlloStato", "INTEGER NOT NULL DEFAULT 0");
+                CreaSchemaAsporto(c);
                 Esegui(c, null, @"CREATE TABLE IF NOT EXISTS DeviazioniStampa (
                                     IPOrigine TEXT NOT NULL, PortaOrigine INTEGER NOT NULL, NomeOrigine TEXT NOT NULL,
                                     IPDestinazione TEXT NOT NULL, PortaDestinazione INTEGER NOT NULL, NomeDestinazione TEXT NOT NULL,
@@ -152,7 +153,8 @@ namespace PosTouch.Core.Sale
                            IFNULL((SELECT MAX(r.Portata) FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.Tipo = 4), 0),
                            IFNULL(t.NomeCliente, ''),
                            EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.InStorno = 1),
-                           IFNULL(t.UltimoOrdine, ''), IFNULL(t.UltimoVai, ''), IFNULL(t.FinePasto, 0)
+                           IFNULL(t.UltimoOrdine, ''), IFNULL(t.UltimoVai, ''), IFNULL(t.FinePasto, 0),
+                           " + ColonneAsporto("t") + @"
                     FROM TavoliAperti t";
                 var lista = new List<TavoloAperto>();
                 using var r = cmd.ExecuteReader();
@@ -166,7 +168,8 @@ namespace PosTouch.Core.Sale
                         PortataMassima = r.GetInt32(9), NomeCliente = r.GetString(10),
                         StorniDaInviare = r.GetInt32(11) == 1,
                         UltimoOrdine = TavoloAperto.LeggiData(r.GetString(12)), UltimoVai = TavoloAperto.LeggiData(r.GetString(13)),
-                        FinePasto = r.GetInt32(14) == 1
+                        FinePasto = r.GetInt32(14) == 1,
+                        Asporto = r.GetInt32(1) == Configurazione.ConfigSale.SalaAsporto ? LeggiAsporto(r, 15) : null
                     });
                 return lista;
             }
@@ -192,7 +195,7 @@ namespace PosTouch.Core.Sale
                            ("$nome", nomeCliente), ("$s", salaId), ("$n", numero));
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = @"SELECT Id, DataApertura, Preconto, PortataCorrente, IFNULL(NomeCliente,''),
-                                           IFNULL(UltimoOrdine,''), IFNULL(UltimoVai,''), IFNULL(FinePasto,0)
+                                           IFNULL(UltimoOrdine,''), IFNULL(UltimoVai,''), IFNULL(FinePasto,0), " + ColonneAsporto("TavoliAperti") + @"
                                     FROM TavoliAperti WHERE SalaId=$s AND Numero=$n";
                 cmd.Parameters.AddWithValue("$s", salaId);
                 cmd.Parameters.AddWithValue("$n", numero);
@@ -204,7 +207,8 @@ namespace PosTouch.Core.Sale
                     Apertura = DateTime.TryParse(r.GetString(1), out var d) ? d : DateTime.Now,
                     Preconto = r.GetInt32(2) == 1, PortataCorrente = r.GetInt32(3), NomeCliente = r.GetString(4),
                     UltimoOrdine = TavoloAperto.LeggiData(r.GetString(5)), UltimoVai = TavoloAperto.LeggiData(r.GetString(6)),
-                    FinePasto = r.GetInt32(7) == 1
+                    FinePasto = r.GetInt32(7) == 1,
+                    Asporto = salaId == Configurazione.ConfigSale.SalaAsporto ? LeggiAsporto(r, 8) : null
                 };
             }
         }
@@ -278,6 +282,7 @@ namespace PosTouch.Core.Sale
                     if (vuoto && liberaSeVuoto)
                     {
                         Esegui(c, tx, "DELETE FROM TavoliAperti WHERE Id=$t", ("$t", t.Id));
+                        if (t.Asporto != null) ChiudiRegistroAsporto(c, tx, t);
                     }
                     else
                     {
@@ -287,6 +292,7 @@ namespace PosTouch.Core.Sale
                         Esegui(c, tx, "UPDATE TavoliAperti SET Preconto=$p, PortataCorrente=$pc, UltimoOrdine=$uo, UltimoVai=$uv, FinePasto=$fp WHERE Id=$t",
                                ("$p", t.Preconto ? 1 : 0), ("$pc", t.PortataCorrente), ("$uo", TavoloAperto.ScriviData(t.UltimoOrdine)),
                                ("$uv", TavoloAperto.ScriviData(t.UltimoVai)), ("$fp", t.FinePasto ? 1 : 0), ("$t", t.Id));
+                        if (t.Asporto != null) ScriviAsporto(c, tx, t);
                         int ordine = 0;
                         var tutte = (righe ?? new List<RigaScontrino>()).Select(r => (r, false))
                                     .Concat((storniPendenti ?? Enumerable.Empty<RigaScontrino>()).Select(r => (r, true)));

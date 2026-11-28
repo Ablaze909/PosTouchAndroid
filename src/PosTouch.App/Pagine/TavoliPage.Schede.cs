@@ -33,10 +33,10 @@ namespace PosTouch.App.Pagine
             foreach (var sala in Sale())
             {
                 bool attiva = sala.Id == _salaCorrente;
-                string colore = sala.Id == ConfigSale.SalaConti ? ColoreConti : ColoriSale[i++ % ColoriSale.Length];
+                string colore = sala.Id == ConfigSale.SalaConti ? ColoreConti : sala.Id == ConfigSale.SalaAsporto ? ColoreAsporto : ColoriSale[i++ % ColoriSale.Length];
                 bool chiaro = attiva;   // stessi colori della banda "dove sono" in vendita
                 int id = sala.Id;
-                string nome = sala.Id == ConfigSale.SalaConti ? "CONTI" : sala.Nome;
+                string nome = sala.Id == ConfigSale.SalaConti ? "CONTI" : sala.Id == ConfigSale.SalaAsporto ? "🛵 ASPORTO" : sala.Nome;
                 schede.Add(Scheda(pallini[sala.Id] + nome, attiva ? colore : "#E0E0E0", chiaro,
                                   () => { _salaCorrente = _ultimaSala = id; Aggiorna(); }));
             }
@@ -57,6 +57,7 @@ namespace PosTouch.App.Pagine
 
         private static string Pallino(Sala sala, List<TavoloAperto> aperti)
         {
+            if (sala.Id == ConfigSale.SalaAsporto) return aperti.Any(t => t.SalaId == sala.Id && t.Occupato) ? "🟢 " : "";
             int tot = Math.Max(1, sala.NumeroTavoli);
             int occupati = aperti.Count(t => t.SalaId == sala.Id && t.Occupato
                                              && t.Numero >= sala.NumeroIniziale && t.Numero < sala.NumeroIniziale + tot);
@@ -78,6 +79,8 @@ namespace PosTouch.App.Pagine
             var l = Cfg.AbilitaSale ? Cfg.Sale.ToList() : new List<Sala>();
             if (Cfg.AbilitaContiClienti)
                 l.Add(new Sala { Id = ConfigSale.SalaConti, Nome = "CONTI", NumeroTavoli = Math.Clamp(Cfg.NumeroSlotContiClienti, 1, 200), NumeroIniziale = 1 });
+            if (Cfg.Asporto?.Abilita == true)
+                l.Add(new Sala { Id = ConfigSale.SalaAsporto, Nome = "ASPORTO", NumeroTavoli = 1, NumeroIniziale = 1 });
             return l;
         }
     }

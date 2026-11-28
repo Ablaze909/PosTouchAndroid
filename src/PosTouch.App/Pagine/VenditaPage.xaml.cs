@@ -280,7 +280,7 @@ namespace PosTouch.App.Pagine
             if (_modalitaModifica) ImpostaModalitaModifica(false);
             // come il PC (btnEsci_Click): con sale o conti clienti attivi 🚪 porta alla schermata SALE
             var sale = ContestoCassa.Impostazioni.Sale;
-            if ((sale.AbilitaSale && sale.Sale.Count > 0) || sale.AbilitaContiClienti)
+            if ((sale.AbilitaSale && sale.Sale.Count > 0) || sale.AbilitaContiClienti || sale.Asporto?.Abilita == true)
             {
                 await Navigazione.Apri(this, () => new TavoliPage());
                 return;

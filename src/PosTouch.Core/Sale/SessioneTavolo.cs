@@ -27,8 +27,11 @@ namespace PosTouch.Core.Sale
         public Sala Sala { get; }
         public Carrello Carrello { get; } = new Carrello();
         public bool IsContoCliente => Tavolo.SalaId == ConfigSale.SalaConti;
-        public string NomeTavolo => IsContoCliente ? (string.IsNullOrWhiteSpace(Tavolo.NomeCliente) ? $"CONTO {Tavolo.Numero}" : Tavolo.NomeCliente) : $"TAVOLO {Tavolo.Numero}";
-        public string NomeSala => IsContoCliente ? "Conti sospesi" : Sala?.Nome ?? "";
+        /// <summary>Ordine da asporto (ritiro o consegna).</summary>
+        public bool IsAsporto => Tavolo.SalaId == ConfigSale.SalaAsporto;
+        public string NomeTavolo => IsAsporto ? $"{Tavolo.Asporto?.Tipo ?? "ASPORTO"} N° {Tavolo.Numero}"
+            : IsContoCliente ? (string.IsNullOrWhiteSpace(Tavolo.NomeCliente) ? $"CONTO {Tavolo.Numero}" : Tavolo.NomeCliente) : $"TAVOLO {Tavolo.Numero}";
+        public string NomeSala => IsAsporto ? "ASPORTO" : IsContoCliente ? "Conti sospesi" : Sala?.Nome ?? "";
         public string Titolo => $"{NomeSala} — {NomeTavolo}";
         public bool HaStorniPendenti => _storniPendenti.Count > 0;
 
@@ -45,7 +48,8 @@ namespace PosTouch.Core.Sale
             Tavolo = _archivio.ApriTavolo(salaId, numero, nomeCliente);
             Carrello.SeparatoriPortate = Cfg.SeparatoriPortate;
             // listino della sala (o dei conti clienti): vale per gli articoli che si battono da ora; le righe salvate restano
-            Carrello.Listino = IsContoCliente ? Cfg.ListinoContiClienti : Sala?.Listino ?? 1;
+            Carrello.Listino = IsAsporto ? Cfg.Asporto.Listino : IsContoCliente ? Cfg.ListinoContiClienti : Sala?.Listino ?? 1;
+            if (IsAsporto && Tavolo.Asporto == null) Tavolo.Asporto = new DatiAsporto();
             Carrello.Carica(_archivio.Righe(Tavolo.Id));
             _storniPendenti.AddRange(_archivio.StorniPendenti(Tavolo.Id));   // storni rimasti da una sessione interrotta
             Carrello.ComandateRimosse += r => _storniPendenti.AddRange(r.Select(x => x.Copia()));
@@ -55,6 +59,41 @@ namespace PosTouch.Core.Sale
         }
 
         public bool Nuovo => !Carrello.HaArticoli;
+
+        /// <summary>Cliente e orario dell'ordine da asporto confermati (maschera): salvati subito e conteggiati nella fascia.</summary>
+        public void ImpostaAsporto(DatiAsporto dati)
+        {
+            if (!IsAsporto || dati == null) return;
+            bool primaVolta = Tavolo.Asporto == null || !Tavolo.Asporto.Completo || Tavolo.Asporto.ClienteId != dati.ClienteId;
+            var prima = Tavolo.Asporto;
+            Tavolo.Asporto = dati.Copia();
+            try { _archivio.SalvaAsporto(Tavolo); }
+            catch { Tavolo.Asporto = prima; throw; }
+            Tavolo.NomeCliente = dati.Nome ?? "";
+            if (primaVolta && dati.Completo && dati.ClienteId > 0)
+            {
+                try { _archivio.RegistraOrdineCliente(dati.ClienteId); } catch (Exception ex) { LogManager.Warning($"Storico cliente non aggiornato: {ex.Message}"); }
+            }
+        }
+
+        /// <summary>Righe del cliente per conto e preconto dell'asporto (null = niente).</summary>
+        public List<string> RigheClienteConto
+        {
+            get
+            {
+                var a = Tavolo.Asporto;
+                if (!IsAsporto || a == null || !Cfg.Asporto.ClienteSuConto) return null;
+                var l = new List<string> { $"{a.Tipo} N. {Tavolo.Numero}" + (a.Orario.HasValue ? $" - ORE {a.Orario.Value:HH:mm}" : "") };
+                if (!string.IsNullOrWhiteSpace(a.Nome)) l.Add(a.Nome.Trim().ToUpperInvariant());
+                if (a.Consegna && !string.IsNullOrWhiteSpace(a.Indirizzo)) l.Add(a.Indirizzo.Trim());
+                if (a.Consegna && !string.IsNullOrWhiteSpace(a.Dettagli)) l.Add(a.Dettagli.Trim());
+                if (!string.IsNullOrWhiteSpace(a.Telefono)) l.Add($"Tel. {a.Telefono.Trim()}");
+                return l;
+            }
+        }
+
+        /// <summary>Asporto con cliente e orario ancora da chiedere (cliente a fine ordine).</summary>
+        public bool AsportoDaCompletare => IsAsporto && Tavolo.Asporto?.Completo != true;
 
         private string _firmaPreconto;
         private string FirmaConto() => $"{Carrello.TotaleCent}|{string.Join(",", Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto).Select(r => $"{r.ProdottoId}x{r.Quantita}"))}";
@@ -122,6 +161,14 @@ namespace PosTouch.Core.Sale
             }
             var (stampeStorno, storni) = PreparaStorni(stampaStorni: true, esito);
             stampe.AddRange(stampeStorno);
+            if (IsAsporto)
+            {
+                // l'ordine resta nel registro della giornata come PAGATO, con il riepilogo di cosa ha preso
+                var art = (venduti ?? Carrello.Righe).Where(r => r.Tipo == TipoRiga.Prodotto).ToList();
+                Tavolo.PagatoOra = true;
+                Tavolo.TotaleCent = (venduti ?? Carrello.Righe).Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
+                Tavolo.RiepilogoPagato = string.Join("\n", art.Select(r => $"{r.Quantita:0.###} x {r.Descrizione}"));
+            }
             _archivio.Salva(Tavolo, new List<RigaScontrino>(), stampe, storni, liberaSeVuoto: true);
             _chiusa = true;   // uscita salvata: nessun salvataggio successivo può riaprire il tavolo
             _storniPendenti.Clear();

@@ -71,7 +71,8 @@ namespace PosTouch.App.Pagine
                 var t = _sessione.Tavolo;
                 colore = TavoliPage.ColoreDi(t.SalaId);
                 var parti = new List<string>();
-                if (_sessione.IsContoCliente) titolo = nuovo ? $"Conto {_sessione.NomeTavolo}" : $"👤 {_sessione.NomeTavolo.ToUpperInvariant()}";
+                if (_sessione.IsAsporto) titolo = TitoloAsporto(parti, nuovo);
+                else if (_sessione.IsContoCliente) titolo = nuovo ? $"Conto {_sessione.NomeTavolo}" : $"👤 {_sessione.NomeTavolo.ToUpperInvariant()}";
                 else
                 {
                     titolo = nuovo ? $"Tavolo {_sessione.NomeTavolo}" : $"🍽️ {_sessione.NomeTavolo} · {_sessione.NomeSala.ToUpperInvariant()}";
@@ -79,13 +80,13 @@ namespace PosTouch.App.Pagine
                     int coperti = _sessione.NumeroCoperti;
                     if (coperti > 0) parti.Add($"{coperti} coperti");
                 }
-                parti.Add($"dalle {t.Apertura:HH:mm}");
+                if (!_sessione.IsAsporto) parti.Add($"dalle {t.Apertura:HH:mm}");
                 if (Cfg.Sale.AbilitaPortate && t.PortataCorrente > 0) parti.Add($"portata {t.PortataCorrente}");
                 if (t.Preconto) parti.Add("PRECONTO");
                 if (Carrello.Listino > 1) parti.Add($"LISTINO {Carrello.Listino}");   // come il PC: "[Listino 2]"
                 dettaglio = string.Join(" · ", parti);
                 // sempre rosso con bordo bianco (prima: colore della sala, si confondeva con la banda)
-                BtnEsci.Text = _sessione.IsContoCliente ? "⬅ CONTI" : "⬅ SALA";
+                BtnEsci.Text = _sessione.IsAsporto ? "⬅ ASPORTO" : _sessione.IsContoCliente ? "⬅ CONTI" : "⬅ SALA";
                 BtnEsci.FontSize = 15;
             }
             var c = Color.FromArgb(colore);

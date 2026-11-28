@@ -55,6 +55,7 @@ namespace PosTouch.App.Servizi
             Impostazioni = ArchivioImpostazioni.Carica();
             ImpostazioniFiscali.Correnti = Impostazioni.ComeImpostazioniFiscali();
             LogManager.SetLivelloMinimo(Impostazioni.LivelloLog);
+            ArchivioTavoli.MinutiFineGiornata = Impostazioni.Sale?.MinutiFineGiornata ?? 300;
 
             Catalogo = new Catalogo(cartellaDati);
             // comanda: gli articoli delle categorie ⚡ SUBITO escono sempre con "!! SUBITO !!"
@@ -105,6 +106,7 @@ namespace PosTouch.App.Servizi
         {
             ArchivioImpostazioni.Salva(nuove);
             Impostazioni = nuove;
+            ArchivioTavoli.MinutiFineGiornata = nuove.Sale?.MinutiFineGiornata ?? 300;
             VersioneImpostazioni++;
         }
     }

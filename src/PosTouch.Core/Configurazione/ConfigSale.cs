@@ -55,6 +55,12 @@ namespace PosTouch.Core.Configurazione
         /// <summary>Mappa tavoli: la striscia dei tempi diventa arancione se l'ultimo ordine/VAI è più vecchio di questi minuti (0 = mai).</summary>
         public int MinutiAvvisoTavolo { get; set; } = 25;
         public const int SalaConti = 0;
+        /// <summary>Sala virtuale degli ordini da asporto (ritiro e consegna).</summary>
+        public const int SalaAsporto = -2;
+        /// <summary>🛵 Asporto: ritiro e consegna a domicilio.</summary>
+        public ConfigAsporto Asporto { get; set; } = new ConfigAsporto();
+        /// <summary>Fine della giornata lavorativa ("HH:mm"): numeri di comanda, eliminacode e asporto ripartono da 1 dopo quest'ora.</summary>
+        public string FineGiornata { get; set; } = "05:00";
         public List<Sala> Sale { get; set; } = new List<Sala> { new Sala { Id = 1, Nome = "Sala 1" } };
         // ── SOLO PER IL PASSAGGIO ALLE "OPZIONI DI STAMPA" (ConfigStampe): lette dai file vecchi, poi svuotate ──
         public List<StampanteRete> Stampanti { get; set; } = new List<StampanteRete>();
@@ -83,6 +89,10 @@ namespace PosTouch.Core.Configurazione
         public bool AbilitaUnisciConti { get; set; } = true;
         public List<string> SeparatoriPortate { get; set; } = new List<string> { "SEGUE", "SEGUE 2", "SEGUE 3" };
 
+        /// <summary>Fine giornata in minuti dalla mezzanotte (05:00 → 300).</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public int MinutiFineGiornata => ConfigAsporto.LeggiOra(FineGiornata, 5 * 60);
+
         public Sala SalaDa(int id) => Sale.FirstOrDefault(s => s.Id == id);
         public CentroProduzione CentroDa(int id) => Centri.FirstOrDefault(c => c.Id == id);
         public StampanteRete StampanteDa(int id) => Stampanti.FirstOrDefault(s => s.Id == id);
@@ -99,6 +109,9 @@ namespace PosTouch.Core.Configurazione
             foreach (var s in Sale) s.Listino = Math.Clamp(s.Listino, 1, 4);   // listini 1-4 come il PC
             ListinoContiClienti = Math.Clamp(ListinoContiClienti, 1, 4);
             MinutiAvvisoTavolo = Math.Clamp(MinutiAvvisoTavolo, 0, 240);
+            Asporto ??= new ConfigAsporto();
+            Asporto.Normalizza();
+            FineGiornata = ConfigAsporto.ScriviOra(MinutiFineGiornata);
         }
 
         /// <summary>Impronta del contenuto: la pagina confronta apertura e chiusura per chiedere se salvare.</summary>
@@ -113,6 +126,7 @@ namespace PosTouch.Core.Configurazione
             c.Centri = Centri.Select(x => new CentroProduzione { Id = x.Id, Nome = x.Nome, StampanteId = x.StampanteId }).ToList();
             c.StampantiSala = StampantiSala.Select(x => new StampanteSala { SalaId = x.SalaId, CentroId = x.CentroId, StampanteId = x.StampanteId }).ToList();
             c.SeparatoriPortate = SeparatoriPortate.ToList();
+            c.Asporto = Asporto.Copia();
             return c;
         }
     }

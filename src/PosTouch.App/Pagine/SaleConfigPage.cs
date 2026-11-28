@@ -20,7 +20,7 @@ namespace PosTouch.App.Pagine
         private readonly ContentView _contenuto = new ContentView();
         private readonly HorizontalStackLayout _schede = new HorizontalStackLayout { Spacing = 2 };
         private int _scheda;
-        private static readonly string[] NomiSchede = { "🍽️ SALE", "⚙️ OPZIONI COMANDE" };
+        private static readonly string[] NomiSchede = { "🍽️ SALE", "⚙️ OPZIONI COMANDE", "🛵 ASPORTO" };
         private static readonly string[] Stili = { "1 Normale", "2 Grassetto", "3 Doppia altezza", "4 Doppia altezza + grassetto", "5 Doppia larghezza",
             "6 Doppia larghezza + grassetto", "7 Doppia (2×2)", "8 Doppia (2×2) + grassetto", "9 Tripla (3×3)", "10 Tripla + grassetto", "11 Tripla altezza", "12 Tripla larghezza" };
         private static readonly string[] Cicalini = { "Spento", "BEL (3 bip)", "Epson ESC(A", "ESC B", "DLE DC4" };
@@ -78,7 +78,7 @@ namespace PosTouch.App.Pagine
                 b.Padding = new Thickness(16, 0);
                 _schede.Add(b);
             }
-            _contenuto.Content = n == 1 ? SchedaOpzioni() : SchedaSale();
+            _contenuto.Content = n == 1 ? SchedaOpzioni() : n == 2 ? SchedaAsporto() : SchedaSale();
         }
 
         // ══════════════ helper UI ══════════════
@@ -134,10 +134,14 @@ namespace PosTouch.App.Pagine
                 bool haPortate;
                 try { haPortate = ContestoCassa.Tavoli.Righe(t.Id).Any(PosTouch.Core.Sale.Portate.IsSeparatoreReale); }
                 catch { haPortate = true; }   // nel dubbio meglio chiedere
-                if (haPortate) r.Add(t.SalaId == ConfigSale.SalaConti ? $"Conto cliente {t.Numero}" : $"Sala {t.SalaId} - tavolo {t.Numero}");
+                if (haPortate) r.Add(NomeAperto(t));
             }
             return r;
         }
+
+        private static string NomeAperto(PosTouch.Core.Sale.TavoloAperto t) =>
+            t.SalaId == ConfigSale.SalaAsporto ? $"Asporto n° {t.Numero}" + (string.IsNullOrWhiteSpace(t.NomeCliente) ? "" : $" ({t.NomeCliente})")
+            : t.SalaId == ConfigSale.SalaConti ? $"Conto cliente {t.Numero}" : $"Sala {t.SalaId} - tavolo {t.Numero}";
 
         private List<string> TavoliFuoriConfigurazione()
         {
@@ -145,14 +149,16 @@ namespace PosTouch.App.Pagine
             foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.Occupato))
             {
                 bool visibile;
-                if (t.SalaId == ConfigSale.SalaConti)
+                if (t.SalaId == ConfigSale.SalaAsporto)
+                    visibile = _c.Asporto.Abilita;
+                else if (t.SalaId == ConfigSale.SalaConti)
                     visibile = _c.AbilitaContiClienti && t.Numero >= 1 && t.Numero <= _c.NumeroSlotContiClienti;
                 else
                 {
                     var sala = _c.Sale.FirstOrDefault(s => s.Id == t.SalaId);
                     visibile = _c.AbilitaSale && sala != null && t.Numero >= sala.NumeroIniziale && t.Numero < sala.NumeroIniziale + sala.NumeroTavoli;
                 }
-                if (!visibile) r.Add(t.SalaId == ConfigSale.SalaConti ? $"Conto cliente {t.Numero}" : $"Sala {t.SalaId} - tavolo {t.Numero}");
+                if (!visibile) r.Add(NomeAperto(t));
             }
             return r;
         }
@@ -167,6 +173,7 @@ namespace PosTouch.App.Pagine
             if (errore == null && _c.Sale.GroupBy(s => s.Nome.ToUpperInvariant()).Any(g => g.Count() > 1)) errore = "Due sale hanno lo stesso nome.";
             if (errore == null && (_c.NumeroSlotContiClienti < 1 || _c.NumeroSlotContiClienti > 200)) errore = "Numero conti clienti: da 1 a 200.";
             if (errore == null && _c.AbilitaPortate && _c.SeparatoriPortate.Count == 0) errore = "Con le portate abilitate serve almeno un separatore.";
+            errore ??= ErroreAsporto();
             if (errore != null) { await MessaggioBox.Avviso("VALORE NON VALIDO", errore); return; }
 
             // un tavolo aperto non deve sparire dalla mappa con la nuova configurazione

@@ -15,7 +15,10 @@ namespace PosTouch.Core.Sale
         /// Giornata lavorativa: cambia alle 5 del mattino, non a mezzanotte. Un locale aperto fino a tardi non si
         /// ritrova il numero 1 a mezzanotte con il 57 ancora in attesa al banco.
         /// </summary>
-        public static string GiornataLavorativa(DateTime? quando = null) => (quando ?? DateTime.Now).AddHours(-5).ToString("yyyy-MM-dd");
+        public static string GiornataLavorativa(DateTime? quando = null) => (quando ?? DateTime.Now).AddMinutes(-MinutiFineGiornata).ToString("yyyy-MM-dd");
+
+        /// <summary>Fine della giornata lavorativa in minuti dalla mezzanotte (Impostazioni → Sale, predefinito 05:00).</summary>
+        public static int MinutiFineGiornata { get; set; } = 5 * 60;
 
         /// <summary>Progressivo comande, ricomincia da 1 a ogni giornata lavorativa o dopo la chiusura fiscale.</summary>
         public int ProssimoProgressivoComanda()
@@ -45,7 +48,7 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        /// <summary>Chiusura fiscale: eliminacode e progressivo comande ripartono da 1 (ResetEliminacode del PC).</summary>
+        /// <summary>Chiusura fiscale: eliminacode, progressivo comande e numeri asporto ripartono da 1 (ResetEliminacode del PC).</summary>
         public void AzzeraEliminacode()
         {
             lock (_lock)
@@ -53,6 +56,7 @@ namespace PosTouch.Core.Sale
                 using var c = Apri();
                 Esegui(c, null, "UPDATE EliminacodeProgressivo SET Numero = 0 WHERE Id = 1");
                 Esegui(c, null, "UPDATE ProgressivoComanda SET Numero = 0 WHERE Id = 1");
+                Esegui(c, null, "UPDATE AsportoProgressivo SET Numero = 0 WHERE Id = 1");
             }
         }
     }
