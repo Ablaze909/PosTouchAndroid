@@ -14,7 +14,9 @@ namespace PosTouch.Core.Modelli
         ModalitaModifica,
         BackOffice,
         Impostazioni,
-        ChiusuraFiscale
+        ChiusuraFiscale,
+        /// <summary>Ruolo più che permesso: compare nella scelta del fattorino per le consegne a domicilio.</summary>
+        Fattorino
     }
 
     public static class Permessi
@@ -32,6 +34,7 @@ namespace PosTouch.Core.Modelli
             Permesso.BackOffice => "Back office (articoli, categorie, varianti)",
             Permesso.Impostazioni => "Impostazioni",
             Permesso.ChiusuraFiscale => "Chiusura fiscale (Z)",
+            Permesso.Fattorino => "🛵 Fattorino (consegne a domicilio)",
             _ => p.ToString()
         };
     }
@@ -44,6 +47,9 @@ namespace PosTouch.Core.Modelli
         public bool Amministratore { get; set; }
         public bool Attivo { get; set; } = true;
         public HashSet<Permesso> Permessi { get; set; } = new HashSet<Permesso>();
+
+        /// <summary>Fattorino per le consegne (la spunta vale anche per l'amministratore).</summary>
+        public bool IsFattorino => Attivo && Permessi.Contains(Permesso.Fattorino);
 
         public bool Puo(Permesso p) => Attivo && (Amministratore || Permessi.Contains(p));
 
@@ -96,6 +102,8 @@ namespace PosTouch.Core.Modelli
         public int Conti { get; set; }
         public int TotaleContiCent { get; set; }
         public List<MovimentoCassa> Movimenti { get; set; } = new List<MovimentoCassa>();
+        /// <summary>Sospesi dei fattorini ancora da saldare (righe già pronte per la stampa), vuoto = niente.</summary>
+        public List<string> SospesiFattorini { get; set; } = new List<string>();
         public int PrelieviCent => Movimenti.Where(m => m.Tipo == TipoMovimento.Prelievo).Sum(m => m.ImportoCent);
         public int VersamentiCent => Movimenti.Where(m => m.Tipo == TipoMovimento.Versamento).Sum(m => m.ImportoCent);
         /// <summary>Contanti che devono esserci nel cassetto: fondo + incassi in contanti + versamenti − prelievi.</summary>

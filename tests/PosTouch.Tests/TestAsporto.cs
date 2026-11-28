@@ -78,6 +78,15 @@ namespace PosTouch.Tests
             testo = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(d, 8, 4, 0, true));
             Ok(testo.Contains("ORDINE COMPLETO") && testo.IndexOf("DIAVOLA") < testo.IndexOf("AGGIUNTI") && testo.IndexOf("AGGIUNTI") < testo.IndexOf("MARGHERITA") && testo.Contains("Pezzi: 3"),
                "ordine completo: prima il già mandato, poi le aggiunte, pezzi totali");
+
+            // foglio consegna con barcode
+            var foglio = LayoutConsegna.Crea("PIZZERIA", 13, new DatiAsporto { Consegna = true, Orario = giorno.AddHours(20), Nome = "Rossi", Indirizzo = "Via Roma 1", Telefono = "333" },
+                                             d.Righe, "MARIO", 42, giorno.AddHours(19));
+            string fg = System.Text.Encoding.Latin1.GetString(foglio);
+            Ok(fg.Contains("CONSEGNA N. 13") && fg.Contains("ROSSI") && fg.Contains("Via Roma 1") && fg.Contains("Fattorino: MARIO") && fg.Contains("{BA42"),
+               "foglio consegna: numero, cliente, indirizzo, fattorino e barcode A42");
+            Uguale(42L, SospesoFattorino.IdDaCodice("a42"), "codice letto: id dell'ordine");
+            Uguale(0L, SospesoFattorino.IdDaCodice("42"), "un numero da solo non è un codice consegna");
         }
 
         /// <summary>Con SQLite vero: numeri che saltano gli aperti, registro che resta dopo il pagamento, ricerca clienti.</summary>
@@ -123,6 +132,21 @@ namespace PosTouch.Tests
                 a.SalvaAsporto(t2);
                 a.Salva(t2, new List<RigaScontrino>(), liberaSeVuoto: true);
                 Uguale(1, a.OrdiniAsporto(ora.AddHours(-3), ora.AddHours(3)).Count, "annullato: tolto dal registro");
+
+                // sospesi fattorini: consegna pagata e affidata
+                var t3 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t3.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "VERDI", Indirizzo = "Via C 3", Completo = true };
+                a.SalvaAsporto(t3);
+                t3.PagatoOra = true; t3.TotaleCent = 2500; t3.FattorinoId = 7; t3.FattorinoNome = "MARIO"; t3.SospesoContantiCent = 1500; t3.SospesoCartaCent = 1000;
+                a.Salva(t3, new List<RigaScontrino>(), liberaSeVuoto: true);
+                var sosp = a.SospesiAperti();
+                Ok(sosp.Count == 1 && sosp[0].Fattorino == "MARIO" && sosp[0].ContantiCent == 1500 && sosp[0].CartaCent == 1000 && sosp[0].Codice == $"A{t3.Id}",
+                   "consegna pagata col fattorino: sospeso con contanti e carta");
+                var tot = a.TotaliSospesi();
+                Ok(tot.Count == 1 && tot[0].contantiCent == 1500 && tot[0].consegne == 1, "totale sospesi per fattorino");
+                Uguale(1, a.SaldaSospesi(new[] { sosp[0].Id }), "saldato");
+                Ok(a.SospesiAperti().Count == 0 && a.SospesoDiOrdine(t3.Id).Saldato, "dopo il saldo non è più tra i sospesi");
+                Uguale(0, a.SaldaSospesi(new[] { sosp[0].Id }), "saldare due volte non conta");
 
                 // clienti
                 var k = new Cliente { Nome = "Esposito Mario", Telefono = "333 123 4567", Via = "Via Roma 12", Comune = "Sant'Antonio Abate", Citofono = "Esposito" };

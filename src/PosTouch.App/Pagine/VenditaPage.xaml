@@ -140,6 +140,9 @@
                 <!-- asporto: modifica cliente, orario e note dell'ordine -->
                 <Button x:Name="BtnClienteAsporto" Text="✏️ CLIENTE" FontSize="13" FontAttributes="Bold" Padding="10,0" BackgroundColor="#40000000"
                         Style="{StaticResource TastoToolbar}" Clicked="OnModificaAsporto" IsVisible="False" />
+                <!-- consegna a domicilio: foglio per il fattorino con barcode -->
+                <Button x:Name="BtnFoglioConsegna" Text="🧾 FOGLIO" FontSize="13" FontAttributes="Bold" Padding="10,0" BackgroundColor="#40000000"
+                        Style="{StaticResource TastoToolbar}" Clicked="OnFoglioConsegna" IsVisible="False" />
                 <Button x:Name="BtnSale" Text="🍽️ SALE" FontSize="13" FontAttributes="Bold" Padding="10,0" BackgroundColor="#00897B"
                         Style="{StaticResource TastoToolbar}" Clicked="OnSale" IsVisible="False" />
                 <Button x:Name="BtnStrumenti" Text="🔧" WidthRequest="44" BackgroundColor="#40000000" Style="{StaticResource TastoToolbar}" Clicked="OnStrumenti" />

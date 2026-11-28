@@ -88,6 +88,7 @@ namespace PosTouch.Core.Sale
                 if (!t.Asporto.Orario.HasValue) { t.Asporto.Orario = DateTime.Now; ScriviAsportoRegistro(c, tx, t); }
                 Esegui(c, tx, "UPDATE AsportoOrdini SET Pagato=1, TotaleCent=$tot, Riepilogo=$rie WHERE TavoloId=$t",
                        ("$tot", t.TotaleCent), ("$rie", t.RiepilogoPagato ?? ""), ("$t", t.Id));
+                RegistraSospeso(c, tx, t);
             }
             else Esegui(c, tx, "DELETE FROM AsportoOrdini WHERE TavoloId=$t", ("$t", t.Id));
         }

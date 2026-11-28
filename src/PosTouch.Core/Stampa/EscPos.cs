@@ -70,6 +70,17 @@ namespace PosTouch.Core.Stampa
         }
 
         /// <summary>ResetStyleAsync del PC.</summary>
+        /// <summary>Barcode CODE128 (set B) con il testo leggibile sotto: per il foglio consegna (letto al rientro del fattorino).</summary>
+        public EscPos Barcode128(string dati, int altezza = 70)
+        {
+            var d = System.Text.Encoding.ASCII.GetBytes("{B" + (dati ?? ""));
+            _b.AddRange(new byte[] { 0x1D, 0x68, (byte)System.Math.Clamp(altezza, 30, 200), 0x1D, 0x77, 0x02, 0x1D, 0x48, 0x02, 0x1D, 0x66, 0x00 });
+            _b.AddRange(new byte[] { 0x1D, 0x6B, 73, (byte)d.Length });
+            _b.AddRange(d);
+            _b.Add(0x0A);
+            return this;
+        }
+
         public EscPos ResetStile() { Normale(); return Grassetto(false); }
 
         /// <summary>Cicalino comande: 0=Off, 1=BEL, 2=Epson ESC(A, 3=ESC B, 4=DLE DC4.</summary>

@@ -91,6 +91,28 @@ namespace PosTouch.App.Pagine
                 }
             }));
 
+            // consegne: fattorini e foglio consegna
+            v.Add(Card(new VerticalStackLayout
+            {
+                Spacing = 4,
+                Children =
+                {
+                    Intestazione("CONSEGNE A DOMICILIO"),
+                    Spunta("Usa i fattorini (alla chiusura si sceglie chi porta la consegna, l'importo resta sospeso finché non salda)", a.UsaFattorini, x => a.UsaFattorini = x),
+                    Spunta("Stampa il foglio consegna da solo alla chiusura (scontrino o conto)", a.FoglioAutomatico, x => a.FoglioAutomatico = x),
+                    new HorizontalStackLayout
+                    {
+                        Spacing = 10, Margin = new Thickness(0, 6, 0, 0),
+                        Children =
+                        {
+                            new Label { Text = "Copie del foglio consegna:", FontSize = 15, VerticalOptions = LayoutOptions.Center },
+                            InBox(Scelta("Copie del foglio consegna", new[] { "1 copia", "2 copie" }, a.CopieFoglio - 1, i => a.CopieFoglio = i + 1, 2))
+                        }
+                    },
+                    Ui.Testo("I fattorini sono gli operatori con la spunta \"Fattorino\" (Back office → OPERATORI). Il foglio esce sulla stampante PRECONTI della pagina Asporto (Stampe). Il tasto 🧾 FOGLIO in vendita lo stampa a richiesta.", 13, "#999999")
+                }
+            }));
+
             // campi della scheda cliente
             var campi = new Grid { ColumnSpacing = 10, RowSpacing = 6, ColumnDefinitions = { new(new GridLength(260)), new(GridLength.Star) } };
             campi.RowDefinitions.Add(new RowDefinition(GridLength.Auto));

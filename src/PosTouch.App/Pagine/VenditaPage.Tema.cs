@@ -88,6 +88,9 @@ namespace PosTouch.App.Pagine
             BtnFunzioniCassa.WidthRequest = tema == Classico ? -1 : 44;
             BtnFunzioniCassa.Padding = tema == Classico ? new Thickness(10, 0) : new Thickness(0);
             TastoBanda(BtnClienteAsporto, "✏️ CLIENTE", G(0xF06BC), tema);   // account-edit
+            TastoBanda(BtnFoglioConsegna, "🧾 FOGLIO", G(0xF0824), tema);   // receipt
+            BtnFoglioConsegna.WidthRequest = tema == Classico ? -1 : 44;
+            BtnFoglioConsegna.Padding = tema == Classico ? new Thickness(10, 0) : new Thickness(0);
             BtnClienteAsporto.WidthRequest = tema == Classico ? -1 : 44;
             BtnClienteAsporto.Padding = tema == Classico ? new Thickness(10, 0) : new Thickness(0);
             // operatore: etichetta col nome

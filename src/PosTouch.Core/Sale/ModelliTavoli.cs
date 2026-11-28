@@ -45,6 +45,12 @@ namespace PosTouch.Core.Sale
         public DatiAsporto Asporto { get; set; }
         /// <summary>Si sta chiudendo perché pagato: l'ordine da asporto resta nel registro della giornata (non si cancella).</summary>
         public bool PagatoOra { get; set; }
+        /// <summary>Consegna affidata a un fattorino alla chiusura: l'importo va nei suoi sospesi (0 = nessuno).</summary>
+        public int FattorinoId { get; set; }
+        public string FattorinoNome { get; set; } = "";
+        /// <summary>Importo della consegna da saldare dal fattorino: parte contanti (anche conto) e parte carta.</summary>
+        public int SospesoContantiCent { get; set; }
+        public int SospesoCartaCent { get; set; }
         /// <summary>Righe del documento pagato, per il riepilogo dell'ordine da asporto già incassato.</summary>
         public string RiepilogoPagato { get; set; }
 

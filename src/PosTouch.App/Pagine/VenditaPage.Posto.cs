@@ -64,6 +64,7 @@ namespace PosTouch.App.Pagine
             {
                 colore = TavoliPage.ColoreBanco; titolo = nuovo ? "Banco" : "🧾 BANCO"; dettaglio = "Vendita diretta";
                 AvvisoSalvataggio.IsVisible = false;   // al banco non c'è tavolo da salvare
+                BtnFoglioConsegna.IsVisible = false;
                 BtnEsci.Text = "🚪"; BtnEsci.FontSize = 20;
             }
             else
@@ -72,6 +73,7 @@ namespace PosTouch.App.Pagine
                 colore = TavoliPage.ColoreDi(t.SalaId);
                 var parti = new List<string>();
                 if (_sessione.IsAsporto) titolo = TitoloAsporto(parti, nuovo);
+                BtnFoglioConsegna.IsVisible = _sessione.IsAsporto && t.Asporto?.Consegna == true;
                 else if (_sessione.IsContoCliente) titolo = nuovo ? $"Conto {_sessione.NomeTavolo}" : $"👤 {_sessione.NomeTavolo.ToUpperInvariant()}";
                 else
                 {

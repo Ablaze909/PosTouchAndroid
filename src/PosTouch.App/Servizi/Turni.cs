@@ -190,7 +190,20 @@ namespace PosTouch.App.Servizi
             }
             if (t.FondoLasciatoCent is int fl)
                 s += $"\nFondo lasciato: {E(fl)}" + (r.DaVersareCent is int dv ? $"   da togliere: {E(dv)}" : "");
+            var sospesi = RigheSospesi();
+            if (sospesi.Count > 0) s += "\n\n🛵 Sospesi fattorini da saldare:\n" + string.Join("\n", sospesi);
             return s;
+        }
+
+        /// <summary>Sospesi dei fattorini ancora aperti, una riga per fattorino (per riepilogo a video e stampa).</summary>
+        public static List<string> RigheSospesi()
+        {
+            try
+            {
+                return ContestoCassa.Tavoli.TotaliSospesi().Select(x =>
+                    $"{x.fattorino.ToUpperInvariant()} ({x.consegne}): contanti {Importi.Euro(x.contantiCent)}" + (x.cartaCent > 0 ? $", carta {Importi.Euro(x.cartaCent)}" : "")).ToList();
+            }
+            catch (Exception ex) { LogManager.Error($"Sospesi nel riepilogo: {ex.Message}"); return new List<string>(); }
         }
 
         /// <summary>Stampa del riepilogo in coda sulla stampante RIEPILOGHI (se assegnata). Non blocca la chiusura.</summary>
@@ -201,6 +214,7 @@ namespace PosTouch.App.Servizi
                 var par = ContestoCassa.Impostazioni.Stampe?.Base?.Riepiloghi;
                 if (par == null || !par.Assegnata) return Task.CompletedTask;
                 var cfg = ContestoCassa.Impostazioni;
+                r.SospesiFattorini = RigheSospesi();
                 var job = new JobStampa
                 {
                     Tipo = TipoJob.Riepilogo, Descrizione = $"CHIUSURA TURNO {r.Turno.OperatoreNome}", Stampante = "RIEPILOGHI",

@@ -86,12 +86,12 @@
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSchedaVarianti" /></Border.GestureRecognizers>
                 <Label Text="🧩 VARIANTI" FontSize="16" FontAttributes="Bold" TextColor="#E65100" />
             </Border>
-            <!-- solo con l'asporto acceso: archivio clienti -->
+            <!-- archivio clienti (asporto) -->
             <Border x:Name="SchedaClienti" StrokeThickness="0" StrokeShape="RoundRectangle 8,8,0,0" Padding="25,15" Margin="5,0" BackgroundColor="#E3F2FD" IsVisible="False">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSchedaClienti" /></Border.GestureRecognizers>
                 <Label Text="📇 CLIENTI" FontSize="16" FontAttributes="Bold" TextColor="#1565C0" />
             </Border>
-            <!-- solo con la gestione operatori accesa (Impostazioni); entra solo l'amministratore -->
+            <!-- operatori (anche fattorini); con la gestione turni entra solo l'amministratore -->
             <Border x:Name="SchedaOperatori" StrokeThickness="0" StrokeShape="RoundRectangle 8,8,0,0" Padding="25,15" Margin="5,0" BackgroundColor="#EDE7F6" IsVisible="False">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSchedaOperatori" /></Border.GestureRecognizers>
                 <Label Text="👥 OPERATORI" FontSize="16" FontAttributes="Bold" TextColor="#4527A0" />

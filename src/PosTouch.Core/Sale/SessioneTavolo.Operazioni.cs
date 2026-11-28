@@ -89,6 +89,27 @@ namespace PosTouch.Core.Sale
                 if (r.Tipo == TipoRiga.Prodotto && r.Comandata && r.Portata > 0 && r.Portata <= portataCorrente) r.VaiPartito = true;
         }
 
+        // ══════════════ 🧾 FOGLIO CONSEGNA (asporto a domicilio) ══════════════
+
+        /// <summary>
+        /// Foglio consegna sulla stampante preconti dell'asporto. <paramref name="righe"/>: quelle del documento appena emesso
+        /// (null = l'ordine a video). Restituisce null se stampato.
+        /// </summary>
+        public async Task<string> FoglioConsegnaAsync(IList<RigaScontrino> righe = null, int copie = 1)
+        {
+            var imp = _impostazioni();
+            if (!IsAsporto || Tavolo.Asporto?.Consegna != true) return "Il foglio consegna è solo per le consegne a domicilio.";
+            righe ??= Carrello.Fotografia();
+            if (!righe.Any(r => r.Tipo == TipoRiga.Prodotto)) return "Non ci sono articoli.";
+            var pre = imp.StampantePreconti(Tavolo.SalaId);
+            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🖨️ STAMPE.";
+            var una = LayoutConsegna.Crea(imp.IntestazioneConto1, Tavolo.Numero, Tavolo.Asporto, righe, Tavolo.FattorinoNome, Tavolo.Id, DateTime.Now);
+            var tutte = new List<byte>();
+            for (int i = 0; i < Math.Clamp(copie, 1, 2); i++) tutte.AddRange(Finitura.Applica(una, pre, imp.Sale.CicalinoComande));
+            string errore = await AccessoStampanti.InviaAsync(pre.IP, pre.Porta, tutte.ToArray(), TimeSpan.FromSeconds(10), pre.ControlloStato);
+            return errore == null ? null : $"Impossibile stampare su {pre.Descrizione}.\n{errore}\n\nFoglio consegna NON stampato.";
+        }
+
         // ══════════════ 📋 PRECONTO ══════════════
 
         /// <summary>Preconto sulla termica (non salvato come conto); il tavolo diventa giallo. Restituisce null se ok.</summary>

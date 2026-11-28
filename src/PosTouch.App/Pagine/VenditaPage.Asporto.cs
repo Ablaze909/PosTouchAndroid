@@ -56,6 +56,69 @@ namespace PosTouch.App.Pagine
             return true;
         }
 
+        // ══════════════ FASE 2: fattorini e foglio consegna ══════════════
+
+        /// <summary>
+        /// Consegna con i fattorini attivi: prima di chiudere (scontrino o conto) si sceglie chi la porta.
+        /// Annullato = niente documento. Senza fattorini in elenco si chiude normalmente.
+        /// </summary>
+        private async Task<bool> FattorinoProntoAsync()
+        {
+            var t = _sessione?.Tavolo;
+            if (t == null || !_sessione.IsAsporto || t.Asporto?.Consegna != true || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
+            List<PosTouch.Core.Modelli.Operatore> fattorini;
+            try { fattorini = ContestoCassa.Operatori.Archivio.Operatori().Where(o => o.IsFattorino).ToList(); }
+            catch (Exception ex) { LogManager.Error($"Elenco fattorini: {ex.Message}"); fattorini = new(); }
+            if (fattorini.Count == 0)
+            {
+                await MessaggioBox.Avviso("🛵 FATTORINI", "Non c'è nessun fattorino: in Back office → OPERATORI metti la spunta \"Fattorino\".\n\nLa consegna si chiude senza fattorino.");
+                t.FattorinoId = 0; t.FattorinoNome = "";
+                return true;
+            }
+            var voci = fattorini.Select(o => o.Nome).Concat(new[] { "SENZA FATTORINO" }).ToList();
+            int i = await SceltaBox.Testi($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{t.Asporto.Nome}", voci, voci.Count > 4 ? 3 : 2);
+            if (i < 0) return false;
+            if (i < fattorini.Count) { t.FattorinoId = fattorini[i].Id; t.FattorinoNome = fattorini[i].Nome; }
+            else { t.FattorinoId = 0; t.FattorinoNome = ""; }
+            return true;
+        }
+
+        /// <summary>Importo che il fattorino deve saldare: contanti (anche conto) e carta. pagamento null = conto.</summary>
+        private void ImpostaSospeso(PosTouch.Core.Vendita.Pagamento pagamento, List<RigaScontrino> righe)
+        {
+            var t = _sessione?.Tavolo;
+            if (t == null || t.FattorinoId <= 0) return;
+            int totale = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
+            int contanti = pagamento == null || pagamento.Metodo == PosTouch.Core.Modelli.MetodiPagamento.Contanti ? totale
+                         : pagamento.Metodo == PosTouch.Core.Modelli.MetodiPagamento.Misto ? Math.Clamp(pagamento.MistoContantiCent, 0, totale) : 0;
+            t.SospesoContantiCent = contanti;
+            t.SospesoCartaCent = totale - contanti;
+        }
+
+        /// <summary>Foglio consegna stampato da solo alla chiusura (se l'opzione è accesa). Un errore avvisa ma non ferma nulla.</summary>
+        private async Task FoglioAutomaticoAsync(List<RigaScontrino> righe)
+        {
+            var a = Cfg.Sale.Asporto;
+            if (_sessione?.IsAsporto != true || _sessione.Tavolo.Asporto?.Consegna != true || a?.FoglioAutomatico != true) return;
+            string errore;
+            try { errore = await _sessione.FoglioConsegnaAsync(righe, a.CopieFoglio); }
+            catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
+            if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore);
+        }
+
+        /// <summary>🧾 FOGLIO: foglio consegna a richiesta (anche prima di incassare).</summary>
+        private async void OnFoglioConsegna(object sender, EventArgs e)
+        {
+            if (CombinazioneAperta() || _sessione?.IsAsporto != true || _venditaAvviata || _uscitaInCorso) return;
+            if (!await AsportoProntoAsync()) return;
+            string errore;
+            MostraAttesa(true, "⏳ Stampa foglio consegna...");
+            try { errore = await _sessione.FoglioConsegnaAsync(null, Cfg.Sale.Asporto?.CopieFoglio ?? 1); }
+            catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
+            finally { MostraAttesa(false); }
+            if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore);
+        }
+
         /// <summary>
         /// Prima di comanda, NO STAMPA o pagamento: se l'ordine da asporto non ha ancora cliente e orario (cliente a fine ordine)
         /// si chiede adesso. Senza articoli non serve (l'ordine vuoto si chiude da solo). false = fermarsi.

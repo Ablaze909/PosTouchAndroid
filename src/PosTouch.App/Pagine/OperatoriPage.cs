@@ -36,7 +36,7 @@ namespace PosTouch.App.Pagine
         private void Carica()
         {
             _lista.Children.Clear();
-            var turno = ContestoCassa.Operatori.TurnoAttivo();
+            var turno = _amministratore != null ? ContestoCassa.Operatori.TurnoAttivo() : null;   // senza gestione turni: solo l'elenco
             if (turno != null)
             {
                 var riga = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 10, Padding = new Thickness(14, 10) };

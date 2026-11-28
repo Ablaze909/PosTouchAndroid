@@ -40,6 +40,12 @@ namespace PosTouch.Core.Configurazione
         public bool AvvisaVariazioni { get; set; } = true;
         /// <summary>Aggiunte e variazioni: false = solo le novità, true = l'ordine completo del reparto (comanda sostitutiva).</summary>
         public bool OrdineCompleto { get; set; }
+        /// <summary>Fattorini: alla chiusura di una consegna si sceglie chi la porta, l'importo resta sospeso finché non salda.</summary>
+        public bool UsaFattorini { get; set; }
+        /// <summary>Foglio consegna stampato da solo alla chiusura (scontrino o conto) di una consegna.</summary>
+        public bool FoglioAutomatico { get; set; } = true;
+        /// <summary>Copie del foglio consegna (1-2).</summary>
+        public int CopieFoglio { get; set; } = 1;
         /// <summary>Campi della scheda cliente: chiave → <see cref="ModoCampo"/>.</summary>
         public Dictionary<string, int> Campi { get; set; } = new Dictionary<string, int>();
 
@@ -95,6 +101,7 @@ namespace PosTouch.Core.Configurazione
             if (!Intervalli.Contains(IntervalloMinuti)) IntervalloMinuti = IntervalloPredefinito;
             MaxOrdiniFascia = Math.Clamp(MaxOrdiniFascia, 0, 999);
             Listino = Math.Clamp(Listino, 1, 4);
+            CopieFoglio = Math.Clamp(CopieFoglio, 1, 2);
             OrarioBase = ScriviOra(MinutiBase);
         }
 

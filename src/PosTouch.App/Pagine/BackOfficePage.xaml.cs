@@ -50,8 +50,9 @@ namespace PosTouch.App.Pagine
         protected override void OnAppearing()
         {
             base.OnAppearing();
-            SchedaOperatori.IsVisible = ContestoCassa.Impostazioni.AbilitaGestioneOperatori;
-            SchedaClienti.IsVisible = ContestoCassa.Impostazioni.Sale?.Asporto?.Abilita == true;
+            // operatori e clienti sempre: gli operatori servono anche come fattorini (e per i palmari), senza i turni di cassa
+            SchedaOperatori.IsVisible = true;
+            SchedaClienti.IsVisible = true;
             Ricarica();
         }
 
@@ -102,7 +103,8 @@ namespace PosTouch.App.Pagine
         {
             try
             {
-                if (!ContestoCassa.Impostazioni.AbilitaGestioneOperatori) return;
+                // senza gestione turni non ci sono PIN da chiedere per entrare (gli operatori sono solo un elenco: fattorini…)
+                if (!ContestoCassa.Impostazioni.AbilitaGestioneOperatori) { await Navigazione.Apri(this, () => new OperatoriPage(null)); return; }
                 var admin = await Accesso.VerificaAmministratoreAsync("GESTIONE OPERATORI");
                 if (admin != null) await Navigazione.Apri(this, () => new OperatoriPage(admin));
             }

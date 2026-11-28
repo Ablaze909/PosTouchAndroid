@@ -39,6 +39,7 @@ namespace PosTouch.App.Pagine
                 return;
             }
             if (!await AsportoProntoAsync()) return;
+            if (!await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try
             {
@@ -70,7 +71,9 @@ namespace PosTouch.App.Pagine
                 }
 
                 // Conto stampato: al tavolo si chiude SUBITO (comande e liberazione) prima di qualsiasi messaggio
+                ImpostaSospeso(null, righe);   // consegna col fattorino: il conto va nei suoi sospesi (contanti)
                 var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
+                await FoglioAutomaticoAsync(righe);
                 await InviaComandaBancoAsync(righe, eliminacode);   // prima di svuotare, come per lo scontrino
                 SvuotaScontrino();
                 if (esito.Stato == PosTouch.Core.Conti.StatoConto.StampatoSenzaArchivio)
@@ -156,6 +159,7 @@ namespace PosTouch.App.Pagine
             if (Carrello.Vuoto || ContestoCassa.ServizioVendita.InCorso || ContestoCassa.ServizioConto.InCorso || _venditaAvviata) return;
             if (!await TurnoValidoAsync()) return;
             if (!await AsportoProntoAsync()) return;
+            if (!await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try { await EseguiVenditaInternaAsync(pagamento, restoCent); }
             finally { _venditaAvviata = false; }
@@ -198,7 +202,9 @@ namespace PosTouch.App.Pagine
             }
 
             // al tavolo si chiude SUBITO (comande e liberazione): se l'app viene chiusa sul messaggio del resto non si perde nulla
+            ImpostaSospeso(pagamento, righe);   // consegna col fattorino: l'incasso va nei suoi sospesi
             var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
+            await FoglioAutomaticoAsync(righe);
             // comanda da banco accodata subito dopo lo scontrino (prima di svuotare): se l'app si chiude non si perde
             await InviaComandaBancoAsync(righe, eliminacode);
             SvuotaScontrino();

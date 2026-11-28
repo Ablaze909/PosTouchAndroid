@@ -23,6 +23,7 @@ namespace PosTouch.App.Pagine
         private readonly VerticalStackLayout _listaConsegne = new VerticalStackLayout { Spacing = 6 };
         private readonly Label _titoloRitiri = new Label(), _titoloConsegne = new Label();
         private View _colonnaConsegne;
+        private Button _tastoSospesi;
         private string _firmaAsporto;
 
         // filtri ricordati finché l'app è aperta
@@ -72,6 +73,12 @@ namespace PosTouch.App.Pagine
             pagati.BorderColor = Ui.C("#B0BEC5"); pagati.BorderWidth = 1; pagati.Padding = new Thickness(12, 0);
             pagati.Clicked += (s, e) => { _mostraPagati = !_mostraPagati; RinfrescaAsporto(); };
             _filtriAsporto.Add(pagati);
+            // fattorini: consegne chiuse con i soldi ancora da saldare
+            _tastoSospesi = Ui.Tasto("🛵 SOSPESI", TavoliPage.ColoreConsegna, "#FFFFFF", 13, 8, altezza: 34);
+            _tastoSospesi.Padding = new Thickness(12, 0);
+            _tastoSospesi.Clicked += async (s, e) => await Navigazione.Apri(this, () => new SospesiPage(n => ApriAsportoAsync(n)));
+            _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini;
+            _filtriAsporto.Add(_tastoSospesi);
         }
 
         /// <summary>Gruppo di tasti a scelta singola (stile "segmented").</summary>
@@ -167,6 +174,7 @@ namespace PosTouch.App.Pagine
             int ritiri = voci.Count(v => !v.Consegna && !v.Pagato), cons = voci.Count(v => v.Consegna && !v.Pagato);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
             _info.Text = consegne ? $"Asporto ({giorno}) — {ritiri} ritiri · {cons} consegne da evadere" : $"Asporto ({giorno}) — {ritiri} ritiri da evadere";
+            AggiornaTastoSospesi();
             if (firma == _firmaAsporto) return;
             _firmaAsporto = firma;
 
@@ -176,6 +184,18 @@ namespace PosTouch.App.Pagine
             _titoloConsegne.Text = $"🛵  CONSEGNE   {cons}";
             Riempi(_listaRitiri, voci.Where(v => !v.Consegna).ToList(), "Nessun ritiro");
             Riempi(_listaConsegne, voci.Where(v => v.Consegna).ToList(), "Nessuna consegna");
+        }
+
+        private void AggiornaTastoSospesi()
+        {
+            if (_tastoSospesi == null) return;
+            _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini;
+            if (!_tastoSospesi.IsVisible) return;
+            int totale = 0;
+            try { totale = ContestoCassa.Tavoli.SospesiAperti().Sum(s => s.TotaleCent); } catch { }
+            string testo = totale > 0 ? $"🛵 SOSPESI {Importi.Euro(totale)}" : "🛵 SOSPESI";
+            if (_tastoSospesi.Text != testo) _tastoSospesi.Text = testo;
+            _tastoSospesi.BackgroundColor = Ui.C(totale > 0 ? "#E65100" : TavoliPage.ColoreConsegna);
         }
 
         private void Riempi(VerticalStackLayout lista, List<VoceAsporto> voci, string vuoto)

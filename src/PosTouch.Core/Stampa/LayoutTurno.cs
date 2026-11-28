@@ -43,6 +43,11 @@ namespace PosTouch.Core.Stampa
                 p.Testo(EscPos.DueColonne("Fondo lasciato", E(lasciato)));
                 if (r.DaVersareCent is int dv) p.Grassetto(true).Testo(EscPos.DueColonne("Da togliere dal cassetto", E(dv))).Grassetto(false);
             }
+            if (r.SospesiFattorini != null && r.SospesiFattorini.Count > 0)
+            {
+                p.Testo(new string('-', EscPos.Colonne)).Grassetto(true).Testo("SOSPESI FATTORINI DA SALDARE").Grassetto(false);
+                foreach (var riga in r.SospesiFattorini) p.Testo(riga);
+            }
             p.Vuota().Centrato(DateTime.Now.ToString("dd/MM/yyyy - HH:mm:ss", It), false, false);
             return p.Byte();
         }
