@@ -7,28 +7,32 @@ using PosTouch.Core.Sale;
 namespace PosTouch.App.Dialoghi
 {
     /// <summary>
-    /// Maschera dell'ordine da asporto: RITIRO/CONSEGNA, cliente (cerca in archivio, solo nome, scheda), nota
-    /// dell'ordine e fascia oraria (elenco con gli ordini già presi per fascia). Il pagamento NON si sceglie qui.
-    /// Restituisce i dati confermati (Completo = true) o null se annullata.
+    /// Maschera dell'ordine da asporto in due passi leggeri:
+    /// 1) CLIENTE: un solo campo (nome o telefono), clienti trovati sotto, 👤 = solo nome (anche Invio), ✏️ = nuova scheda;
+    /// 2) ORARIO (solo se serve): orario proposto in grande da confermare con un tocco, fasce per cambiarlo, nota.
+    /// Il pagamento NON si sceglie qui. Restituisce i dati confermati (Completo = true) o null se annullata.
     /// </summary>
     public partial class AsportoBox : DialogoBase<DatiAsporto>
     {
+        private const int MaxRighe = 6;
+
         private readonly DatiAsporto _d;
         private readonly long _tavoloId;
-        private Cliente _cliente;               // scelto dall'archivio (Id > 0) o solo per questo ordine (Id 0)
-        private readonly Entry _cerca, _nota;
-        private readonly VerticalStackLayout _clienti = new VerticalStackLayout { Spacing = 4 };
-        private readonly ContentView _scelto = new ContentView();
-        private readonly Grid _tipo = new Grid { ColumnSpacing = 0 };
-        private readonly Button _soloNome, _scheda;
-        private readonly Label _errore;
-        private IDispatcherTimer _timerCerca;
+        private Cliente _cliente;
         /// <summary>Cliente "solo nome" dell'ordine in modifica: se resta lui, scala/piano/citofono restano quelli dell'ordine.</summary>
         private readonly Cliente _clienteIniziale;
+
+        private readonly ContentView _passo = new ContentView();
+        private readonly Label _titolo = new Label { FontSize = 17, FontAttributes = FontAttributes.Bold, LineBreakMode = LineBreakMode.TailTruncation };
+        private readonly Label _dettaglio = new Label { FontSize = 13, LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
+        private readonly Label _icona = new Label { FontFamily = StileFinestre.FontIcone, FontSize = 22, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        private View _passo1;
+        private bool _inPasso2;
 
         private static ConfigSale CfgSale => ContestoCassa.Impostazioni.Sale;
         private static ConfigAsporto Cfg => CfgSale.Asporto ?? new ConfigAsporto();
         private static Tavolozza T => StileFinestre.T;
+        private string ColoreTipo => _d.Consegna ? "#1E88E5" : "#8D6E63";
 
         /// <param name="dati">Dati di partenza (nuovo: solo il tipo; modifica: quelli dell'ordine).</param>
         /// <param name="tavoloId">Ordine in modifica (non conta nella sua fascia), 0 se nuovo.</param>
@@ -44,78 +48,186 @@ namespace PosTouch.App.Dialoghi
             if (_cliente == null && !string.IsNullOrWhiteSpace(_d.Nome))   // "solo nome" o cliente tolto dall'archivio
                 _cliente = _clienteIniziale = new Cliente { Nome = _d.Nome, Telefono = _d.Telefono, Via = _d.Indirizzo, Note = _d.NotaCliente };
 
-            // ── colonna sinistra: tipo, cliente, nota ──
-            var sx = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, RowSpacing = 10 };
-            sx.Add(new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 12 }, Content = _tipo }, 0, 0);
-            _cerca = new Entry { Placeholder = "Cerca cliente per nome o telefono", FontSize = 16, TextColor = T.Testo, PlaceholderColor = T.Muto, BackgroundColor = Colors.Transparent };
-            _cerca.TextChanged += (s, e) => ProgrammaRicerca();
-            sx.Add(Riquadro(new Grid
+            var t = T;
+            _titolo.TextColor = t.Testo;
+            _dettaglio.TextColor = t.Muto;
+            _icona.TextColor = t.Icona;
+            var testa = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 10 };
+            testa.Add(new Border
             {
-                ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 6,
-                Children = { new Label { Text = "\U000F0349", FontFamily = StileFinestre.FontIcone, FontSize = 20, TextColor = T.Muto, VerticalOptions = LayoutOptions.Center } }
-            }.Con(_cerca, 1)), 0, 1);
-            sx.Add(_scelto, 0, 2);
-            sx.Add(new ScrollView { Content = _clienti }, 0, 3);
-            _soloNome = StileFinestre.TastoSecondario("👤  SOLO NOME", async (s, e) => await SoloNomeAsync(), 46);
-            _scheda = StileFinestre.TastoSecondario("✏️  NUOVO CLIENTE", async (s, e) => await SchedaAsync(), 46);
-            var tasti = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 8 };
-            tasti.Add(_soloNome, 0, 0); tasti.Add(_scheda, 1, 0);
-            sx.Add(tasti, 0, 4);
-            _nota = new Entry { Text = _d.NotaOrdine, Placeholder = "Nota per questo ordine (es. pizze tagliate)", FontSize = 15, TextColor = T.Testo, PlaceholderColor = T.Muto, BackgroundColor = Colors.Transparent, MaxLength = 120 };
-            sx.Add(Riquadro(_nota), 0, 5);
+                WidthRequest = 38, HeightRequest = 38, BackgroundColor = t.Secondario, StrokeThickness = 0, VerticalOptions = LayoutOptions.Center,
+                StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _icona
+            }, 0, 0);
+            testa.Add(new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 1, Children = { _titolo, _dettaglio } }, 1, 0);
+            var x = new Button { Text = StileFinestre.IcoChiudi, FontFamily = StileFinestre.FontIcone, FontSize = 22, TextColor = t.Muto, BackgroundColor = Colors.Transparent,
+                                 WidthRequest = 44, HeightRequest = 44, Padding = 0, CornerRadius = 10, VerticalOptions = LayoutOptions.Center };
+            x.Clicked += async (s, e) => { await Ui.ChiudiTastieraAsync(this); Chiudi(null); };
+            testa.Add(x, 2, 0);
 
-            // ── colonna destra: fasce orarie e conferma ──
-            var dx = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, RowSpacing = 8 };
-            dx.Add(TestataFasce(), 0, 0);
-            dx.Add(new ScrollView { Content = _fasce, Orientation = ScrollOrientation.Vertical }.Salva(out _scorriFasce), 0, 1);
-            _errore = new Label { FontSize = 13, TextColor = Ui.C("#D32F2F"), IsVisible = false, LineBreakMode = LineBreakMode.WordWrap };
-            dx.Add(_errore, 0, 2);
-            dx.Add(StileFinestre.Azioni(StileFinestre.TastoSecondario("ANNULLA", (s, e) => Indietro(), 52),
-                                        StileFinestre.TastoPrincipale("CONFERMA", async (s, e) => await ConfermaAsync(), altezza: 52)), 0, 3);
-
-            var colonne = new Grid { ColumnDefinitions = { new(new GridLength(1.25, GridUnitType.Star)), new(GridLength.Star) }, ColumnSpacing = 16 };
-            colonne.Add(sx, 0, 0);
-            colonne.Add(dx, 1, 0);
-            var corpo = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, RowSpacing = 12 };
-            corpo.Add(StileFinestre.Intestazione(StileFinestre.IcoPersona, tavoloId > 0 ? "MODIFICA CLIENTE E ORARIO" : "NUOVO ORDINE ASPORTO",
-                                                 "Cliente, orario e note · il pagamento si sceglie alla fine", () => Indietro()), 0, 0);
-            corpo.Add(colonne, 0, 1);
+            var corpo = new VerticalStackLayout { Spacing = 12, Children = { testa, _passo } };
             var riquadro = StileFinestre.Scheda(corpo, 18);
+            // in alto: sotto si apre la tastiera di Android
+            riquadro.VerticalOptions = LayoutOptions.Start;
+            riquadro.Margin = new Thickness(0, 12, 0, 0);
             Content = riquadro;
-            Dimensiona(riquadro, 1000, 640);
+            Dimensiona(riquadro, 680);
 
-            DisegnaTipo();
-            DisegnaScelto();
-            Cerca();
-            PreparaFasce();
+            MostraPasso1();
+            // ordine nuovo: si scrive subito il nome (in modifica la tastiera si apre solo toccando il campo)
+            if (_cliente == null) Loaded += (s, e) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => _campo?.Focus());
         }
 
-        // ══════════════ RITIRO / CONSEGNA ══════════════
+        /// <summary>L'orario va chiesto? Sempre con cliente in archivio o consegna; con "solo nome" dipende dall'impostazione.</summary>
+        private bool OrarioRichiesto => _cliente?.Id > 0 || _d.Consegna || Cfg.ChiediOrarioSoloNome || _d.Orario.HasValue;
+
+        // ══════════════ PASSO 1: CLIENTE ══════════════
+
+        private Entry _campo;
+        private readonly Grid _tipo = new Grid { ColumnSpacing = 0, HeightRequest = 40 };
+        private readonly ContentView _attuale = new ContentView();
+        private readonly Label _etichettaTrovati = new Label { FontSize = 12, FontAttributes = FontAttributes.Bold };
+        private readonly List<(Border riquadro, Label nome, Label telefono, Label sotto)> _righe = new();
+        private List<Cliente> _trovati = new List<Cliente>();
+        private Button _omino;
+        private Label _errore1;
+        private IDispatcherTimer _timerCerca;
+        private int _ricerca;
+
+        private void MostraPasso1()
+        {
+            _inPasso2 = false;
+            _passo1 ??= CostruisciPasso1();
+            _icona.Text = StileFinestre.IcoPersona;
+            AggiornaTitolo();
+            DisegnaAttuale();
+            _passo.Content = _passo1;
+            _errore1.IsVisible = false;
+        }
+
+        private void AggiornaTitolo()
+        {
+            if (_inPasso2)
+            {
+                _titolo.Text = _d.Consegna ? "ORARIO DI CONSEGNA" : "ORARIO DI RITIRO";
+                _dettaglio.Text = string.Join(" · ", new[] { _cliente?.Nome?.ToUpperInvariant(), _d.Consegna ? _cliente?.IndirizzoCompleto : _cliente?.Telefono }
+                                                     .Where(s => !string.IsNullOrWhiteSpace(s)));
+                return;
+            }
+            _titolo.Text = _tavoloId > 0 ? "CLIENTE DELL'ORDINE" : _d.Consegna ? "NUOVA CONSEGNA" : "NUOVO RITIRO";
+            _dettaglio.Text = _d.Consegna ? "Scrivi nome o telefono e scegli il cliente, oppure ✏️ per una scheda nuova"
+                                          : "Scrivi nome o telefono · 👤 o Invio = solo nome, senza scheda";
+        }
+
+        private View CostruisciPasso1()
+        {
+            var t = T;
+            var v = new VerticalStackLayout { Spacing = 10 };
+            if (Cfg.AbilitaConsegna)
+            {
+                DisegnaTipo();
+                v.Add(new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _tipo });
+            }
+
+            _campo = new Entry
+            {
+                Placeholder = "Nome o telefono del cliente", FontSize = 20, TextColor = t.Testo, PlaceholderColor = t.Muto,
+                BackgroundColor = Colors.Transparent, ReturnType = ReturnType.Done, MaxLength = 40,
+                IsTextPredictionEnabled = false, IsSpellCheckEnabled = false
+            };
+            _campo.TextChanged += (s, e) => ProgrammaRicerca();
+            _campo.Completed += async (s, e) => await OminoAsync();
+            _omino = new Button
+            {
+                Text = StileFinestre.IcoPersona, FontFamily = StileFinestre.FontIcone, FontSize = 28, TextColor = Colors.White,
+                BackgroundColor = Ui.C(ColoreTipo), CornerRadius = 12, Padding = 0, HeightRequest = 52, WidthRequest = 64
+            };
+            SemanticProperties.SetDescription(_omino, "Solo nome");
+            _omino.Clicked += async (s, e) => await OminoAsync();
+            var scheda = StileFinestre.TastoIcona(StileFinestre.IcoMatita, "Nuovo cliente", async (s, e) => await NuovaSchedaAsync(), 52);
+            scheda.WidthRequest = 64;
+            var riga = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 8 };
+            riga.Add(new Border
+            {
+                BackgroundColor = t.Campo, Stroke = new SolidColorBrush(Ui.C("#00897B")), StrokeThickness = 2,
+                StrokeShape = new RoundRectangle { CornerRadius = 12 }, Padding = new Thickness(10, 0), HeightRequest = 52, Content = _campo
+            }, 0, 0);
+            riga.Add(_omino, 1, 0);
+            riga.Add(scheda, 2, 0);
+            v.Add(riga);
+            v.Add(_attuale);
+
+            _etichettaTrovati.TextColor = t.Muto;
+            v.Add(_etichettaTrovati);
+            var lista = new VerticalStackLayout { Spacing = 4 };
+            for (int i = 0; i < MaxRighe; i++)
+            {
+                int k = i;
+                var nome = new Label { FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = t.Testo, LineBreakMode = LineBreakMode.TailTruncation };
+                var tel = new Label { FontSize = 13, TextColor = t.Muto, VerticalOptions = LayoutOptions.Center };
+                var sotto = new Label { FontSize = 12, TextColor = t.Muto, LineBreakMode = LineBreakMode.TailTruncation };
+                var g = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, Padding = new Thickness(12, 7) };
+                g.Add(nome, 0, 0); g.Add(tel, 1, 0); g.Add(sotto, 0, 1); Grid.SetColumnSpan(sotto, 2);
+                var b = new Border { BackgroundColor = t.Tasto, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = g, IsVisible = false };
+                Ui.Tocco(b, async () => await ScegliTrovatoAsync(k));
+                _righe.Add((b, nome, tel, sotto));
+                lista.Add(b);
+            }
+            v.Add(lista);
+            _errore1 = new Label { FontSize = 13, TextColor = Ui.C("#D32F2F"), IsVisible = false, LineBreakMode = LineBreakMode.WordWrap };
+            v.Add(_errore1);
+            Cerca();
+            return v;
+        }
 
         private void DisegnaTipo()
         {
             _tipo.Children.Clear();
             _tipo.ColumnDefinitions.Clear();
-            var voci = Cfg.AbilitaConsegna ? new[] { false, true } : new[] { false };
-            for (int i = 0; i < voci.Length; i++)
+            foreach (bool consegna in new[] { false, true })
             {
-                bool consegna = voci[i];
                 bool on = _d.Consegna == consegna;
-                string colore = consegna ? "#1E88E5" : "#8D6E63";
                 var b = new Button
                 {
-                    Text = consegna ? "🛵  CONSEGNA" : "🚶  RITIRO", FontSize = 16, FontAttributes = FontAttributes.Bold, HeightRequest = 48,
-                    BackgroundColor = on ? Ui.C(colore) : T.Secondario, TextColor = on ? Colors.White : T.SecondarioTesto,
+                    Text = consegna ? "🛵  CONSEGNA" : "🚶  RITIRO", FontSize = 15, FontAttributes = FontAttributes.Bold, HeightRequest = 40,
+                    BackgroundColor = on ? Ui.C(consegna ? "#1E88E5" : "#8D6E63") : T.Secondario, TextColor = on ? Colors.White : T.SecondarioTesto,
                     CornerRadius = 0, Padding = 0
                 };
-                b.Clicked += (s, e) => { if (_d.Consegna == consegna) return; _d.Consegna = consegna; DisegnaTipo(); DisegnaScelto(); _errore.IsVisible = false; };
+                b.Clicked += (s, e) =>
+                {
+                    if (_d.Consegna == consegna) return;
+                    _d.Consegna = consegna;
+                    DisegnaTipo();
+                    AggiornaTitolo();
+                    DisegnaAttuale();
+                    if (_omino != null) _omino.BackgroundColor = Ui.C(ColoreTipo);
+                    _errore1.IsVisible = false;
+                };
                 _tipo.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-                _tipo.Add(b, i, 0);
+                _tipo.Add(b, consegna ? 1 : 0, 0);
             }
-            _soloNome.Text = _d.Consegna ? "👤  SENZA SALVARE" : "👤  SOLO NOME";
         }
 
-        // ══════════════ CLIENTE ══════════════
+        /// <summary>Ordine in modifica: il cliente attuale, da tenere con un tocco.</summary>
+        private void DisegnaAttuale()
+        {
+            if (_cliente == null) { _attuale.Content = null; return; }
+            var t = T;
+            var v = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
+            v.Add(new Label { Text = _cliente.Nome.ToUpperInvariant() + (_cliente.Id > 0 ? "" : "   (solo nome)"), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = t.Testo, LineBreakMode = LineBreakMode.TailTruncation });
+            string sotto = string.Join(" · ", new[] { _d.Consegna ? _cliente.IndirizzoCompleto : "", _cliente.Telefono }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            if (sotto.Length > 0) v.Add(new Label { Text = sotto, FontSize = 12, TextColor = t.Muto, LineBreakMode = LineBreakMode.TailTruncation });
+            var avanti = StileFinestre.TastoPrincipale("CONTINUA  ›", async (s, e) => await AvantiAsync(), Ui.C(ColoreTipo), 44);
+            avanti.Padding = new Thickness(14, 0);
+            var g = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 10 };
+            g.Add(v, 0, 0); g.Add(avanti, 1, 0);
+            _attuale.Content = new Border
+            {
+                BackgroundColor = t.Tasto, Stroke = new SolidColorBrush(Ui.C(ColoreTipo)), StrokeThickness = 2,
+                StrokeShape = new RoundRectangle { CornerRadius = 12 }, Padding = new Thickness(12, 6), Content = g
+            };
+        }
+
+        // ── ricerca: righe già pronte, si cambiano solo i testi (niente ricostruzioni a ogni lettera) ──
 
         private void ProgrammaRicerca()
         {
@@ -128,175 +240,128 @@ namespace PosTouch.App.Dialoghi
             }
             _timerCerca.Stop();
             _timerCerca.Start();
+            if (_errore1 != null) _errore1.IsVisible = false;
         }
 
-        private void Cerca()
+        private async void Cerca()
         {
+            int n = ++_ricerca;
+            string testo = _campo?.Text ?? "";
             List<Cliente> l;
-            try { l = ContestoCassa.Tavoli.CercaClienti(_cerca.Text, 40); }
+            try { l = await Task.Run(() => ContestoCassa.Tavoli.CercaClienti(testo, MaxRighe)); }
             catch (Exception ex) { l = new List<Cliente>(); PosTouch.Core.Diagnostica.LogManager.Error($"Ricerca clienti: {ex.Message}"); }
-            _clienti.Children.Clear();
-            if (l.Count == 0)
+            if (n != _ricerca) return;   // nel frattempo si è scritto altro
+            _trovati = l;
+            _etichettaTrovati.Text = l.Count == 0 ? (string.IsNullOrWhiteSpace(testo) ? "" : "NESSUN CLIENTE IN ARCHIVIO CON QUESTO NOME")
+                                   : string.IsNullOrWhiteSpace(testo) ? "CLIENTI RECENTI" : "CLIENTI TROVATI";
+            _etichettaTrovati.IsVisible = _etichettaTrovati.Text.Length > 0;
+            for (int i = 0; i < _righe.Count; i++)
             {
-                _clienti.Add(new Label
-                {
-                    Text = string.IsNullOrWhiteSpace(_cerca.Text) ? "Archivio clienti vuoto: usa NUOVO CLIENTE o SOLO NOME." : "Nessun cliente trovato.",
-                    FontSize = 13, TextColor = T.Muto, Margin = new Thickness(4, 8)
-                });
-                return;
+                var r = _righe[i];
+                if (i >= l.Count) { r.riquadro.IsVisible = false; continue; }
+                var c = l[i];
+                r.nome.Text = c.Nome.ToUpperInvariant();
+                r.telefono.Text = c.Telefono;
+                string sotto = string.Join(" · ", new[] { c.IndirizzoCompleto, c.Ordini > 0 ? $"{c.Ordini} ordini" : "" }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                r.sotto.Text = sotto;
+                r.sotto.IsVisible = sotto.Length > 0;
+                r.riquadro.IsVisible = true;
             }
-            foreach (var c in l) _clienti.Add(RigaCliente(c));
         }
 
-        private View RigaCliente(Cliente c)
+        private async Task ScegliTrovatoAsync(int i)
         {
-            bool sel = _cliente != null && _cliente.Id > 0 && _cliente.Id == c.Id;
-            var g = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, Padding = new Thickness(12, 7), RowSpacing = 0 };
-            g.Add(new Label { Text = c.Nome.ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = sel ? Colors.White : T.Testo, LineBreakMode = LineBreakMode.TailTruncation }, 0, 0);
-            g.Add(new Label { Text = c.Telefono, FontSize = 13, TextColor = sel ? Colors.White : T.Muto, VerticalOptions = LayoutOptions.Center }, 1, 0);
-            string sotto = string.Join(" · ", new[] { c.IndirizzoCompleto, c.Ordini > 0 ? $"{c.Ordini} ordini" : "" }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            if (sotto.Length > 0)
-            {
-                g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                g.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                var l = new Label { Text = sotto, FontSize = 12, TextColor = sel ? Ui.C("#E3F2FD") : T.Muto, LineBreakMode = LineBreakMode.TailTruncation };
-                g.Add(l, 0, 1);
-                Grid.SetColumnSpan(l, 2);
-            }
-            var b = new Border
-            {
-                BackgroundColor = sel ? Ui.C("#1E88E5") : T.Tasto, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = g
-            };
-            Ui.Tocco(b, () => { _cliente = c; DisegnaScelto(); Cerca(); _errore.IsVisible = false; });
-            return b;
-        }
-
-        /// <summary>Riquadro del cliente scelto (con indirizzo per la consegna) o invito a sceglierlo.</summary>
-        private void DisegnaScelto()
-        {
-            _scheda.Text = _cliente != null && _cliente.Id > 0 ? "✏️  MODIFICA SCHEDA" : "✏️  NUOVO CLIENTE";
-            if (_cliente == null)
-            {
-                _scelto.Content = new Label { Text = "Nessun cliente scelto", FontSize = 13, TextColor = T.Muto, Margin = new Thickness(4, 0) };
-                return;
-            }
-            var v = new VerticalStackLayout { Spacing = 1 };
-            v.Add(new Label
-            {
-                FormattedText = new FormattedString
-                {
-                    Spans =
-                    {
-                        new Span { Text = _cliente.Nome.ToUpperInvariant(), FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = T.Testo },
-                        new Span { Text = _cliente.Id > 0 ? "" : "   (non in archivio)", FontSize = 12, TextColor = T.Muto }
-                    }
-                }
-            });
-            string riga2 = string.Join(" · ", new[] { _d.Consegna ? _cliente.IndirizzoCompleto : "", _cliente.Telefono }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            if (riga2.Length > 0) v.Add(new Label { Text = riga2, FontSize = 13, TextColor = T.Testo });
-            if (_d.Consegna && !string.IsNullOrWhiteSpace(_cliente.DettagliIndirizzo)) v.Add(new Label { Text = _cliente.DettagliIndirizzo, FontSize = 12, TextColor = T.Muto });
-            if (!string.IsNullOrWhiteSpace(_cliente.Note)) v.Add(new Label { Text = $"📝 {_cliente.Note}", FontSize = 12, TextColor = Ui.C("#F57C00") });
-            _scelto.Content = new Border
-            {
-                BackgroundColor = Ui.C(StilePagine.Scuro ? (_d.Consegna ? "#1C3A52" : "#3E3330") : (_d.Consegna ? "#E3F2FD" : "#EFEBE9")),
-                Stroke = new SolidColorBrush(Ui.C(_d.Consegna ? "#1E88E5" : "#8D6E63")), StrokeThickness = 1, StrokeShape = new RoundRectangle { CornerRadius = 10 },
-                Padding = new Thickness(12, 8), Content = v
-            };
-        }
-
-        /// <summary>👤 SOLO NOME (ritiro): nome senza scheda. Per la consegna serve l'indirizzo: scheda senza salvarla.</summary>
-        private async Task SoloNomeAsync()
-        {
-            if (_d.Consegna)
-            {
-                var temp = await ClienteBox.Mostra(_cliente != null && _cliente.Id == 0 ? _cliente : new Cliente(), true, salva: false);
-                if (temp == null) return;
-                temp.Id = 0;
-                _cliente = temp;
-            }
-            else
-            {
-                var nome = await TestoBox.Chiedi("👤 NOME CLIENTE\nSolo per questo ordine (non salvato)", _cliente?.Id == 0 ? _cliente.Nome : "", 40);
-                if (string.IsNullOrWhiteSpace(nome)) return;
-                _cliente = new Cliente { Nome = nome.Trim() };
-            }
-            DisegnaScelto();
-            Cerca();
-            _errore.IsVisible = false;
-        }
-
-        /// <summary>✏️ Scheda cliente: nuova (con il testo cercato come nome o telefono) o quella del cliente scelto.</summary>
-        private async Task SchedaAsync()
-        {
-            Cliente base_;
-            if (_cliente != null && _cliente.Id > 0) base_ = _cliente;
-            else
-            {
-                string t = (_cerca.Text ?? "").Trim();
-                bool numero = t.Length > 0 && t.All(ch => char.IsDigit(ch) || ch == ' ' || ch == '+');
-                base_ = _cliente?.Id == 0 ? _cliente.Copia() : new Cliente { Nome = numero ? "" : t, Telefono = numero ? t : "" };
-            }
-            var c = await ClienteBox.Mostra(base_, _d.Consegna, salva: true);
-            if (c == null) return;
-            _cliente = c;
-            DisegnaScelto();
-            Cerca();
-            _errore.IsVisible = false;
-        }
-
-        // ══════════════ CONFERMA ══════════════
-
-        private bool _conferma;
-
-        private async Task ConfermaAsync()
-        {
-            if (_conferma) return;
-            _conferma = true;
-            try
+            if (i >= _trovati.Count) return;
+            var c = _trovati[i];
+            // consegna: la scheda deve avere i campi obbligatori (indirizzo…), altrimenti si completa adesso
+            if (Mancanti(c).Count > 0)
             {
                 await Ui.ChiudiTastieraAsync(this);
-                string errore = null;
-                if (_cliente == null || string.IsNullOrWhiteSpace(_cliente.Nome)) errore = "Scegli il cliente (o usa SOLO NOME).";
-                else if (_cliente.Id > 0 || _d.Consegna)
-                {
-                    var mancanti = ConfigAsporto.ElencoCampi.Where(c => Cfg.Obbligatorio(c.chiave, _d.Consegna) && string.IsNullOrWhiteSpace(_cliente.Valore(c.chiave)))
-                                                            .Select(c => c.nome.ToLowerInvariant()).ToList();
-                    if (mancanti.Count > 0) errore = $"Nella scheda del cliente manca: {string.Join(", ", mancanti)}.\nApri la scheda e completala.";
-                }
-                bool serveOrario = _cliente?.Id > 0 || _d.Consegna || Cfg.ChiediOrarioSoloNome;
-                if (errore == null && serveOrario && _orario == null) errore = "Scegli l'orario.";
-                if (errore != null) { _errore.Text = errore; _errore.IsVisible = true; return; }
-
-                var r = _d.Copia();
-                string dettagli = r.Dettagli;
-                r.DaCliente(_cliente);
-                if (ReferenceEquals(_cliente, _clienteIniziale) && string.IsNullOrEmpty(r.Dettagli)) r.Dettagli = dettagli;
-                r.Orario = _orario;
-                r.NotaOrdine = (_nota.Text ?? "").Trim();
-                r.Completo = true;
-                Chiudi(r);
+                c = await ClienteBox.Mostra(c, _d.Consegna, salva: true);
+                if (c == null) return;
             }
-            finally { _conferma = false; }
+            _cliente = c;
+            await AvantiAsync();
         }
 
-        public override async void Indietro() { await Ui.ChiudiTastieraAsync(this); Chiudi(null); }
+        private List<string> Mancanti(Cliente c) => ConfigAsporto.ElencoCampi
+            .Where(x => Cfg.Obbligatorio(x.chiave, _d.Consegna) && string.IsNullOrWhiteSpace(c.Valore(x.chiave))).Select(x => x.nome.ToLowerInvariant()).ToList();
 
-        private static Border Riquadro(View v) => new Border
+        /// <summary>Testo scritto: telefono (solo cifre) o nome.</summary>
+        private (string nome, string telefono) Scritto()
         {
-            BackgroundColor = T.Campo, Stroke = new SolidColorBrush(T.Bordo), StrokeThickness = 1,
-            StrokeShape = new RoundRectangle { CornerRadius = 10 }, Padding = new Thickness(10, 0), Content = v
-        };
+            string s = (_campo?.Text ?? "").Trim();
+            bool numero = s.Length > 0 && s.All(ch => char.IsDigit(ch) || ch == ' ' || ch == '+' || ch == '/');
+            return numero ? ("", s) : (s, "");
+        }
+
+        /// <summary>👤 / Invio: ritiro = solo nome, senza scheda; consegna = scheda (serve l'indirizzo) col nome già scritto.</summary>
+        private async Task OminoAsync()
+        {
+            var (nome, telefono) = Scritto();
+            if (_d.Consegna)
+            {
+                await NuovaSchedaAsync();
+                return;
+            }
+            if (nome.Length == 0)
+            {
+                _errore1.Text = telefono.Length > 0 ? "Per il solo nome scrivi il nome (non il telefono)." : "Scrivi il nome del cliente.";
+                _errore1.IsVisible = true;
+                return;
+            }
+            _cliente = new Cliente { Nome = nome };
+            await AvantiAsync();
+        }
+
+        /// <summary>✏️ Nuova scheda con quello che si è scritto (nome o telefono).</summary>
+        private async Task NuovaSchedaAsync()
+        {
+            await Ui.ChiudiTastieraAsync(this);
+            var (nome, telefono) = Scritto();
+            var c = await ClienteBox.Mostra(new Cliente { Nome = nome, Telefono = telefono }, _d.Consegna, salva: true);
+            if (c == null) return;
+            _cliente = c;
+            await AvantiAsync();
+        }
+
+        /// <summary>Cliente scelto: al passo dell'orario se serve, altrimenti dritti ai prodotti.</summary>
+        private async Task AvantiAsync()
+        {
+            if (_cliente == null) return;
+            if (_cliente.Id > 0 && Mancanti(_cliente).Count > 0)
+            {
+                var c = await ClienteBox.Mostra(_cliente, _d.Consegna, salva: true);
+                if (c == null) return;
+                _cliente = c;
+            }
+            await Ui.ChiudiTastieraAsync(this);
+            if (!OrarioRichiesto) { Concludi(null, null); return; }
+            MostraPasso2();
+        }
+
+        /// <summary>Dati finali dell'ordine.</summary>
+        private void Concludi(DateTime? orario, string nota)
+        {
+            var r = _d.Copia();
+            string dettagli = r.Dettagli;
+            r.DaCliente(_cliente);
+            if (ReferenceEquals(_cliente, _clienteIniziale) && string.IsNullOrEmpty(r.Dettagli)) r.Dettagli = dettagli;
+            r.Orario = orario;
+            if (nota != null) r.NotaOrdine = nota.Trim();
+            r.Completo = true;
+            Chiudi(r);
+        }
+
+        /// <summary>Tasto indietro di Android: dall'orario si torna al cliente, dal cliente si annulla.</summary>
+        public override async void Indietro()
+        {
+            await Ui.ChiudiTastieraAsync(this);
+            if (_inPasso2) { MostraPasso1(); return; }
+            Chiudi(null);
+        }
 
         /// <summary>Maschera dell'ordine: null = annullata.</summary>
         public static Task<DatiAsporto> Chiedi(DatiAsporto dati, long tavoloId) => Dialogo.Mostra(new AsportoBox(dati, tavoloId));
-    }
-
-    internal static class EstensioniVista
-    {
-        /// <summary>Aggiunge una vista in una colonna della griglia e restituisce la griglia (costruzione in linea).</summary>
-        public static Grid Con(this Grid g, View v, int colonna) { g.Add(v, colonna, 0); return g; }
-
-        /// <summary>Restituisce la vista e la salva in una variabile (costruzione in linea).</summary>
-        public static T Salva<T>(this T v, out T variabile) where T : View { variabile = v; return v; }
     }
 }
