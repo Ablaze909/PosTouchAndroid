@@ -52,7 +52,7 @@ namespace PosTouch.App.Pagine
             if (BarraPortate == null) return;
             var sale = Cfg?.Sale;
             var separatori = sale?.SeparatoriPortate;
-            bool mostra = _sessione != null && sale != null && sale.AbilitaPortate && sale.AbilitaComande && separatori != null && separatori.Count > 0;
+            bool mostra = _sessione != null && !_sessione.IsAsporto && sale != null && sale.AbilitaPortate && sale.AbilitaComande && separatori != null && separatori.Count > 0;
             BarraPortate.IsVisible = mostra;
             if (!mostra) return;
             string nomi = string.Join("|", separatori);

@@ -29,8 +29,9 @@ namespace PosTouch.App.Dialoghi
 
             string titolo = !salva ? "CLIENTE SOLO PER QUESTO ORDINE" : _c.Id > 0 ? "SCHEDA CLIENTE" : "NUOVO CLIENTE";
             string dettaglio = !salva ? "I dati non vengono salvati nell'archivio" : _c.Ordini > 0 ? $"{_c.Ordini} ordini" + (_c.UltimoOrdine.HasValue ? $", ultimo il {_c.UltimoOrdine:dd/MM/yy}" : "") : "Campi con * obbligatori" + (consegna ? " per la consegna" : "");
-            var corpo = new VerticalStackLayout { Spacing = 12 };
-            corpo.Add(StileFinestre.Intestazione(StileFinestre.IcoPersona, titolo, dettaglio, () => Indietro()));
+            // altezza fissa (ridotta con la tastiera aperta): i campi scorrono, intestazione e tasti restano sempre visibili
+            var corpo = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, RowSpacing = 12 };
+            corpo.Add(StileFinestre.Intestazione(StileFinestre.IcoPersona, titolo, dettaglio, () => Indietro()), 0, 0);
 
             var griglia = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 12, RowSpacing = 8 };
             _nome = Campo(_c.Nome, Keyboard.Text);
@@ -56,17 +57,24 @@ namespace PosTouch.App.Dialoghi
                 _campi[chiave] = e;
                 Metti(nome, Cfg.Obbligatorio(chiave, consegna), e, largo: chiave is ConfigAsporto.CampoVia or ConfigAsporto.CampoNote);
             }
-            corpo.Add(new ScrollView { Content = griglia, MaximumHeightRequest = 380 });
+            var scorri = new ScrollView { Content = griglia };
+            corpo.Add(scorri, 0, 1);
+            // il campo toccato resta in vista sopra la tastiera
+            foreach (var e in _campi.Values.Prepend(_nome))
+                e.Focused += (s, a) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(300), async () =>
+                {
+                    try { await scorri.ScrollToAsync((Element)s, ScrollToPosition.MakeVisible, true); } catch { }
+                });
 
             _errore = new Label { FontSize = 13, TextColor = Ui.C("#D32F2F"), IsVisible = false };
-            corpo.Add(_errore);
+            corpo.Add(_errore, 0, 2);
             corpo.Add(StileFinestre.Azioni(StileFinestre.TastoSecondario("ANNULLA", (s, e) => Indietro()),
-                                           StileFinestre.TastoPrincipale(salva ? "SALVA" : "OK", async (s, e) => await ConfermaAsync())));
+                                           StileFinestre.TastoPrincipale(salva ? "SALVA" : "OK", async (s, e) => await ConfermaAsync())), 0, 3);
             var riquadro = StileFinestre.Scheda(corpo, 18);
             riquadro.VerticalOptions = LayoutOptions.Start;
             riquadro.Margin = new Thickness(0, 16, 0, 0);
             Content = riquadro;
-            Dimensiona(riquadro, 760);
+            Dimensiona(riquadro, 760, 600);
             if (string.IsNullOrWhiteSpace(_c.Nome)) Loaded += (s, e) => _nome.Focus();
         }
 

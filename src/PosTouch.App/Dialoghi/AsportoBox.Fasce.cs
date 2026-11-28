@@ -18,6 +18,7 @@ namespace PosTouch.App.Dialoghi
             public FasciaOraria F;
             public Border Riquadro, Pieno, Fondo;
             public Label Ora, Conta;
+            public Border ContaPill;
         }
 
         private View _passo2;
@@ -25,6 +26,9 @@ namespace PosTouch.App.Dialoghi
         private ScrollView _scorriFasce;
         private readonly Label _grandeOra = new Label { FontSize = 46, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center };
         private readonly Label _grandeInfo = new Label { FontSize = 14, VerticalOptions = LayoutOptions.Center };
+        /// <summary>Avviso sulla fascia scelta (quasi piena / piena): si vede subito, senza spostare l'orario.</summary>
+        private readonly Label _grandeAvviso = new Label { FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Colors.White };
+        private readonly Border _grandeAvvisoPill = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, Padding = new Thickness(10, 3), HorizontalOptions = LayoutOptions.Start, Margin = new Thickness(0, 4, 0, 0), IsVisible = false };
         private readonly Label _giornoTesto = new Label { FontSize = 14, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center, WidthRequest = 110 };
         private Border _grande;
         private Button _conferma;
@@ -65,6 +69,7 @@ namespace PosTouch.App.Dialoghi
             }
             _errore2.IsVisible = false;
             _passo.Content = _passo2;
+            Dimensiona(_riquadro, 680, 640);
             ScorriAllaScelta();
         }
 
@@ -76,7 +81,8 @@ namespace PosTouch.App.Dialoghi
             _giornoTesto.TextColor = t.Testo;
 
             // orario proposto in grande, con il giorno
-            var info = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center, Children = { _grandeOra, _grandeInfo } };
+            _grandeAvvisoPill.Content = _grandeAvviso;
+            var info = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center, Children = { _grandeOra, _grandeInfo, _grandeAvvisoPill } };
             _grande = new Border
             {
                 StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 14 }, Padding = new Thickness(18, 6),
@@ -87,7 +93,7 @@ namespace PosTouch.App.Dialoghi
             testa.Add(_grande, 0, 0);
             testa.Add(giorni, 1, 0);
 
-            _scorriFasce = new ScrollView { Content = _fasce, HeightRequest = 250 };
+            _scorriFasce = new ScrollView { Content = _fasce };
             var titoloFasce = new Label
             {
                 Text = Cfg.MaxOrdiniFascia > 0 ? $"CAMBIA ORARIO · max {Cfg.MaxOrdiniFascia} ordini per fascia" : "CAMBIA ORARIO",
@@ -109,11 +115,19 @@ namespace PosTouch.App.Dialoghi
             _conferma.FontSize = 18;
             var indietro = StileFinestre.TastoSecondario("‹  CLIENTE", async (s, e) => { await Ui.ChiudiTastieraAsync(this); MostraPasso1(); }, 56);
 
-            return new VerticalStackLayout
+            // l'elenco delle fasce prende lo spazio che resta (schermo piccolo o tastiera aperta: scorre, niente si sovrappone)
+            var g = new Grid
             {
-                Spacing = 10,
-                Children = { testa, titoloFasce, _scorriFasce, nota, _errore2, StileFinestre.Azioni(indietro, _conferma) }
+                RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) },
+                RowSpacing = 10
             };
+            g.Add(testa, 0, 0);
+            g.Add(titoloFasce, 0, 1);
+            g.Add(_scorriFasce, 0, 2);
+            g.Add(nota, 0, 3);
+            g.Add(_errore2, 0, 4);
+            g.Add(StileFinestre.Azioni(indietro, _conferma), 0, 5);
+            return g;
         }
 
         private Button Freccia(string testo, int passo)
@@ -181,9 +195,10 @@ namespace PosTouch.App.Dialoghi
             r.Conta = new Label
             {
                 Text = f.Massimo > 0 ? $"{f.Ordini}/{f.Massimo}" : f.Ordini > 0 ? $"{f.Ordini}" : "—",
-                FontSize = 14, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.End, VerticalOptions = LayoutOptions.Center
+                FontSize = 14, FontAttributes = FontAttributes.Bold, HorizontalTextAlignment = TextAlignment.Center, VerticalOptions = LayoutOptions.Center
             };
-            g.Add(r.Conta, 2, 0);
+            r.ContaPill = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, Padding = new Thickness(6, 2), HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Center, Content = r.Conta };
+            g.Add(r.ContaPill, 2, 0);
             r.Riquadro = new Border { StrokeThickness = 1, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = g };
             Colora(r);
             Ui.Tocco(r.Riquadro, async () => await ScegliAsync(r.F));
@@ -201,8 +216,19 @@ namespace PosTouch.App.Dialoghi
             r.Riquadro.Opacity = f.Passata && !scelta ? 0.5 : 1;
             r.Ora.TextColor = scelta ? Colors.White : T.Testo;
             r.Fondo.BackgroundColor = Ui.C(scelta ? "#40FFFFFF" : scuro ? "#263238" : "#E3E8EB");
-            r.Pieno.BackgroundColor = Ui.C(scelta ? "#FDFEFF" : f.Piena ? "#E53935" : f.QuasiPiena ? "#FB8C00" : "#43A047");
-            r.Conta.TextColor = scelta ? Colors.White : f.Piena ? Ui.C(scuro ? "#FF8A80" : "#C62828") : f.QuasiPiena ? Ui.C("#FB8C00") : f.Ordini > 0 ? T.Testo : Ui.C("#90A4AE");
+            // pieno/quasi pieno restano rosso/arancio anche sulla fascia scelta (prima, scelta, diventava tutto bianco)
+            string stato = f.Piena ? "#E53935" : f.QuasiPiena ? "#FB8C00" : null;
+            r.Pieno.BackgroundColor = Ui.C(stato ?? (scelta ? "#FDFEFF" : "#43A047"));
+            if (scelta)
+            {
+                r.ContaPill.BackgroundColor = stato != null ? Ui.C(stato) : Colors.Transparent;
+                r.Conta.TextColor = Colors.White;
+            }
+            else
+            {
+                r.ContaPill.BackgroundColor = Colors.Transparent;
+                r.Conta.TextColor = f.Piena ? Ui.C(scuro ? "#FF8A80" : "#C62828") : f.QuasiPiena ? Ui.C("#FB8C00") : f.Ordini > 0 ? T.Testo : Ui.C("#90A4AE");
+            }
         }
 
         /// <summary>Riquadro grande e tasto CONFERMA con l'orario scelto.</summary>
@@ -214,6 +240,7 @@ namespace PosTouch.App.Dialoghi
                 _grandeOra.Text = "--:--";
                 _grandeInfo.Text = "scegli l'orario qui sotto";
                 _conferma.Text = "CONFERMA";
+                _grandeAvvisoPill.IsVisible = false;
                 return;
             }
             var o = _orario.Value;
@@ -223,15 +250,23 @@ namespace PosTouch.App.Dialoghi
             string conteggio = _righeFasce.TryGetValue(o, out var r) && r.F.Ordini > 0
                 ? (r.F.Massimo > 0 ? $" · già {r.F.Ordini}/{r.F.Massimo} ordini" : $" · già {r.F.Ordini} ordini") : " · nessun altro ordine";
             _grandeInfo.Text = (_d.Consegna ? "consegna " : "ritiro ") + giorno + conteggio;
+            var f = r?.F;
+            _grandeAvvisoPill.IsVisible = f != null && (f.Piena || f.QuasiPiena);
+            if (_grandeAvvisoPill.IsVisible)
+            {
+                _grandeAvviso.Text = f.Piena ? $"⚠  FASCIA PIENA ({f.Ordini}/{f.Massimo}): questo ordine va oltre il limite" : $"⚠  QUASI PIENA: resta 1 posto";
+                _grandeAvvisoPill.BackgroundColor = Ui.C(f.Piena ? "#C62828" : "#EF6C00");
+            }
             _conferma.Text = $"CONFERMA {o:HH:mm}";
         }
 
         private void ScorriAllaScelta()
         {
             if (_orario == null || !_righeFasce.TryGetValue(_orario.Value, out var r)) return;
-            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100), async () =>
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(250), async () =>
             {
-                try { await _scorriFasce.ScrollToAsync(r.Riquadro, ScrollToPosition.Center, false); } catch { }
+                // posizione della riga già calcolata: la fascia scelta in alto, con quella prima visibile sopra
+                try { await _scorriFasce.ScrollToAsync(0, Math.Max(0, r.Riquadro.Y - 50), false); } catch { }
             });
         }
 

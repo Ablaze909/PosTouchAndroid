@@ -28,6 +28,7 @@ namespace PosTouch.App.Dialoghi
         private readonly Label _icona = new Label { FontFamily = StileFinestre.FontIcone, FontSize = 22, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
         private View _passo1;
         private bool _inPasso2;
+        private Border _riquadro;
 
         private static ConfigSale CfgSale => ContestoCassa.Impostazioni.Sale;
         private static ConfigAsporto Cfg => CfgSale.Asporto ?? new ConfigAsporto();
@@ -64,13 +65,15 @@ namespace PosTouch.App.Dialoghi
             x.Clicked += async (s, e) => { await Ui.ChiudiTastieraAsync(this); Chiudi(null); };
             testa.Add(x, 2, 0);
 
-            var corpo = new VerticalStackLayout { Spacing = 12, Children = { testa, _passo } };
-            var riquadro = StileFinestre.Scheda(corpo, 18);
+            // altezza fissa (ridotta se lo schermo è piccolo o c'è la tastiera): l'elenco al centro scorre, niente si sovrappone
+            var corpo = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, RowSpacing = 12 };
+            corpo.Add(testa, 0, 0);
+            corpo.Add(_passo, 0, 1);
+            _riquadro = StileFinestre.Scheda(corpo, 18);
             // in alto: sotto si apre la tastiera di Android
-            riquadro.VerticalOptions = LayoutOptions.Start;
-            riquadro.Margin = new Thickness(0, 12, 0, 0);
-            Content = riquadro;
-            Dimensiona(riquadro, 680);
+            _riquadro.VerticalOptions = LayoutOptions.Start;
+            _riquadro.Margin = new Thickness(0, 12, 0, 0);
+            Content = _riquadro;
 
             MostraPasso1();
             // ordine nuovo: si scrive subito il nome (in modifica la tastiera si apre solo toccando il campo)
@@ -102,6 +105,7 @@ namespace PosTouch.App.Dialoghi
             DisegnaAttuale();
             _passo.Content = _passo1;
             _errore1.IsVisible = false;
+            Dimensiona(_riquadro, 680, 560);
         }
 
         private void AggiornaTitolo()
@@ -121,11 +125,15 @@ namespace PosTouch.App.Dialoghi
         private View CostruisciPasso1()
         {
             var t = T;
-            var v = new VerticalStackLayout { Spacing = 10 };
+            var v = new Grid
+            {
+                RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
+                RowSpacing = 10
+            };
             if (Cfg.AbilitaConsegna)
             {
                 DisegnaTipo();
-                v.Add(new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _tipo });
+                v.Add(new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _tipo }, 0, 0);
             }
 
             _campo = new Entry
@@ -153,11 +161,11 @@ namespace PosTouch.App.Dialoghi
             }, 0, 0);
             riga.Add(_omino, 1, 0);
             riga.Add(scheda, 2, 0);
-            v.Add(riga);
-            v.Add(_attuale);
+            v.Add(riga, 0, 1);
+            v.Add(_attuale, 0, 2);
 
             _etichettaTrovati.TextColor = t.Muto;
-            v.Add(_etichettaTrovati);
+            v.Add(_etichettaTrovati, 0, 3);
             var lista = new VerticalStackLayout { Spacing = 4 };
             for (int i = 0; i < MaxRighe; i++)
             {
@@ -172,9 +180,9 @@ namespace PosTouch.App.Dialoghi
                 _righe.Add((b, nome, tel, sotto));
                 lista.Add(b);
             }
-            v.Add(lista);
+            v.Add(new ScrollView { Content = lista }, 0, 4);
             _errore1 = new Label { FontSize = 13, TextColor = Ui.C("#D32F2F"), IsVisible = false, LineBreakMode = LineBreakMode.WordWrap };
-            v.Add(_errore1);
+            v.Add(_errore1, 0, 5);
             Cerca();
             return v;
         }

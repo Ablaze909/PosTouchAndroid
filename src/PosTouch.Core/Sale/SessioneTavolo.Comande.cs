@@ -33,7 +33,7 @@ namespace PosTouch.Core.Sale
 
             int progressivo = _archivio.ProssimoProgressivoComanda();
             int coperti = Coperti(righe);   // pagato subito: il carrello è già vuoto, i coperti sono nelle righe vendute
-            List<RigaScontrino> flusso = Cfg.AbilitaPortate ? FlussoPortate(righe, Tavolo.PortataCorrente, sempreSubito: true) : null;
+            List<RigaScontrino> flusso = Cfg.AbilitaPortate && !IsAsporto ? FlussoPortate(righe, Tavolo.PortataCorrente, sempreSubito: true) : null;
             var gruppi = nuove.GroupBy(r => r.CentroProduzioneId).ToList();
             var nonInviate = new List<RigaScontrino>();
 
@@ -56,7 +56,7 @@ namespace PosTouch.Core.Sale
                 bool riordino = !primaComanda && g.Any(r => righe.Any(prev => prev != r && prev.Tipo == TipoRiga.Prodotto && prev.Comandata
                                                                        && prev.CentroProduzioneId == g.Key && prev.Portata == r.Portata));
                 Dictionary<string, List<RigaScontrino>> altri = null;
-                if (Cfg.StampaRiepilogoAltriCentri && !Cfg.AbilitaPortate)
+                if (Cfg.StampaRiepilogoAltriCentri && (!Cfg.AbilitaPortate || IsAsporto))
                     altri = Stampe.AltriPer(g.Key, gruppi);
 
                 var dati = new DatiComanda
