@@ -121,8 +121,15 @@ namespace PosTouch.Core.Configurazione
         public Dictionary<int, StampeSala> PerSala { get; set; } = new Dictionary<int, StampeSala>();
 
         /// <summary>Stampe valide per una sala (la sua pagina se le impostazioni per sala sono attive, altrimenti la base).</summary>
-        public StampeSala Di(int salaId) =>
-            ImpostazioniPerSala && PerSala.TryGetValue(salaId, out var s) && s != null ? s : Base;
+        public StampeSala Di(int salaId)
+        {
+            if (!ImpostazioniPerSala) return Base;
+            if (PerSala.TryGetValue(salaId, out var s) && s != null) return s;
+            // sala aggiunta dopo (o CONTI/ASPORTO attivati dopo) senza pagina sua: la "Base" è una fotografia vecchia
+            // che non si modifica più → si usa la pagina del banco (o un'altra), che è quella aggiornata
+            if (salaId != SalaBanco && PerSala.TryGetValue(SalaBanco, out var banco) && banco != null) return banco;
+            return Base;
+        }
 
         /// <summary>Pagina da modificare per una sala (creata copiando la base la prima volta).</summary>
         public StampeSala PaginaDi(int salaId)

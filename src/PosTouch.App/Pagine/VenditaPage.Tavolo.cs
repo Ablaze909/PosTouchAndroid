@@ -88,7 +88,12 @@ namespace PosTouch.App.Pagine
             int id = s.Sala?.CopertoProdottoId ?? 0;
             if (id <= 0) return;
             var coperto = ContestoCassa.Catalogo.TuttiProdotti.FirstOrDefault(p => p.Id == id);
-            if (coperto == null) return;
+            if (coperto == null)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Warning($"Coperto della sala {s.Sala?.Nome}: articolo {id} mancante");
+                await MessaggioBox.Avviso("COPERTO NON TROVATO", $"L'articolo coperto della sala {s.Sala?.Nome} non c'è più nel catalogo.\n\nScegli di nuovo il coperto in 🍽️ SALE E STAMPE.");
+                return;
+            }
             var n = await TastierinoPrezzo.ChiediQuantita($"🍽️ QUANTI COPERTI?\n{_sessione?.NomeTavolo}", interi: true);
             if (n == null || n <= 0) return;
             if (Carrello.Aggiungi(coperto, Math.Max(1, (int)n.Value), null, false) == null)

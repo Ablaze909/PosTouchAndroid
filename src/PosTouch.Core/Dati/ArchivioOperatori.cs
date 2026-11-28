@@ -160,6 +160,16 @@ namespace PosTouch.Core.Dati
                 // deve restare almeno un amministratore attivo, altrimenti nessuno può più gestire gli operatori
                 bool restaAdmin = tutti.Any(x => x.op.Id != o.Id && x.op.Amministratore && x.op.Attivo) || (o.Amministratore && o.Attivo);
                 if (!restaAdmin && !senzaTurni) throw new ArgumentException("Deve restare almeno un amministratore attivo.");
+                // disattivato con un turno non chiuso: nessuno lo potrebbe più chiudere tranne un amministratore (cassa ferma)
+                var primaAttivo = tutti.FirstOrDefault(x => x.op.Id == o.Id).op;
+                if (o.Id != 0 && primaAttivo?.Attivo == true && !o.Attivo)
+                {
+                    using var chk = c.CreateCommand();
+                    chk.Transaction = tx;
+                    chk.CommandText = "SELECT COUNT(*) FROM Turni WHERE OperatoreId=$id AND Stato <> 2";
+                    chk.Parameters.AddWithValue("$id", o.Id);
+                    if (Convert.ToInt32(chk.ExecuteScalar()) > 0) throw new ArgumentException($"{nome} ha un turno aperto: chiudilo prima di disattivarlo.");
+                }
                 // un amministratore deve sempre poter entrare: senza PIN (creato come fattorino) gliene serve uno
                 var vecchio = tutti.FirstOrDefault(x => x.op.Id == o.Id);
                 if (o.Amministratore && pinNuovo == null && o.Id != 0 && string.IsNullOrEmpty(vecchio.hash))

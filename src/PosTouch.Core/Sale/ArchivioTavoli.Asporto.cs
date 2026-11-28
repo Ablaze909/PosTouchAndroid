@@ -152,6 +152,17 @@ namespace PosTouch.Core.Sale
                     using var r = cmd.ExecuteReader();
                     while (r.Read()) occupati.Add(r.GetInt32(0));
                 }
+                // anche i numeri già usati oggi (pagati) e negli ordini dei giorni dopo: dopo una Z il contatore riparte
+                // e il N° 1 del pranzo, già pagato, tornava fuori la sera (due "1" nella stessa giornata)
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = "SELECT Numero FROM AsportoOrdini WHERE Orario >= $da";
+                    var inizio = DateTime.ParseExact(GiornataLavorativa(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture).AddMinutes(MinutiFineGiornata);
+                    cmd.Parameters.AddWithValue("$da", inizio.ToString(FormatoData));
+                    using var r = cmd.ExecuteReader();
+                    while (r.Read()) occupati.Add(r.GetInt32(0));
+                }
                 while (occupati.Contains(n)) n++;
                 Esegui(c, tx, "UPDATE AsportoProgressivo SET Numero = $n WHERE Id = 1", ("$n", n));
                 tx.Commit();

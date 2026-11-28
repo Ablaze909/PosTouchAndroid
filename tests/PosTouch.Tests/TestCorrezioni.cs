@@ -22,6 +22,12 @@ namespace PosTouch.Tests
             var intere = new List<RigaScontrino> { M(1), M(2) };
             string conto2 = System.Text.Encoding.Latin1.GetString(LayoutConto.Crea(intere, 1, "PROVA", "", "", true, DateTime.Now));
             Ok(conto2.Split('\n').Count(r => r.Contains("MOZZARELLA")) == 1, "quantità intere accorpate come prima");
+
+            // stampe per sala: una sala aggiunta dopo (senza pagina) usa la pagina del banco, non la vecchia "Base"
+            var cs = new PosTouch.Core.Configurazione.ConfigStampe { ImpostazioniPerSala = true };
+            var banco = cs.PaginaDi(PosTouch.Core.Configurazione.ConfigStampe.SalaBanco);
+            Ok(ReferenceEquals(cs.Di(5), banco), "sala senza pagina: stampe del banco");
+            Ok(ReferenceEquals(cs.Di(PosTouch.Core.Configurazione.ConfigStampe.SalaBanco), banco), "banco: la sua pagina");
         }
 
         public static void EseguiDb()

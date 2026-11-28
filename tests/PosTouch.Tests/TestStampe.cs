@@ -79,7 +79,9 @@ namespace PosTouch.Tests
 
             var corpo = new EscPos().Testo("CIAO").Byte();
             var f = Finitura.Applica(corpo, new ParametriStampa { RigheSaltoIniziale = 2, RigheSaltoFinale = 3, Taglio = 1, Cicalino = 2, Inversione = true }, 1);
-            Ok(f[0] == 0x1B && f[1] == 0x40 && f[2] == 0x1B && f[3] == 0x7B && f[5] == 0x0A && f[6] == 0x0A, "inizio: init, capovolta, 2 righe");
+            Ok(f[0] == 0x1B && f[1] == 0x40 && f[2] == 0x1B && f[3] == 0x74 && f[4] == 19 && f[5] == 0x1B && f[6] == 0x7B && f[8] == 0x0A && f[9] == 0x0A, "inizio: init, tabella PC858, capovolta, 2 righe");
+            var maiuscole = new EscPos().Testo("CAFFÈ").Byte();
+            Ok(maiuscole.Length > 5 && maiuscole[2] == 0x1B && maiuscole[3] == 0x74 && maiuscole[4] == 19 && maiuscole.Contains((byte)0xD4), "accentate maiuscole: tabella PC858 scelta (È = D4)");
             Ok(f[^4] == 0x1D && f[^3] == 0x56 && f[^2] == 0x42, "taglio parziale in fondo");
             Uguale(6, f.Count(b => b == 0x07), "2 beep");
             var (ip, porta) = ConfigStampe.Separa("10.1.1.1:9200");

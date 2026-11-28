@@ -53,10 +53,28 @@ namespace PosTouch.App.Servizi
         /// </summary>
         private static ArchivioOperatori ApriArchivioOperatori(string cartella)
         {
-            try { return new ArchivioOperatori(cartella); }
-            catch (Exception ex)
+            for (int tentativo = 1; ; tentativo++)
             {
-                LogManager.Error($"operatori.db illeggibile: {ex}");
+                try { return new ArchivioOperatori(cartella); }
+                catch (Exception ex) when (!Rovinato(ex) && tentativo < 3)
+                {
+                    LogManager.Warning($"operatori.db non aperto (tentativo {tentativo}): {ex.Message}");
+                    System.Threading.Thread.Sleep(500);
+                }
+                catch (Exception ex) when (Rovinato(ex)) { return MettiDaParte(cartella, ex); }
+                // altri errori (memoria piena, file occupato): il file NON si tocca, l'avvio mostra il motivo
+            }
+        }
+
+        /// <summary>Solo un file davvero rovinato (SQLite CORRUPT / NOTADB) si mette da parte: turni e fondo cassa sono lì.</summary>
+        private static bool Rovinato(Exception ex) =>
+            ex is Microsoft.Data.Sqlite.SqliteException se && (se.SqliteErrorCode == 11 || se.SqliteErrorCode == 26)
+            || ex.InnerException != null && Rovinato(ex.InnerException);
+
+        private static ArchivioOperatori MettiDaParte(string cartella, Exception ex)
+        {
+            {
+                LogManager.Error($"operatori.db rovinato: {ex}");
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 string db = System.IO.Path.Combine(cartella, "operatori.db"), suff = $".rotto-{DateTime.Now:yyyyMMdd-HHmmss}";
                 foreach (var f in new[] { db, db + "-wal", db + "-shm" })

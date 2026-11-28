@@ -52,7 +52,7 @@ namespace PosTouch.Core.Sale
         /// <summary>Consegna pagata e affidata a un fattorino: nella stessa transazione della chiusura dell'ordine.</summary>
         private static void RegistraSospeso(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
         {
-            if (t.FattorinoId <= 0) return;
+            if (t.FattorinoId <= 0 || t.Asporto?.Consegna != true) return;   // solo le consegne: un ritiro non ha fattorino
             Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent)
                             VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car)",
                    ("$t", t.Id), ("$n", t.Numero), ("$d", DateTime.Now.ToString(FormatoData)), ("$f", t.FattorinoId), ("$fn", t.FattorinoNome ?? ""),

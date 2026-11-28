@@ -84,7 +84,15 @@ namespace PosTouch.App.Dialoghi
                     return;
                 }
             }
-            if (!PagamentoCompleto) return;
+            if (!PagamentoCompleto)
+            {
+                // prima il tasto non faceva niente e non si capiva perché
+                decimal manca = Math.Max(0, ParteContanti - _contantiRicevuti);
+                _ = MessaggioBox.Avviso("PAGAMENTO INCOMPLETO", manca > 0
+                    ? $"Mancano € {manca:N2}.\n\nBatti i contanti ricevuti (o la parte con carta) e poi 🧾 Scontrino."
+                    : "Batti l'importo ricevuto (contanti o carta) e poi 🧾 Scontrino.");
+                return;
+            }
             int carta = Cent(_cartaImporto);
             int contanti = Cent(ParteContanti);
             Chiudi(new EsitoPagamento

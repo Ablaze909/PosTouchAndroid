@@ -19,6 +19,12 @@ namespace PosTouch.App.Pagine
             MostraAttesa(true, "⏳ Stampa preconto...");
             string errore;
             try { errore = await _sessione.PrecontoAsync(); }   // sul thread principale: legge il conto e salva in sicurezza (la stampa è già asincrona)
+            catch (Exception ex)
+            {
+                // stampato ma salvataggio non riuscito: prima l'app si chiudeva
+                PosTouch.Core.Diagnostica.LogManager.Error($"Preconto: {ex}");
+                errore = $"Preconto stampato, ma il tavolo non è stato salvato:\n{ex.Message}\n\nEsci dal tavolo e controlla che sia giallo.";
+            }
             finally { MostraAttesa(false); }
             if (errore != null) await MessaggioBox.Errore("PRECONTO", errore);
         }
@@ -86,7 +92,7 @@ namespace PosTouch.App.Pagine
                 int indice = i;
                 var b = new Button
                 {
-                    Text = testi[i], FontSize = 13, FontAttributes = FontAttributes.Bold, HeightRequest = 40, Padding = new Thickness(4, 0),
+                    Text = testi[i], FontSize = 13, FontAttributes = FontAttributes.Bold, HeightRequest = 44, Padding = new Thickness(4, 0),
                     CornerRadius = 6, BorderWidth = 1, BackgroundColor = Ui.C("#FFFFFF"), TextColor = Ui.C("#37474F"), BorderColor = Ui.C("#B0BEC5"),
                     LineBreakMode = LineBreakMode.TailTruncation
                 };

@@ -103,6 +103,7 @@ namespace PosTouch.Core.Stampa
             p.Linea().Centrato("STAMPA DI PROVA", true, false).Linea().Vuota();
             p.Testo(EscPos.DueColonne("Stampante", $"{ip}:{porta}"));
             p.Testo(EscPos.DueColonne("Accentate", "à è é ì ò ù"));
+            p.Testo(EscPos.DueColonne("Maiuscole", "À È É Ì Ò Ù"));
             p.Testo(EscPos.DueColonne("Allineamento", "1234,56"));
             p.Vuota().Centrato(DateTime.Now.ToString("dd/MM/yyyy - HH:mm:ss", It), false, false);
             return p.Byte();

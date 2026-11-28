@@ -20,7 +20,7 @@
         <x:Double x:Key="FontRigaPiccola">12</x:Double>
         <!-- righe dello scontrino: un modello per tipo (vedi SelettoreRiga) -->
         <DataTemplate x:Key="RigaProdotto" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Text="{Binding QuantitaDisplay}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalOptions="Center" />
@@ -31,61 +31,68 @@
                 </VerticalStackLayout>
                 <Label Grid.Column="2" Text="{Binding ImportoDisplay}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" HorizontalTextAlignment="End" VerticalOptions="Center" />
                     <BoxView WidthRequest="3" Color="#43A047" HorizontalOptions="Start" Margin="-4,-6,0,-6" IsVisible="{Binding Comandata}" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaSconto" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Text="🎯" FontSize="{DynamicResource FontRigaPiccola}" HorizontalTextAlignment="Center" VerticalOptions="Center" />
                 <Label Grid.Column="1" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" TextColor="#D84315" Margin="4,0,3,0" VerticalOptions="Center" />
                 <Label Grid.Column="2" Text="{Binding ImportoDisplay}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" TextColor="#D84315" HorizontalTextAlignment="End" VerticalOptions="Center" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaSubtotale" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Grid.Column="1" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" HorizontalTextAlignment="End" Margin="0,0,10,0" VerticalOptions="Center" />
                 <Label Grid.Column="2" Text="{Binding ImportoDisplay}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" HorizontalTextAlignment="End" VerticalOptions="Center" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaSeparatore" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Grid.ColumnSpan="3" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRigaPiccola}" TextColor="#78909C" HorizontalTextAlignment="Center" VerticalOptions="Center" LineBreakMode="NoWrap" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaVariante" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Grid.Column="1" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRigaPiccola}" FontAttributes="Italic" TextColor="#6D4C41" Margin="14,0,3,0" VerticalOptions="Center" />
                 <Label Grid.Column="2" Text="{Binding VarianteDisplay}" FontSize="{DynamicResource FontRigaPiccola}" TextColor="#6D4C41" HorizontalTextAlignment="End" VerticalOptions="Center" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaGusto" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRigaPiccola}" TextColor="#E65100" Margin="4,0,3,0" VerticalOptions="Center" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="RigaPortata" x:DataType="m:RigaScontrino">
-            <Grid Padding="4,6" MinimumHeightRequest="32" ColumnDefinitions="28,*,74"
+            <Grid Padding="4,6" MinimumHeightRequest="40" ColumnDefinitions="28,*,74"
                   BackgroundColor="{Binding ColoreSfondo, Converter={StaticResource Colore}, ConverterParameter='#FFFFFF'}">
                 <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnRigaToccata" /></Grid.GestureRecognizers>
                 <Label Grid.ColumnSpan="3" Text="{Binding Descrizione}" FontSize="{DynamicResource FontRiga}" FontAttributes="Bold" Padding="0,3" HorizontalTextAlignment="Center" VerticalOptions="Center"
                        TextColor="{Binding ColoreTestoIntestazione, Converter={StaticResource Colore}, ConverterParameter='#283593'}"
                        BackgroundColor="{Binding ColoreIntestazione, Converter={StaticResource Colore}, ConverterParameter='#E8EAF6'}" />
-                <BoxView Grid.ColumnSpan="3" WidthRequest="5" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" Color="#401565C0" Margin="-4,-6" InputTransparent="True" IsVisible="{Binding Selezionata}" />
+                <BoxView Grid.ColumnSpan="3" WidthRequest="8" Color="#1565C0" HorizontalOptions="End" Margin="0,-6,-4,-6" IsVisible="{Binding Selezionata}" />
             </Grid>
         </DataTemplate>
         <ctl:SelettoreRiga x:Key="SelettoreRighe" Prodotto="{StaticResource RigaProdotto}" Sconto="{StaticResource RigaSconto}"

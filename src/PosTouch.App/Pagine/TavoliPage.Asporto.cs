@@ -189,7 +189,7 @@ namespace PosTouch.App.Pagine
                 {
                     var v = VociAsporto();
                     int tot = 0;
-                    if (CfgAsporto.UsaFattorini) { try { tot = ContestoCassa.Tavoli.SospesiAperti().Sum(x => x.TotaleCent); } catch { } }
+                    try { tot = ContestoCassa.Tavoli.SospesiAperti().Sum(x => x.TotaleCent); } catch { }   // anche a fattorini spenti
                     return (v, tot);
                 });
             }
@@ -224,7 +224,8 @@ namespace PosTouch.App.Pagine
         private void AggiornaTastoSospesi(int totale)
         {
             if (_tastoSospesi == null) return;
-            _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini;
+            // spenti i fattorini, il tasto resta finché ci sono sospesi da saldare (prima sparivano senza modo di saldarli)
+            _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini || totale > 0;
             if (!_tastoSospesi.IsVisible) return;
             string testo = totale > 0 ? $"🛵 SOSPESI {Importi.Euro(totale)}" : "🛵 SOSPESI";
             if (_tastoSospesi.Text != testo) _tastoSospesi.Text = testo;

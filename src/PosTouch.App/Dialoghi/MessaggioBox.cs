@@ -13,6 +13,8 @@ namespace PosTouch.App.Dialoghi
         public override bool UnicoPerTipo => false;
         /// <summary>Domande fiscali: il tasto indietro non deve valere "NO" (rischio doppio scontrino).</summary>
         public override void Indietro() { if (!_bloccaIndietro) base.Indietro(); }
+        // domanda fiscale: si aspetta la pagina anche a lungo, mai una risposta "NO" data da sola (doppio scontrino)
+        protected internal override int AttesaPaginaMs => _bloccaIndietro ? 120000 : base.AttesaPaginaMs;
 
         private MessaggioBox(string titolo, string messaggio, string icona, string tastoSinistro, string tastoDestro,
                              string coloreSinistro, string coloreDestro, bool bloccaIndietro = false)

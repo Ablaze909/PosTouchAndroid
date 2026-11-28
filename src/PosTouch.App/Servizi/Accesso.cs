@@ -38,7 +38,8 @@ namespace PosTouch.App.Servizi
             get
             {
                 try { return !ContestoCassa.Operatori.Archivio.CeAmministratore(); }
-                catch (Exception ex) { LogManager.Error($"Lettura operatori: {ex.Message}"); return true; }
+                // errore di lettura: NON si apre la strada di emergenza (prima chiunque entrava); resta il PIN o la password assistenza
+                catch (Exception ex) { LogManager.Error($"Lettura operatori: {ex.Message}"); return false; }
             }
         }
 
@@ -54,7 +55,14 @@ namespace PosTouch.App.Servizi
             string pin = await TastierinoPrezzo.ChiediCodice($"🔑 {titolo}\nPIN di un operatore autorizzato", nascondi: true);
             if (pin == null) return false;
             if (await Task.Run(() => EAssistenza(pin, titolo))) return true;
-            var chi = await Task.Run(() => ContestoCassa.Operatori.Archivio.TrovaPerPin(pin));   // hash del PIN fuori dal thread grafico
+            PosTouch.Core.Modelli.Operatore chi;
+            try { chi = await Task.Run(() => ContestoCassa.Operatori.Archivio.TrovaPerPin(pin)); }   // hash del PIN fuori dal thread grafico
+            catch (Exception ex)
+            {
+                LogManager.Error($"Verifica PIN: {ex.Message}");
+                await MessaggioBox.Errore(titolo, "Archivio operatori non leggibile in questo momento.\nRiprova tra poco (o usa la password assistenza).");
+                return false;
+            }
             if (chi?.Puo(permesso) == true)
             {
                 LogManager.Info($"AUTORIZZAZIONE {permesso}: {chi.Nome} per {ContestoCassa.Operatori.Corrente?.Nome ?? "nessun operatore"}");

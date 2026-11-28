@@ -201,8 +201,6 @@ namespace PosTouch.Core.Fiscale
             for (int i = 0; i < 8 && _stream.DataAvailable; i++)
                 await ControllaXoffAsync();
             if (!_xoffRicevuto && !_nakRicevuto) return true;
-            // XOFF seguito da XON entro poco = solo buffer pieno, non un rifiuto
-            if (!_nakRicevuto && await AttendXonAsync(1000)) return true;
             UltimoErrore = _nakRicevuto ? "COPERCHIO APERTO o CARTA ESAURITA — il registratore ha rifiutato un comando"
                                         : "Il registratore ha rifiutato una riga (risposta arrivata in ritardo)";
             LogManager.Error($"RT3i: rifiuto arrivato prima della chiusura ({UltimoErrore}): scontrino NON chiuso");

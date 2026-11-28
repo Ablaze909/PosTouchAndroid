@@ -18,8 +18,9 @@ namespace PosTouch.App.Pagine
         /// <param name="categoriaId">categoria proposta per un nuovo prodotto</param>
         private List<PosTouch.Core.Configurazione.Uscita> _centri = new();
 
-        private static readonly string[] Unita = { "Kg", "Etto", "g" };
-        private static readonly int[] Gusti = { 2, 3, 4, 5, 6 };
+        // un valore diverso (dal PC: 7-8 gusti, "KG", "hg") si aggiunge all'elenco: salvando non deve cambiare da solo
+        private readonly List<string> Unita = new() { "Kg", "Etto", "g" };
+        private readonly List<int> Gusti = new() { 2, 3, 4, 5, 6, 7, 8 };
         private static readonly List<string> Politiche = new() { "Prezzo del gusto più caro", "Media dei gusti", "Prezzo fisso dell'articolo" };
 
         public ProdottoPage(Prodotto esistente, int categoriaId)
@@ -51,10 +52,13 @@ namespace PosTouch.App.Pagine
             // tipo articolo
             ImpostaTipo(_p.IsCombinazione ? TipoArticolo.Combinazione : _p.VenditaAPeso ? TipoArticolo.Peso : _p.IsCoperto ? TipoArticolo.Coperto : TipoArticolo.Standard);
             SceltaUnita.Voci = Unita;
-            SceltaUnita.Indice = Math.Max(0, Array.IndexOf(Unita, _p.UnitaPeso));
+            int iu = Unita.FindIndex(u => string.Equals(u, _p.UnitaPeso, StringComparison.OrdinalIgnoreCase));
+            if (iu < 0 && !string.IsNullOrWhiteSpace(_p.UnitaPeso)) { Unita.Add(_p.UnitaPeso); iu = Unita.Count - 1; SceltaUnita.Voci = Unita; }
+            SceltaUnita.Indice = Math.Max(0, iu);
             ChkBilancia.IsChecked = _p.IsCodiceBilancia;
             SceltaGusti.Voci = Gusti.Select(g => $"{g} gusti").ToList();
-            SceltaGusti.Indice = Math.Max(0, Array.IndexOf(Gusti, _p.NumeroGusti));
+            if (_p.IsCombinazione && _p.NumeroGusti > 0 && !Gusti.Contains(_p.NumeroGusti)) { Gusti.Add(_p.NumeroGusti); Gusti.Sort(); SceltaGusti.Voci = Gusti.Select(g => $"{g} gusti").ToList(); }
+            SceltaGusti.Indice = Math.Max(0, Gusti.IndexOf(_p.NumeroGusti));
             SceltaPolitica.Voci = Politiche;
             SceltaPolitica.Indice = Math.Clamp(_p.PoliticaPrezzo, 0, 2);
             ChkProporzionali.IsChecked = _p.VariantiProporzionali;

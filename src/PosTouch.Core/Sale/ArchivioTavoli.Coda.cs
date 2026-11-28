@@ -115,14 +115,23 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        public void EsitoJob(long id, bool ok, string errore, bool inErrore)
+        /// <param name="ip">Se indicati (esito di un tentativo), l'errore si scrive solo se la stampa ha ancora quell'IP/porta:
+        /// deviata nel frattempo non torna in errore. Restituisce false se non è stato scritto niente.</param>
+        public bool EsitoJob(long id, bool ok, string errore, bool inErrore, string ip = null, int porta = 0)
         {
             lock (_lock)
             {
                 using var c = Apri();
-                if (ok) Esegui(c, null, "DELETE FROM CodaStampa WHERE Id=$id", ("$id", id));
-                else Esegui(c, null, "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s WHERE Id=$id",
-                            ("$e", errore ?? ""), ("$d", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")), ("$s", inErrore ? 1 : 0), ("$id", id));
+                if (ok) { Esegui(c, null, "DELETE FROM CodaStampa WHERE Id=$id", ("$id", id)); return true; }
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s WHERE Id=$id"
+                                  + (ip != null ? " AND IP=$ip AND Porta=$p" : "");
+                cmd.Parameters.AddWithValue("$e", errore ?? "");
+                cmd.Parameters.AddWithValue("$d", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                cmd.Parameters.AddWithValue("$s", inErrore ? 1 : 0);
+                cmd.Parameters.AddWithValue("$id", id);
+                if (ip != null) { cmd.Parameters.AddWithValue("$ip", ip); cmd.Parameters.AddWithValue("$p", porta); }
+                return cmd.ExecuteNonQuery() > 0;
             }
         }
 

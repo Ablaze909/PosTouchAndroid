@@ -9,6 +9,7 @@ namespace PosTouch.App.Dialoghi
     /// </summary>
     public class SceltaBox : DialogoBase<int>
     {
+        protected internal override int ValoreAnnullato => -1;
         private SceltaBox(string titolo, IList<string> voci, IList<string> colori, int colonne, double altezzaTasto, double fontSize)
         {
             var griglia = new Grid { ColumnSpacing = 8, RowSpacing = 8 };

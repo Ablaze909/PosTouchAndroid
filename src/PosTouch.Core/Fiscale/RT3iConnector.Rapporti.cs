@@ -21,8 +21,18 @@ namespace PosTouch.Core.Fiscale
             if (!await SendCommandAsync(ComandiRT.ModoAzzeramenti)) return false;
             await Task.Delay(500);
             if (!await SendCommandAsync(ComandiRT.ChiusuraFiscale)) return false;
-            await Task.Delay(500);
-            if (!await SendCommandAsync(ComandiRT.ModoVendita)) return false;
+            // Z accettata: il ritorno in modo vendita non decide l'esito (l'RT sta ancora stampando e può rispondere XOFF).
+            // Prima un suo rifiuto faceva dire "Z non riuscita" e l'operatore la ripeteva.
+            for (int i = 0; i < 3; i++)
+            {
+                await Task.Delay(i == 0 ? 1500 : 3000);
+                _xoffRicevuto = false;
+                try { if (await SendCommandAsync(ComandiRT.ModoVendita)) return true; }
+                catch (Exception ex) { LogManager.Warning($"RT3i: modo vendita dopo la Z: {ex.Message}"); }
+            }
+            LogManager.Warning("RT3i: Z eseguita ma il ritorno in modo vendita non è riuscito (verrà ripristinato alla prossima vendita)");
+            _xoffRicevuto = false;
+            _nakRicevuto = false;
             return true;
         }
 
@@ -116,7 +126,8 @@ namespace PosTouch.Core.Fiscale
             // I dati potrebbero già essere nel pending buffer (letti da ControllaXoffAsync)
             // oppure devono ancora arrivare dallo stream.
             var result = new List<byte>();
-            var scadenza = DateTime.Now.AddMilliseconds(2000); // Max 2 sec, non 10
+            // non più 2 s fissi: su Wi-Fi lento la risposta arriva dopo e l'RT sembrava "non risponde" (vendite bloccate)
+            long scadenza = Environment.TickCount64 + (long)(Math.Clamp(TIMEOUT_RISPOSTA_MS / 2, 2000, 6000));
 
             // FASE 1: Recupera byte dal pending buffer
             if (_pendingBytes != null && _pendingCount > 0)
@@ -133,7 +144,7 @@ namespace PosTouch.Core.Fiscale
             }
 
             // FASE 2: Se servono altri byte, leggi dallo stream
-            while (result.Count < 39 && DateTime.Now < scadenza)
+            while (result.Count < 39 && Environment.TickCount64 < scadenza)
             {
                 try
                 {

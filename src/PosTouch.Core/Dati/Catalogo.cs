@@ -120,14 +120,30 @@ namespace PosTouch.Core.Dati
 
         private Dictionary<string, (int prodottoId, int pezzi)> _barcode = new Dictionary<string, (int, int)>();
 
+        private static bool HaColonna(SqliteConnection conn, string tabella, string colonna)
+        {
+            try
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{tabella}') WHERE name = $c";
+                cmd.Parameters.AddWithValue("$c", colonna);
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+            catch { return false; }
+        }
+
         private static Dictionary<string, (int, int)> CaricaBarcodeMultipli(SqliteConnection conn, out Dictionary<int, List<BarcodeConfezione>> perProdotto)
         {
             var m = new Dictionary<string, (int, int)>();
             perProdotto = new Dictionary<int, List<BarcodeConfezione>>();
             try
             {
+                bool conAttivo = HaColonna(conn, "Prodotti", "Attivo");
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT ProdottoId, TRIM(Barcode), QuantitaConfezione FROM ProdottiBarcode ORDER BY ROWID";
+                // solo righe di articoli che esistono e non sono eliminati: una riga rimasta di un articolo cancellato
+                // vinceva sullo stesso codice dato poi a un altro articolo (codice "non trovato", poi cancellato al SALVA)
+                cmd.CommandText = @"SELECT b.ProdottoId, TRIM(b.Barcode), b.QuantitaConfezione FROM ProdottiBarcode b
+                                    WHERE EXISTS (SELECT 1 FROM Prodotti p WHERE p.Id = b.ProdottoId" + (conAttivo ? " AND p.Attivo >= 0" : "") + ") ORDER BY b.ROWID";
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
                 {

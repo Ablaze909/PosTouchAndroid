@@ -9,15 +9,21 @@ namespace PosTouch.App.Servizi
         private static bool _occupato;
 
         /// <summary>Restituisce false se la navigazione non è avvenuta (un'altra era in corso o errore).</summary>
-        public static Task<bool> Apri(Page da, Func<Page> crea) => Esegui(() =>
+        public static Task<bool> Apri(Page da, Func<Page> crea) => Esegui(async () =>
         {
             var pagina = crea();
             (pagina as Controlli.PaginaPos)?.Prepara();   // tema pronto prima di andare a schermo: un solo disegno
-            return da.Navigation.PushAsync(pagina, animated: false);
+            await da.Navigation.PushAsync(pagina, animated: false);
+            (pagina as Controlli.PaginaPos)?.BloccaTocchi();   // il 2° tocco (es. sul tavolo) non batte un articolo sulla pagina nuova
         });
 
         /// <summary>Restituisce false se la pagina non è stata chiusa (un'altra navigazione era in corso o errore).</summary>
-        public static Task<bool> Chiudi(Page pagina) => Esegui(() => pagina.Navigation.PopAsync(animated: false));
+        public static Task<bool> Chiudi(Page pagina) => Esegui(async () =>
+        {
+            var nav = pagina.Navigation;
+            await nav.PopAsync(animated: false);
+            (nav.NavigationStack.LastOrDefault() as Controlli.PaginaPos)?.BloccaTocchi();
+        });
 
         /// <summary>Torna alla schermata iniziale (launcher), chiudendo tutte le pagine aperte.</summary>
         public static Task<bool> TornaAllInizio(Page pagina) => Esegui(() => pagina.Navigation.PopToRootAsync(animated: false));

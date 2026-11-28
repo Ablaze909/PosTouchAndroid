@@ -88,7 +88,14 @@ namespace PosTouch.App.Pagine
             ContestoCassa.Spooler.Cambiato += OnSpooler;
         }
 
-        private void OnSpooler(int n) => MainThread.BeginInvokeOnMainThread(Aggiorna);
+        private void OnSpooler(int n) => MainThread.BeginInvokeOnMainThread(AggiornaSeLibero);
+
+        /// <summary>Aggiornamento automatico: non mentre il dito è sulla mappa (si apriva il tavolo/ordine sbagliato).</summary>
+        private void AggiornaSeLibero()
+        {
+            if (Ui.SiPuoRidisegnare) { Aggiorna(); return; }
+            Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(2), AggiornaSeLibero);
+        }
 
         protected override void OnDisappearing()
         {
@@ -97,7 +104,7 @@ namespace PosTouch.App.Pagine
             ContestoCassa.Spooler.Cambiato -= OnSpooler;
         }
 
-        private void OnTick(object s, EventArgs e) => Aggiorna();
+        private void OnTick(object s, EventArgs e) { if (Ui.SiPuoRidisegnare) Aggiorna(); }   // al prossimo giro se c'è un dito
 
         /// <summary>Tasto indietro di Android = tab Banco.</summary>
         protected override bool Indietro()

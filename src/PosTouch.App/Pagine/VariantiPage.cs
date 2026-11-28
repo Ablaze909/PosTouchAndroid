@@ -62,6 +62,9 @@ namespace PosTouch.App.Pagine
         }
 
         protected override bool ControllaModifiche => true;
+        // per riga: salvare una variante non deve far dimenticare le modifiche delle altre (prima si perdevano senza avviso)
+        private readonly HashSet<Variante> _modificate = new();
+        protected override bool HaModifiche => _modificate.Count > 0;
         protected override bool Indietro() { _ = ChiudiControllandoAsync(); return true; }
 
         private static void Colonne(Grid g)
@@ -118,8 +121,16 @@ namespace PosTouch.App.Pagine
                 if (scelte == null) return;
                 v.Categorie = scelte.Select(i => tutte[i].Id).ToList();
                 TestoCategorie();
+                _modificate.Add(v);
             };
             var attiva = new Switch { IsToggled = v.Attiva, OnColor = Ui.C("#4CAF50"), VerticalOptions = LayoutOptions.Center };
+            void Modificata() => _modificate.Add(v);
+            nome.TextChanged += (s, e) => Modificata();
+            gruppo.TextChanged += (s, e) => Modificata();
+            piu.TextChanged += (s, e) => Modificata();
+            meno.TextChanged += (s, e) => Modificata();
+            attiva.Toggled += (s, e) => Modificata();
+            tipo.Cambiato += (s, e) => Modificata();
             var salva = Ui.Tasto("💾", "#43A047", fontSize: 18, altezza: 44);
             salva.WidthRequest = 52;
             salva.Clicked += async (s, e) =>
@@ -134,7 +145,7 @@ namespace PosTouch.App.Pagine
                 {
                     ContestoCassa.GestioneCatalogo.SalvaVariante(v);
                     salva.BackgroundColor = Ui.C("#1B5E20");
-                    SegnaPulito();
+                    _modificate.Remove(v);
                     if (v.Categorie.Count == 0) await MessaggioBox.Avviso("VARIANTE SALVATA", $"{v.Nome} è salvata ma non compare in vendita:\nscegli almeno una categoria.");
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("VARIANTE", ex.Message); }
@@ -146,7 +157,7 @@ namespace PosTouch.App.Pagine
             {
                 if (v.Id > 0 && !await MessaggioBox.Conferma("ELIMINA VARIANTE", $"Eliminare la variante {v.Nome}?")) return;
                 // toglie solo questa riga: le altre ➕ NUOVE non ancora salvate restano
-                try { if (v.Id > 0) ContestoCassa.GestioneCatalogo.EliminaVariante(v.Id); (riquadro?.Parent as Layout)?.Remove(riquadro); SegnaPulito(); }
+                try { if (v.Id > 0) ContestoCassa.GestioneCatalogo.EliminaVariante(v.Id); (riquadro?.Parent as Layout)?.Remove(riquadro); _modificate.Remove(v); }
                 catch (Exception ex) { await MessaggioBox.Errore("VARIANTE", ex.Message); }
             };
             View[] celle = { nome, gruppo, Ui.Riquadro(tipo, "#FAFAFA", 6, new Thickness(8, 6), "#E0E0E0", 1), piu, meno, categorie, attiva, salva, elimina };

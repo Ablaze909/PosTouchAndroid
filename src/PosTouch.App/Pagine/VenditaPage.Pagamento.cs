@@ -12,7 +12,9 @@ namespace PosTouch.App.Pagine
     {
         // ══════════════ BARRA INFERIORE ══════════════
 
-        private async void OnCassa(object sender, EventArgs e)
+        private async void OnCassa(object sender, EventArgs e) => await UnoAllaVoltaAsync(CassaAsync);
+
+        private async Task CassaAsync()
         {
             PosTouch.Core.Stampa.RisveglioRete.Sveglia(Cfg);   // mentre si sceglie il pagamento la rete è già pronta
             if (CombinazioneAperta()) return;
@@ -24,13 +26,39 @@ namespace PosTouch.App.Pagine
             if (!await TurnoValidoAsync()) return;   // turno chiuso: lo si dice prima di scegliere il pagamento
             if (!await AsportoProntoAsync()) return;
             await PortatePronteAsync();
+            _cassaApertaIl = Environment.TickCount64;
             OverlayPagamento.IsVisible = true;
         }
 
-        private void OnChiudiPagamento(object sender, EventArgs e) => OverlayPagamento.IsVisible = false;
+        private long _cassaApertaIl;
+
+        private void OnChiudiPagamento(object sender, EventArgs e)
+        {
+            // doppio tocco su CASSA: il secondo tocco cade sullo sfondo e lo richiudeva subito
+            if (sender is BoxView && Environment.TickCount64 - _cassaApertaIl < 500) return;
+            OverlayPagamento.IsVisible = false;
+        }
 
         /// <summary>📄 CONTO (btnConto_Click del PC): conto non fiscale sulla stampante termica.</summary>
-        private async void OnConto(object sender, EventArgs e)
+        // un solo pagamento in preparazione: durante le domande (portate, fattorino…) un secondo tocco non ne avvia un altro
+        private bool _preparaPagamento;
+
+        private async Task UnoAllaVoltaAsync(Func<Task> azione)
+        {
+            if (_preparaPagamento) return;
+            _preparaPagamento = true;
+            try { await azione(); }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Pagamento: {ex}");
+                await MessaggioBox.Errore("ERRORE", ex.Message);
+            }
+            finally { _preparaPagamento = false; }
+        }
+
+        private async void OnConto(object sender, EventArgs e) => await UnoAllaVoltaAsync(ContoAsync);
+
+        private async Task ContoAsync()
         {
             if (CombinazioneAperta()) return;
             if (_venditaAvviata || ContestoCassa.ServizioVendita.InCorso || ContestoCassa.ServizioConto.InCorso) return;
@@ -110,7 +138,9 @@ namespace PosTouch.App.Pagine
         // ══════════════ PAGAMENTO ══════════════
 
         /// <summary>CONTANTI dal popup CASSA: chiusura immediata, importo esatto (come il PC).</summary>
-        private async void OnContanti(object sender, EventArgs e)
+        private async void OnContanti(object sender, EventArgs e) => await UnoAllaVoltaAsync(ContantiAsync);
+
+        private async Task ContantiAsync()
         {
             OverlayPagamento.IsVisible = false;
             if (Carrello.Vuoto) { await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!"); return; }
@@ -119,7 +149,9 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>PAG. ELETTRONICO dal popup CASSA: chiusura immediata su carta.</summary>
-        private async void OnCarta(object sender, EventArgs e)
+        private async void OnCarta(object sender, EventArgs e) => await UnoAllaVoltaAsync(CartaAsync);
+
+        private async Task CartaAsync()
         {
             OverlayPagamento.IsVisible = false;
             if (Carrello.Vuoto) { await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!"); return; }
@@ -128,7 +160,9 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>Tocco sulla barra TOTALE: calcolo resto con banconote/monete, carta o misto.</summary>
-        private async void OnTotaleToccato(object sender, TappedEventArgs e)
+        private async void OnTotaleToccato(object sender, TappedEventArgs e) => await UnoAllaVoltaAsync(TotaleToccatoAsync);
+
+        private async Task TotaleToccatoAsync()
         {
             if (CombinazioneAperta()) return;
             if (ContestoCassa.ServizioVendita.InCorso || Carrello.Vuoto) return;

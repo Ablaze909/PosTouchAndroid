@@ -164,7 +164,7 @@ namespace PosTouch.App.Pagine
             if (!await MessaggioBox.Conferma("🧪 DATI DI PROVA",
                     "Il catalogo del tablet verrà SOSTITUITO da un catalogo di prova (10 categorie, 58 articoli, 25 varianti).\n\n" +
                     "Vengono impostate anche: 2 sale (SALA 1 e TERRAZZA) con coperto, conti clienti, portate, uscite CUCINA / BAR / PIZZERIA.\n" +
-                    "Le stampanti e le impostazioni fiscali NON cambiano.\n\nIl catalogo attuale resta salvato come copia (.bak).\n\nContinuare?"))
+                    "Le stampanti e le impostazioni fiscali NON cambiano.\n\nIl catalogo attuale resta come copia (.bak) recuperabile solo dall'assistenza.\n\nContinuare?"))
                 return;
             try
             {
@@ -194,6 +194,14 @@ namespace PosTouch.App.Pagine
             if (usati.Count > 0)
                 await MessaggioBox.Avviso("CENTRI DI PRODUZIONE", $"Il catalogo usa uscite (centri) non impostate sul tablet (n. {string.Join(", ", usati)}).\n\n" +
                                           "Aggiungi le uscite con quei numeri in 🖨️ STAMPE, altrimenti quegli articoli non vanno in comanda.");
+            // coperto delle sale: con il catalogo nuovo il vecchio Id può essere un altro articolo (es. ACQUA) o non esserci
+            var prodotti = ContestoCassa.Catalogo.TuttiProdotti;
+            var sbagliate = (ContestoCassa.Impostazioni.Sale?.Sale ?? new())
+                .Where(x => x.CopertoProdottoId > 0 && prodotti.FirstOrDefault(p => p.Id == x.CopertoProdottoId) is not { IsCoperto: true })
+                .Select(x => x.Nome).ToList();
+            if (sbagliate.Count > 0)
+                await MessaggioBox.Avviso("COPERTO DELLE SALE", $"Con il catalogo nuovo il COPERTO di queste sale non è più un articolo coperto:\n{string.Join(", ", sbagliate)}\n\n" +
+                                          "Sceglilo di nuovo in 🍽️ SALE E STAMPE, altrimenti ai tavoli verrebbe aggiunto l'articolo sbagliato.");
         }
 
         private async void OnCondividiLog(object sender, EventArgs e)

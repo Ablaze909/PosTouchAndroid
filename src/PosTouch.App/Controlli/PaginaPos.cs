@@ -150,6 +150,23 @@ namespace PosTouch.App.Controlli
 
         internal bool HaLivelli => _livelli.Count > 0;
 
+        /// <summary>
+        /// Velo invisibile per qualche istante: il secondo tocco di un doppio tocco (su OK di un dialogo appena chiuso
+        /// o su un tavolo appena aperto) non arriva a quello che c'è sotto (prima poteva battere un articolo).
+        /// </summary>
+        internal void BloccaTocchi(int millisecondi = 350)
+        {
+            if (_ospite == null) return;
+            try
+            {
+                var velo = new BoxView { Color = Colors.Transparent };
+                velo.GestureRecognizers.Add(new TapGestureRecognizer());
+                _ospite.Add(velo);
+                Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(millisecondi), () => { try { _ospite.Remove(velo); } catch { } });
+            }
+            catch { }
+        }
+
         /// <summary>Tasto indietro: prima chiude il dialogo aperto, poi chiede alla pagina (<see cref="Indietro"/>).</summary>
         protected sealed override bool OnBackButtonPressed()
         {
@@ -176,7 +193,7 @@ namespace PosTouch.App.Controlli
         /// <summary>Fotografa lo stato attuale come "salvato" (all'apertura e dopo ogni salvataggio).</summary>
         protected void SegnaPulito() => _impronta = Impronta();
 
-        protected bool HaModifiche => _impronta != null && Impronta() != _impronta;
+        protected virtual bool HaModifiche => _impronta != null && Impronta() != _impronta;
 
         /// <summary>Chiude la pagina; con modifiche non salvate chiede prima.</summary>
         protected async Task ChiudiControllandoAsync()

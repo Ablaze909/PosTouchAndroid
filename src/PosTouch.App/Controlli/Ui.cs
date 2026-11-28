@@ -89,10 +89,24 @@ namespace PosTouch.App.Controlli
             if (chiusa) await Task.Delay(120);   // il tempo di consegnare il testo e di far scendere la tastiera
         }
 
+        /// <summary>Ultimo contatto del dito (TickCount64) e dito appoggiato: le liste non si ridisegnano sotto il dito.</summary>
+        public static long UltimoContatto { get; private set; }
+        public static bool DitoGiu { get; private set; }
+
+        /// <summary>true se è il momento giusto per ridisegnare una lista (nessun dito appoggiato né tocco recente).</summary>
+        public static bool SiPuoRidisegnare
+        {
+            get
+            {
+                long da = Environment.TickCount64 - UltimoContatto;
+                return da > 1500 && (!DitoGiu || da > 8000);   // un "dito giù" mai rilasciato non blocca per sempre
+            }
+        }
+
         public static void Tocco(View vista, Action azione)
         {
             var tap = new TapGestureRecognizer();
-            tap.Tapped += (s, e) => { Lampeggia(vista); azione(); };
+            tap.Tapped += (s, e) => { UltimoContatto = Environment.TickCount64; Lampeggia(vista); azione(); };
             vista.GestureRecognizers.Add(tap);
         }
 
@@ -111,6 +125,7 @@ namespace PosTouch.App.Controlli
             var p = new PointerGestureRecognizer();
             p.PointerPressed += (s, e) =>
             {
+                DitoGiu = true; UltimoContatto = Environment.TickCount64;
                 inizio = e.GetPosition(vista) ?? new Point();
                 scattato = false;
                 timer ??= vista.Dispatcher?.CreateTimer();
@@ -136,9 +151,17 @@ namespace PosTouch.App.Controlli
                     vista.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(500), () => _ignoraTocco = false);
                 }
                 scattato = false;
+                DitoGiu = false; UltimoContatto = Environment.TickCount64;
                 Ferma();
             };
-            p.PointerExited += (s, e) => Ferma();
+            p.PointerExited += (s, e) =>
+            {
+                // dito scivolato fuori dopo la pressione lunga: niente "Released", ma il prossimo tocco vero non va perso
+                if (scattato) vista.Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(500), () => _ignoraTocco = false);
+                scattato = false;
+                DitoGiu = false;
+                Ferma();
+            };
             vista.GestureRecognizers.Add(p);
 
             void Scatta(object s, EventArgs e)
@@ -166,7 +189,7 @@ namespace PosTouch.App.Controlli
         /// </summary>
         public static bool ToccoDaIgnorare()
         {
-            bool si = _ignoraTocco && (DateTime.Now - UltimaPressioneLunga).TotalSeconds < 15;
+            bool si = _ignoraTocco && (DateTime.Now - UltimaPressioneLunga).TotalSeconds < 3;   // solo il tocco del dito alzato
             _ignoraTocco = false;
             return si;
         }

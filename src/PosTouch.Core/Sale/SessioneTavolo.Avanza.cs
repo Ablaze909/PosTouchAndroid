@@ -18,7 +18,9 @@ namespace PosTouch.Core.Sale
         {
             var righe = Carrello.Righe;
             Portate.Assegna(righe, Cfg.SeparatoriPortate);
-            var logiche = righe.Where(Portate.IsSeparatoreReale).Select(r => r.Portata).Distinct().OrderBy(p => p).ToList();
+            // solo le portate con articoli: un'intestazione rimasta vuota (SEGUE 2 senza niente) non blocca più AVANZA
+            var logiche = righe.Where(Portate.IsSeparatoreReale).Select(r => r.Portata).Distinct()
+                               .Where(p => righe.Any(x => x.Tipo == TipoRiga.Prodotto && x.Portata == p)).OrderBy(p => p).ToList();
             if (logiche.Count == 0)
                 return new AnteprimaAvanza { Titolo = "NESSUNA PORTATA", Messaggio = "Non ci sono separatori nella comanda." };
 

@@ -119,6 +119,8 @@ namespace PosTouch.App.Pagine
             {
                 await AttesaBox.Durante("OTTIMIZZAZIONE ARCHIVI", "Un momento, l'app si chiude da sola…", async () =>
                 {
+                    // prima le stampe in invio: chiusa a metà, una comanda già uscita ripartirebbe alla riapertura
+                    for (int i = 0; i < 50 && ContestoCassa.Spooler?.InVolo == true; i++) await Task.Delay(200);
                     var lavoro = Task.Run(() =>
                     {
                         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();   // rilascia i collegamenti rimasti aperti

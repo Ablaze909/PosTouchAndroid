@@ -83,8 +83,8 @@ namespace PosTouch.App.Dialoghi
                 (0.50m, "50c", 56, "#FFD54F", "#C49B00"),
                 (0.20m, "20c", 50, "#FFD54F", "#C49B00"),
                 (0.10m, "10c", 46, "#FFD54F", "#C49B00"),
-                (0.05m, "5c", 40, "#BCAAA4", "#6D4C41"),
-                (0.02m, "2c", 34, "#BCAAA4", "#6D4C41")
+                (0.05m, "5c", 44, "#BCAAA4", "#6D4C41"),
+                (0.02m, "2c", 42, "#BCAAA4", "#6D4C41")
             };
             for (int i = 0; i < monete.Length; i++)
             {

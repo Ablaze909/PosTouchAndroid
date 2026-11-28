@@ -14,7 +14,7 @@ namespace PosTouch.App.Pagine
 
         private void OnCifra(object sender, EventArgs e) => _tastierino.Premi(((Button)sender).Text);
 
-        /// <summary>C del PC: azzera la tastiera; se non c'è nulla digitato cancella le righe selezionate, altrimenti l'ultima.</summary>
+        /// <summary>C: azzera la tastiera; se non c'è nulla digitato cancella le righe selezionate; a vuoto non fa nulla.</summary>
         private async void OnCancella(object sender, EventArgs e)
         {
             if (Occupata) return;
@@ -32,15 +32,7 @@ namespace PosTouch.App.Pagine
                 Carrello.Rimuovi(selezionate);
                 if (Carrello.UltimoErrore != null) _ = MessaggioBox.Avviso("ELIMINA", Carrello.UltimoErrore);
             }
-            else
-            {
-                if (_scontrinoEspanso) return; // lista espansa: C senza selezione non fa nulla
-                var ultima = Carrello.Righe.LastOrDefault();
-                if (ultima == null) return;
-                if (!await ConfermaStornoAsync(new[] { ultima })) return;
-                Carrello.Rimuovi(new[] { ultima });
-                if (Carrello.UltimoErrore != null) _ = MessaggioBox.Avviso("ELIMINA", Carrello.UltimoErrore);
-            }
+            // niente digitato e nessuna riga selezionata: C non fa nulla (prima cancellava l'ultima riga senza chiedere)
         }
 
         /// <summary>

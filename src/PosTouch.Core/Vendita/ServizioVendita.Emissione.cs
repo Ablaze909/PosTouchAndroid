@@ -235,9 +235,40 @@ namespace PosTouch.Core.Vendita
                 return null;
             }
 
-            // Chiusura inviata ma senza conferma (rifiuto o risposta persa): NON si annulla in automatico,
-            // altrimenti uno scontrino magari già stampato verrebbe rifatto (doppio scontrino).
-            // Decide l'operatore; se non è uscito, alla prossima vendita il controllo iniziale sblocca l'RT.
+            // Rifiuto: prima si guarda lo stato del registratore. Scontrino ancora APERTO = non chiuso con certezza
+            // → si annulla e la vendita resta a video; CHIUSO = emesso. Solo se non si sa si chiede all'operatore.
+            string errChiusura = rt.UltimoErrore;
+            bool? aperto = null;
+            if (rt.ChiusuraRifiutata) aperto = true;   // Epson: risposta di errore = scontrino rimasto aperto
+            else if (e.Cfg.TipoCassa == TipoCassaFiscale.RT3i)
+            {
+                try { aperto = await rt.StatoScontrinoDopoChiusuraAsync(); }
+                catch (Exception ex) { LogManager.Warning($"Stato dopo chiusura rifiutata: {ex.Message}"); }
+            }
+            if (aperto == true)
+            {
+                LogManager.Error($"RT: chiusura rifiutata, scontrino ancora aperto ({errChiusura}): si annulla");
+                try
+                {
+                    return await AnnullaEdEsci(rt, "SCONTRINO NON CHIUSO",
+                        "Il registratore ha rifiutato la chiusura dello scontrino (carta, coperchio o pagamento)." +
+                        (string.IsNullOrEmpty(errChiusura) ? "" : $"\n⚠️ {errChiusura}"));
+                }
+                catch (Exception ex)
+                {
+                    LogManager.Error($"RT: annullo dopo chiusura rifiutata interrotto: {ex.Message}");
+                    return Incerto(rt, e, "La comunicazione si è interrotta mentre si annullava lo scontrino rimasto aperto.\n\nControllare il registratore.");
+                }
+            }
+            if (aperto == false)
+            {
+                // rifiuto solo apparente (es. XOFF di buffer pieno): l'RT dice CHIUSO → si prosegue come emesso
+                LogManager.Warning("RT: chiusura senza risposta positiva ma scontrino CHIUSO sull'RT: emesso");
+                return null;
+            }
+
+            // Stato non leggibile: NON si annulla in automatico, altrimenti uno scontrino magari già stampato
+            // verrebbe rifatto (doppio scontrino). Decide l'operatore; se non è uscito, la prossima vendita sblocca l'RT.
             string err = rt.UltimoErrore;
             LogManager.Error($"RT: chiusura senza conferma ({err})");
             return Incerto(rt, e, "Il registratore non ha confermato la chiusura dello scontrino." +

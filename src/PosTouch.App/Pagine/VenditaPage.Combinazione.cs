@@ -47,8 +47,12 @@ namespace PosTouch.App.Pagine
             EsciDaCombinazione();
         }
 
-        private void OnAnnullaCombinazione(object sender, EventArgs e)
+        private async void OnAnnullaCombinazione(object sender, EventArgs e)
         {
+            if (_combinazione == null) return;
+            // gusti già scelti: un tocco storto (ANNULLA è accanto a CHIUDI) non deve buttare tutto
+            if (_combinazione.Mancanti < _combinazione.Totali
+                && !await MessaggioBox.Domanda("ANNULLA COMBINAZIONE", $"Togliere {_combinazione.Base?.Descrizione} e i gusti già scelti?")) return;
             if (_combinazione == null) return;
             _combinazione.Annulla();
             EsciDaCombinazione();
@@ -74,6 +78,8 @@ namespace PosTouch.App.Pagine
             // combinazione cancellata da fuori (es. ANNULLA scontrino): si chiude la modalità
             if (_combinazione != null && !_combinazione.Presente) _combinazione = null;
             BannerCombinazione.IsVisible = _combinazione != null;
+            // gli ultimi gusti non devono finire sotto il banner
+            ScrollArticoli.Margin = _combinazione != null ? new Thickness(2, 2, 2, Math.Max(60, BannerCombinazione.Height + 4)) : new Thickness(2);
             if (_combinazione != null) TestoCombinazione.Text = _combinazione.Banner;
             // i tasti si rifanno solo entrando o uscendo dalla combinazione (i gusti non cambiano a ogni tocco)
             if (!ReferenceEquals(_combinazioneMostrata, _combinazione))

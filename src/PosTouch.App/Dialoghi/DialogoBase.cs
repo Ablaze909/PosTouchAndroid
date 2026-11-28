@@ -31,6 +31,12 @@ namespace PosTouch.App.Dialoghi
 
         public Task<T> Risultato => _tcs.Task;
 
+        /// <summary>Valore restituito se il dialogo non si apre (già aperto, nessuna pagina): "annullato", non una scelta.</summary>
+        protected internal virtual T ValoreAnnullato => default;
+
+        /// <summary>Quanto aspettare che ci sia una pagina su cui mostrarsi (cambio pagina in corso).</summary>
+        protected internal virtual int AttesaPaginaMs => 2000;
+
         protected void Chiudi(T valore)
         {
             if (_chiuso) return;
@@ -118,9 +124,12 @@ namespace PosTouch.App.Dialoghi
         public static async Task<T> Mostra<T>(DialogoBase<T> dialogo)
         {
             var pagina = PaginaAttiva();
+            // nel mezzo di un cambio pagina può non esserci ancora una pagina: si aspetta un poco (prima la risposta era "NO")
+            for (int i = 0; pagina == null && i < dialogo.AttesaPaginaMs / 100; i++) { await Task.Delay(100); pagina = PaginaAttiva(); }
             var tipo = dialogo.GetType();
-            if (pagina == null) return default;
-            if (dialogo.UnicoPerTipo && _aperti.Contains(tipo)) return default;
+            if (pagina == null) { PosTouch.Core.Diagnostica.LogManager.Error($"Dialogo {tipo.Name} non mostrato: nessuna pagina"); return dialogo.ValoreAnnullato; }
+            // doppio tocco: il secondo dialogo uguale è "annullato" (prima per le scelte valeva la PRIMA voce, es. il primo fattorino)
+            if (dialogo.UnicoPerTipo && _aperti.Contains(tipo)) return dialogo.ValoreAnnullato;
 
             _aperti.Add(tipo);
             var indietroPrecedente = pagina.IndietroDialogo;
@@ -131,6 +140,7 @@ namespace PosTouch.App.Dialoghi
             dialogo.AllaChiusura = () =>
             {
                 pagina.RimuoviLivello(dialogo);
+                pagina.BloccaTocchi(300);   // il 2° tocco di un doppio tocco su OK non cade sulla pagina sotto
                 // ripristina il tasto indietro solo se questo era il dialogo in cima
                 if (pagina.IndietroDialogo == indietroQuesto) pagina.IndietroDialogo = indietroPrecedente;
             };

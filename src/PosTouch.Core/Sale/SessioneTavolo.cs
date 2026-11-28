@@ -168,6 +168,26 @@ namespace PosTouch.Core.Sale
         /// <param name="venduti">Righe del documento emesso (il carrello a video è già stato svuotato).</param>
         public EsitoTavolo ChiudiPagato(IList<RigaScontrino> venduti = null)
         {
+            // salvataggio fallito: righe e tavolo tornano com'erano, così un nuovo tentativo rifà la comanda
+            // (prima le righe restavano "comandate" in memoria e al secondo tentativo la cucina non riceveva niente)
+            var righe = (venduti ?? Carrello.Righe).Where(r => r.Tipo == TipoRiga.Prodotto).ToDictionary(r => r, r => (r.Comandata, r.VaiPartito));
+            var (ordine, vai, finePasto, portata) = (Tavolo.UltimoOrdine, Tavolo.UltimoVai, Tavolo.FinePasto, Tavolo.PortataCorrente);
+            var (pagato, totale, riepilogo) = (Tavolo.PagatoOra, Tavolo.TotaleCent, Tavolo.RiepilogoPagato);
+            var orarioAsporto = Tavolo.Asporto?.Orario;   // l'archivio mette l'ora del pagamento se manca
+            try { return ChiudiPagatoInterno(venduti); }
+            catch
+            {
+                foreach (var kv in righe) (kv.Key.Comandata, kv.Key.VaiPartito) = kv.Value;
+                (Tavolo.UltimoOrdine, Tavolo.UltimoVai, Tavolo.FinePasto, Tavolo.PortataCorrente) = (ordine, vai, finePasto, portata);
+                (Tavolo.PagatoOra, Tavolo.TotaleCent, Tavolo.RiepilogoPagato) = (pagato, totale, riepilogo);
+                if (Tavolo.Asporto != null) Tavolo.Asporto.Orario = orarioAsporto;
+                _chiusa = false;
+                throw;
+            }
+        }
+
+        private EsitoTavolo ChiudiPagatoInterno(IList<RigaScontrino> venduti)
+        {
             var esito = new EsitoTavolo();
             var stampe = new List<JobStampa>();
             if (venduti != null && venduti.Any(r => r.Tipo == TipoRiga.Prodotto && !r.Comandata))

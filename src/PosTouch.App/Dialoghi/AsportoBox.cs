@@ -323,6 +323,26 @@ namespace PosTouch.App.Dialoghi
         private async Task OminoAsync()
         {
             var (nome, telefono) = Scritto();
+            // Invio con un cliente in archivio che corrisponde esattamente (stesso nome o stesso telefono): si sceglie quello,
+            // invece di creare un doppione o un "solo nome"
+            string testo = (_campo?.Text ?? "").Trim();
+            if (testo.Length > 0)
+            {
+                try
+                {
+                    var l = await Task.Run(() => ContestoCassa.Tavoli.CercaClienti(testo, MaxRighe));
+                    static string Cifre(string x) => new string((x ?? "").Where(char.IsDigit).ToArray());
+                    var esatti = l.Where(c => nome.Length > 0 ? string.Equals((c.Nome ?? "").Trim(), nome, StringComparison.OrdinalIgnoreCase)
+                                                              : Cifre(c.Telefono).Length > 0 && Cifre(c.Telefono) == Cifre(telefono)).ToList();
+                    if (esatti.Count == 1)
+                    {
+                        _trovati = l;
+                        await ScegliTrovatoAsync(l.IndexOf(esatti[0]));
+                        return;
+                    }
+                }
+                catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Ricerca cliente con Invio: {ex.Message}"); }
+            }
             if (_d.Consegna)
             {
                 await NuovaSchedaAsync();
@@ -353,7 +373,8 @@ namespace PosTouch.App.Dialoghi
         private async Task AvantiAsync()
         {
             if (_cliente == null) return;
-            if (_cliente.Id > 0 && Mancanti(_cliente).Count > 0)
+            // anche un "solo nome" passato a CONSEGNA: senza indirizzo il foglio uscirebbe vuoto
+            if ((_cliente.Id > 0 || _d.Consegna) && Mancanti(_cliente).Count > 0)
             {
                 var c = await ClienteBox.Mostra(_cliente, _d.Consegna, salva: true);
                 if (c == null) return;

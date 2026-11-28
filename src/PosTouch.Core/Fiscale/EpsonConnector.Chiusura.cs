@@ -27,8 +27,12 @@ namespace PosTouch.Core.Fiscale
         /// Esito di 1-084 finale. Codice 2 (carta in esaurimento) è solo un avviso: lo scontrino è chiuso,
         /// come per OkAsync (prima diventava "incerto" e si chiedeva all'operatore senza motivo).
         /// </summary>
+        /// <summary>Ultima chiusura rifiutata con una risposta di errore (scontrino rimasto aperto).</summary>
+        public bool ChiusuraRifiutata { get; private set; }
+
         private bool EsitoChiusura(EpsonResponse resp)
         {
+            ChiusuraRifiutata = false;
             if (resp.Success) { ParseChiusura(resp); return true; }
             if (resp.IsError && resp.ErrorCode == 2)
             {
@@ -40,6 +44,7 @@ namespace PosTouch.Core.Fiscale
             UltimoErrore = resp.IsError
                 ? $"Errore stampante: {resp.ErrorMessage} (cod. {resp.ErrorCode})"
                 : $"Errore comunicazione: {resp.ErrorMessage}";
+            ChiusuraRifiutata = resp.IsError;   // rifiuto certo; un errore di rete invece resta "da verificare"
             return false;
         }
 
@@ -94,8 +99,16 @@ namespace PosTouch.Core.Fiscale
             string data1 = Op2 + "CONTANTI" + Amt9(contantiCent) + "0" + "01" + "0";
             //                                                      TYPE  IND   L/R=parziale
             var resp1 = await SendAsync(1, 84, data1, TIMEOUT_PRINT);
-            if (!resp1.Success)
+            ChiusuraRifiutata = false;
+            // codice 2 (carta in esaurimento) è solo un avviso: il primo pagamento è registrato, si prosegue
+            if (!resp1.Success && resp1.IsError && resp1.ErrorCode == 2)
             {
+                LogManager.Warning("ChiudiMisto Epson: primo tender con avviso carta in esaurimento");
+                UltimoErrore = "Attenzione: carta in esaurimento";
+            }
+            else if (!resp1.Success)
+            {
+                ChiusuraRifiutata = resp1.IsError;
                 UltimoErrore = resp1.IsError 
                     ? $"Errore stampante: {resp1.ErrorMessage} (cod. {resp1.ErrorCode})" 
                     : $"Errore comunicazione: {resp1.ErrorMessage}";

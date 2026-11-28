@@ -10,7 +10,7 @@ namespace PosTouch.Core.Stampa
     /// </summary>
     public static class Finitura
     {
-        private static readonly byte[] Init = { 0x1B, 0x40 };
+        private static readonly byte[] Init = { 0x1B, 0x40, 0x1B, 0x74, 19 };   // reset + tabella PC858 (accentate maiuscole)
         private static readonly byte[] Capovolta = { 0x1B, 0x7B, 0x01 };
         private static readonly byte[] TaglioTotale = { 0x1D, 0x56, 0x41, 0x00 };
         private static readonly byte[] TaglioParziale = { 0x1D, 0x56, 0x42, 0x00 };

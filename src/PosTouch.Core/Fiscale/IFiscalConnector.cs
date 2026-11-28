@@ -57,6 +57,12 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         Task<bool> RigheAccettateAsync() => Task.FromResult(true);
 
+        /// <summary>
+        /// true se l'ultima chiusura è stata RIFIUTATA con certezza dal registratore (Epson: risposta di errore, non un
+        /// problema di rete): lo scontrino è rimasto aperto e si può annullare senza chiedere all'operatore.
+        /// </summary>
+        bool ChiusuraRifiutata => false;
+
         // ========== CASSETTO ==========
         
         Task<bool> ApriCassettoAsync();

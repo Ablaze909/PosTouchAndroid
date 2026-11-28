@@ -173,9 +173,9 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         private async Task<bool> AttendXonAsync(int timeoutMs)
         {
-            var scadenza = DateTime.Now.AddMilliseconds(timeoutMs);
+            long scadenza = Environment.TickCount64 + (long)(timeoutMs);
             
-            while (DateTime.Now < scadenza)
+            while (Environment.TickCount64 < scadenza)
             {
                 try
                 {
@@ -232,7 +232,7 @@ namespace PosTouch.Core.Fiscale
         private async Task<string> LeggiRispostaAsync(int timeoutMs)
         {
             var sb = new StringBuilder();
-            var scadenza = DateTime.Now.AddMilliseconds(timeoutMs);
+            long scadenza = Environment.TickCount64 + (long)(timeoutMs);
             
             // FASE 1: Processa eventuali byte pending (letti da ControllaXoffAsync)
             if (_pendingBytes != null && _pendingCount > 0)
@@ -280,7 +280,7 @@ namespace PosTouch.Core.Fiscale
             }
             
             // FASE 2: Continua a leggere dallo stream
-            while (DateTime.Now < scadenza)
+            while (Environment.TickCount64 < scadenza)
             {
                 try
                 {

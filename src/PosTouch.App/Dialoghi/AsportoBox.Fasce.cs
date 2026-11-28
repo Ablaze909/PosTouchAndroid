@@ -127,6 +127,12 @@ namespace PosTouch.App.Dialoghi
             g.Add(nota, 0, 3);
             g.Add(_errore2, 0, 4);
             g.Add(StileFinestre.Azioni(indietro, _conferma), 0, 5);
+            // scrivendo la nota con la tastiera aperta CONFERMA restava coperto: si nascondono orario e fasce,
+            // e Invio conferma
+            _nota.ReturnType = ReturnType.Done;
+            _nota.Completed += async (s, e) => await ConfermaOrarioAsync();
+            _nota.Focused += (s, e) => { testa.IsVisible = titoloFasce.IsVisible = _fasce.IsVisible = false; };
+            _nota.Unfocused += (s, e) => { testa.IsVisible = titoloFasce.IsVisible = _fasce.IsVisible = true; ScorriAllaScelta(); };
             return g;
         }
 
@@ -171,6 +177,13 @@ namespace PosTouch.App.Dialoghi
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Fasce asporto: {ex}"); fasce = new List<FasciaOraria>(); }
             if (giro != _caricamento) return;   // nel frattempo si è cambiato giorno di nuovo
             fasce = fasce.Where(f => f.Inizio.AddMinutes(passo) > adesso || (tieniOrario && f.Inizio == orarioPrima)).ToList();
+            // orario dell'ordine fuori dalle fasce di oggi (intervallo/orario base cambiati): resta come voce a parte,
+            // così ciò che si vede è ciò che si salva (prima lo si spostava da solo e usciva una VARIAZIONE in cucina)
+            if (tieniOrario && orarioPrima.HasValue && (FasceAsporto.Giornata(CfgSale, orarioPrima.Value) == giorno || _giorno == 0 && FasceAsporto.Giornata(CfgSale, orarioPrima.Value) < giorno) && !fasce.Any(f => f.Inizio == orarioPrima))
+            {
+                fasce.Add(new FasciaOraria { Inizio = orarioPrima.Value, Passata = orarioPrima.Value < adesso });
+                fasce = fasce.OrderBy(f => f.Inizio).ToList();
+            }
 
             if (!tieniOrario || _orario == null || !fasce.Any(f => f.Inizio == _orario))
             {
@@ -209,7 +222,7 @@ namespace PosTouch.App.Dialoghi
                 _barra = new Grid { HeightRequest = 8, VerticalOptions = LayoutOptions.Center, ColumnSpacing = 0, ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) } };
                 _barra.Add(_fondo, 0, 0); Grid.SetColumnSpan(_fondo, 2);
                 _barra.Add(_pieno, 0, 0);
-                var g = new Grid { ColumnDefinitions = { new(new GridLength(64)), new(GridLength.Star), new(new GridLength(56)) }, ColumnSpacing = 10, Padding = new Thickness(12, 0), HeightRequest = 42 };
+                var g = new Grid { ColumnDefinitions = { new(new GridLength(64)), new(GridLength.Star), new(new GridLength(56)) }, ColumnSpacing = 10, Padding = new Thickness(12, 0), HeightRequest = 48 };
                 g.Add(_ora, 0, 0); g.Add(_barra, 1, 0); g.Add(_contaPill, 2, 0);
                 _riquadro = new Border { StrokeThickness = 1, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = g };
                 Content = new ContentView { Padding = new Thickness(0, 0, 0, 5), Content = _riquadro };

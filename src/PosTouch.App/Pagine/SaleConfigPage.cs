@@ -128,9 +128,16 @@ namespace PosTouch.App.Pagine
         {
             var r = new List<string>();
             var prima = ContestoCassa.Impostazioni.Sale?.SeparatoriPortate ?? new List<string>();
-            if (prima.SequenceEqual(_c.SeparatoriPortate)) return r;
+            // portate spente con tavoli in attesa di VAI: sparirebbe AVANZA e la cucina aspetterebbe per sempre
+            bool spente = (ContestoCassa.Impostazioni.Sale?.AbilitaPortate ?? false) && !_c.AbilitaPortate;
+            if (!spente && prima.SequenceEqual(_c.SeparatoriPortate)) return r;
             foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.Occupato))
             {
+                if (spente)
+                {
+                    if (t.PortataMassima > t.PortataCorrente) r.Add(NomeAperto(t) + " (portate non ancora avanzate)");
+                    continue;
+                }
                 bool haPortate;
                 try { haPortate = ContestoCassa.Tavoli.Righe(t.Id).Any(PosTouch.Core.Sale.Portate.IsSeparatoreReale); }
                 catch { haPortate = true; }   // nel dubbio meglio chiedere
@@ -191,9 +198,11 @@ namespace PosTouch.App.Pagine
             var conPortate = TavoliConPortateDaRivedere();
             if (conPortate.Count > 0)
             {
-                await MessaggioBox.Avviso("TAVOLI APERTI CON PORTATE", "Hai cambiato i nomi o l'ordine delle portate, ma questi tavoli aperti sono già divisi in portate:\n\n"
+                await MessaggioBox.Avviso("TAVOLI APERTI CON PORTATE", (conPortate[0].EndsWith("(portate non ancora avanzate)")
+                        ? "Stai spegnendo le portate, ma questi tavoli aspettano ancora il VAI:\n\n"
+                        : "Hai cambiato i nomi o l'ordine delle portate, ma questi tavoli aperti sono già divisi in portate:\n\n")
                     + string.Join("\n", conPortate.Take(10)) + (conPortate.Count > 10 ? "\n…" : "")
-                    + "\n\nIncassali (o chiudili) prima di cambiare le portate, poi salva.");
+                    + "\n\nManda le portate (AVANZA) o incassa quei tavoli, poi salva.");
                 return;
             }
 

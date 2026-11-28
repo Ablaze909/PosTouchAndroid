@@ -151,7 +151,8 @@ namespace PosTouch.Core.Sale
                                    WHERE r.TavoloId = t.Id AND r.Tipo IN (0, 1) AND r.InStorno = 0), 0),
                            (SELECT COUNT(*) FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.Tipo = 0 AND r.InStorno = 0),
                            EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.Tipo = 0 AND r.Comandata = 0 AND r.CentroProduzioneId > 0 AND r.InStorno = 0),
-                           IFNULL((SELECT MAX(r.Portata) FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.Tipo = 4), 0),
+                           IFNULL((SELECT MAX(r.Portata) FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.Tipo = 4
+                                   AND EXISTS (SELECT 1 FROM RigheTavolo p WHERE p.TavoloId = t.Id AND p.Tipo = 0 AND p.InStorno = 0 AND p.Portata = r.Portata)), 0),
                            IFNULL(t.NomeCliente, ''),
                            EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND r.InStorno = 1),
                            IFNULL(t.UltimoOrdine, ''), IFNULL(t.UltimoVai, ''), IFNULL(t.FinePasto, 0),
@@ -362,7 +363,8 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var tx = c.BeginTransaction();
-                const string vuoti = "SELECT Id FROM TavoliAperti t WHERE NOT EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id)";
+                // vuoto = nessun articolo (solo un'intestazione di portata rimasta non conta) e nessuno storno da inviare
+                const string vuoti = "SELECT Id FROM TavoliAperti t WHERE NOT EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND (r.Tipo = 0 OR r.InStorno = 1))";
                 Esegui(c, tx, $"DELETE FROM AsportoOrdini WHERE Pagato = 0 AND TavoloId IN ({vuoti})");
                 int n;
                 using (var cmd = c.CreateCommand())

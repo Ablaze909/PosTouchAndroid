@@ -23,7 +23,7 @@ namespace PosTouch.Core.Sale
 
         private readonly ArchivioTavoli _archivio;
         private readonly SemaphoreSlim _sveglia = new SemaphoreSlim(0);
-        private DateTime _ultimoGiroErrori = DateTime.MinValue;
+        private long _ultimoGiroErrori = long.MinValue / 2;   // Environment.TickCount64: non salta con l'ora legale
         private int _avviato;
 
         /// <summary>Una stampa è appena andata in errore (per l'avviso all'operatore).</summary>
@@ -49,7 +49,7 @@ namespace PosTouch.Core.Sale
         /// <summary>La rete del locale è tornata: si riprova subito anche ciò che era in errore (senza aspettare il giro).</summary>
         public void ReteTornata()
         {
-            _ultimoGiroErrori = DateTime.MinValue;
+            Interlocked.Exchange(ref _ultimoGiroErrori, long.MinValue / 2);
             lock (_statoBlocco) _nonPrimaDi.Clear();   // rete tornata: niente pause, si riprova subito
             Sveglia();
         }
@@ -83,8 +83,9 @@ namespace PosTouch.Core.Sale
             {
                 try
                 {
-                    bool anche = DateTime.Now - _ultimoGiroErrori >= IntervalloErrori;
-                    if (anche) _ultimoGiroErrori = DateTime.Now;
+                    long ora = Environment.TickCount64;
+                    bool anche = ora - Interlocked.Read(ref _ultimoGiroErrori) >= (long)IntervalloErrori.TotalMilliseconds;
+                    if (anche) Interlocked.Exchange(ref _ultimoGiroErrori, ora);
                     _codaVuota = await GiroAsync(anche);
                 }
                 catch (Exception ex)
@@ -106,7 +107,12 @@ namespace PosTouch.Core.Sale
         // ── stato per stampante (chiave IP:porta): invio in corso e attesa prima del prossimo tentativo ──
         private readonly object _statoBlocco = new object();
         private readonly HashSet<string> _inVolo = new HashSet<string>();
-        private readonly Dictionary<string, DateTime> _nonPrimaDi = new Dictionary<string, DateTime>();
+        // stampe in invio per Id: deviata mentre il vecchio tentativo è ancora aperto non deve partire due volte
+        private readonly HashSet<long> _idInVolo = new HashSet<long>();
+
+        /// <summary>true mentre una stampa è in invio (all'uscita si aspetta: chiusa a metà ripartirebbe alla riapertura).</summary>
+        public bool InVolo { get { lock (_statoBlocco) return _inVolo.Count > 0; } }
+        private readonly Dictionary<string, long> _nonPrimaDi = new Dictionary<string, long>();   // TickCount64
         private bool _controlloAvvioFatto;
 
         /// <summary>
@@ -133,8 +139,10 @@ namespace PosTouch.Core.Sale
                 string chiave = $"{job.IP}:{job.Porta}";
                 if (bloccate.Contains(chiave)) continue;   // una stampa per stampante, in ordine
                 bool giaUscita, occupata;
-                lock (_statoBlocco) { giaUscita = _giaStampate.Contains(job.Id); occupata = _inVolo.Contains(chiave); }
+                bool stessaInVolo;
+                lock (_statoBlocco) { giaUscita = _giaStampate.Contains(job.Id); occupata = _inVolo.Contains(chiave); stessaInVolo = _idInVolo.Contains(job.Id); }
                 if (occupata) { bloccate.Add(chiave); continue; }
+                if (stessaInVolo) continue;   // deviata durante un tentativo: ripartirà a tentativo finito
                 if (giaUscita) { TogliDallaCoda(job); continue; }
                 bool vecchia = adesso - job.Creato > ScadenzaRiprovaAutomatica;
                 if (primoGiro && job.Stato != StatoJob.Errore && vecchia)
@@ -157,8 +165,9 @@ namespace PosTouch.Core.Sale
                 lock (_statoBlocco)
                 {
                     // pausa tra un tentativo e l'altro (1, 3, 6 s): non accorciata da altre stampe che svegliano il ciclo
-                    if (job.Stato != StatoJob.Errore && _nonPrimaDi.TryGetValue(chiave, out var quando) && adesso < quando) continue;
+                    if (job.Stato != StatoJob.Errore && _nonPrimaDi.TryGetValue(chiave, out var quando) && Environment.TickCount64 < quando) continue;
                     _inVolo.Add(chiave);
+                    _idInVolo.Add(job.Id);
                 }
                 _ = InviaAsync(job, chiave);
             }
@@ -185,7 +194,12 @@ namespace PosTouch.Core.Sale
                 }
                 bool giaInErrore = job.Stato == StatoJob.Errore;
                 bool inErrore = giaInErrore || job.Tentativi + 1 >= MaxTentativi;
-                _archivio.EsitoJob(job.Id, false, errore, inErrore);
+                // deviata nel frattempo (IP/porta cambiati): l'esito del vecchio tentativo non la rimette in errore
+                if (!_archivio.EsitoJob(job.Id, false, errore, inErrore, job.IP, job.Porta))
+                {
+                    LogManager.Info($"SPOOLER: {job.Descrizione} deviata durante il tentativo, esito ignorato");
+                    return;
+                }
                 LogManager.Warning($"SPOOLER ⏳ {job.Descrizione} → {job.Stampante}: {errore} (tentativo {job.Tentativi + 1})");
                 if (inErrore && !giaInErrore)
                 {
@@ -197,14 +211,14 @@ namespace PosTouch.Core.Sale
                 {
                     // nuovo tentativo a breve, ogni volta un po' più in là
                     int attesa = AttesaTentativoMs[Math.Min(job.Tentativi, AttesaTentativoMs.Length - 1)];
-                    lock (_statoBlocco) _nonPrimaDi[chiave] = DateTime.Now.AddMilliseconds(attesa);
+                    lock (_statoBlocco) _nonPrimaDi[chiave] = Environment.TickCount64 + attesa;
                     _ = Task.Delay(attesa + 50).ContinueWith(_ => Sveglia());
                 }
             }
             catch (Exception ex) { LogManager.Error($"SPOOLER: esito di {job.Descrizione} non registrato: {ex.Message}"); }
             finally
             {
-                lock (_statoBlocco) _inVolo.Remove(chiave);
+                lock (_statoBlocco) { _inVolo.Remove(chiave); _idInVolo.Remove(job.Id); }
                 Sveglia();   // stampante libera: la sua prossima stampa (se c'è) parte subito
             }
         }

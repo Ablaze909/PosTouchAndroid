@@ -66,7 +66,10 @@ namespace PosTouch.App.Pagine
         private async Task<bool> FattorinoProntoAsync()
         {
             var t = _sessione?.Tavolo;
-            if (t == null || !_sessione.IsAsporto || t.Asporto?.Consegna != true || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
+            if (t == null) return true;
+            // si sceglie ogni volta: un fattorino rimasto da un tentativo annullato non deve finire su un ritiro
+            t.FattorinoId = 0; t.FattorinoNome = "";
+            if (!_sessione.IsAsporto || t.Asporto?.Consegna != true || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
             List<PosTouch.Core.Modelli.Operatore> fattorini;
             try { fattorini = ContestoCassa.Operatori.Archivio.Operatori().Where(o => o.IsFattorino).ToList(); }
             catch (Exception ex) { LogManager.Error($"Elenco fattorini: {ex.Message}"); fattorini = new(); }

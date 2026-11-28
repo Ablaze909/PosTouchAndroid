@@ -11,7 +11,7 @@ namespace PosTouch.App.Pagine
         /// <summary>Campi da scrivere anche in basso: la pagina si accorcia sopra la tastiera.</summary>
         protected override bool AccorciaConTastiera => true;
 
-        private static readonly int[] Aliquote = { 4, 5, 10, 22 };
+        private readonly List<int> Aliquote = new() { 4, 5, 10, 22 };
         private readonly Categoria _cat;
         private int _reparto;
 
@@ -67,8 +67,10 @@ namespace PosTouch.App.Pagine
             ChkFinePasto.IsChecked = _cat.FinePasto;
             RigaFinePasto.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaSale || _cat.FinePasto;
             RigaSubito.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaPortate || _cat.Subito;   // se già attivo resta visibile per poterlo togliere
+            // aliquota diversa (es. 0% dal PC): resta come voce sua, salvando non diventa 10%
+            if (_cat.Id > 0 && !Aliquote.Contains(_cat.AliquotaIVA)) { Aliquote.Add(_cat.AliquotaIVA); Aliquote.Sort(); }
             SceltaIva.Voci = Aliquote.Select(a => $"{a}%").ToList();
-            int iva = Array.IndexOf(Aliquote, _cat.AliquotaIVA);
+            int iva = Aliquote.IndexOf(_cat.AliquotaIVA);
             SceltaIva.Indice = iva >= 0 ? iva : 2;
             AggiornaTutto();
         }

@@ -99,9 +99,9 @@ namespace PosTouch.App.Pagine
             BtnOperatore.CornerRadius = tema == Classico ? 0 : 18;
             BtnOperatore.BorderColor = tema == Chiaro ? Ui.C("#CFD8DC") : Colors.Transparent;
             BtnOperatore.BorderWidth = tema == Chiaro ? 1 : 0;
-            BtnOperatore.HeightRequest = tema == Classico ? 44 : 36;
-            BtnOperatore.MinimumHeightRequest = tema == Classico ? 44 : 36;
-            BtnEsci.HeightRequest = tema == Classico ? 42 : 38;
+            BtnOperatore.HeightRequest = tema == Classico ? 44 : 42;
+            BtnOperatore.MinimumHeightRequest = tema == Classico ? 44 : 42;
+            BtnEsci.HeightRequest = tema == Classico ? 44 : 42;
         }
 
         private static void TastoBanda(Button b, string emoji, string icona, int tema)
@@ -114,7 +114,7 @@ namespace PosTouch.App.Pagine
                 return;
             }
             b.FontFamily = FontIcone; b.Text = icona; b.FontSize = 24; b.CornerRadius = 8;
-            b.MinimumHeightRequest = 38; b.HeightRequest = 38; b.Margin = new Thickness(2, 0);
+            b.MinimumHeightRequest = 42; b.HeightRequest = 42; b.Margin = new Thickness(2, 0);
             b.BackgroundColor = tema == Scuro ? Ui.C("#37474F") : Colors.Transparent;
             b.TextColor = tema == Scuro ? Colors.White : Ui.C("#455A64");
         }
