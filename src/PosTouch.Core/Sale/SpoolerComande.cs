@@ -40,7 +40,11 @@ namespace PosTouch.Core.Sale
         }
 
         /// <summary>Da chiamare dopo aver accodato nuove stampe.</summary>
-        public void Sveglia() => _sveglia.Release();
+        /// <summary>Sveglia il ciclo: una sola sveglia in attesa basta (prima si accumulavano e ogni giro in più rileggeva tutta la coda).</summary>
+        public void Sveglia()
+        {
+            lock (_statoBlocco) { if (_sveglia.CurrentCount > 0) return; _sveglia.Release(); }
+        }
 
         /// <summary>La rete del locale è tornata: si riprova subito anche ciò che era in errore (senza aspettare il giro).</summary>
         public void ReteTornata()
@@ -139,14 +143,15 @@ namespace PosTouch.Core.Sale
                     // il giorno dopo. Con RIPROVA/DEVIA dalla coda invece esce, anche se vecchia.
                     _archivio.EsitoJob(job.Id, false, "Stampa di oltre 6 ore fa: non ristampata da sola. Se serve, RIPROVA dalla coda.", true);
                     LogManager.Warning($"SPOOLER ⌛ {job.Descrizione} → {job.Stampante}: troppo vecchia, messa in errore");
-                    bloccate.Add(chiave);
                     cambiato = true;
-                    continue;
+                    continue;   // resta in coda (RIPROVA a mano) ma NON ferma le comande nuove della stessa stampante
                 }
-                if (job.Stato == StatoJob.Errore && (!ancheInErrore || vecchia))
+                if (job.Stato == StatoJob.Errore)
                 {
-                    bloccate.Add(chiave);                   // una stampa in errore più vecchia blocca le successive della stessa stampante
-                    continue;
+                    // vecchia di ore: non si ritenta da sola e non blocca più la stampante (prima la cucina, il giorno dopo,
+                    // non riceveva più nessuna comanda senza nessun avviso)
+                    if (vecchia) continue;
+                    if (!ancheInErrore) { bloccate.Add(chiave); continue; }   // in errore recente: le successive aspettano, in ordine
                 }
                 bloccate.Add(chiave);
                 lock (_statoBlocco)

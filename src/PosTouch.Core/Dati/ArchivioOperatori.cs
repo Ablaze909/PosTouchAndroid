@@ -137,12 +137,15 @@ namespace PosTouch.Core.Dati
         /// Crea o aggiorna un operatore. <paramref name="pinNuovo"/> null = PIN invariato (solo per un operatore esistente).
         /// Errori (ArgumentException): nome vuoto, PIN non valido o già usato, nessun amministratore attivo rimasto.
         /// </summary>
-        public void Salva(Operatore o, string pinNuovo)
+        /// <param name="senzaTurni">Gestione turni spenta: gli operatori sono solo un elenco (fattorini…): il PIN non è obbligatorio
+        /// per chi non è amministratore e non serve che ci sia un amministratore.</param>
+        public void Salva(Operatore o, string pinNuovo, bool senzaTurni = false)
         {
             if (o == null) throw new ArgumentNullException(nameof(o));
             string nome = (o.Nome ?? "").Trim().ToUpperInvariant();
             if (nome.Length == 0) throw new ArgumentException("Il nome dell'operatore è obbligatorio.");
-            if (o.Id == 0 && pinNuovo == null) throw new ArgumentException("Il PIN è obbligatorio.");
+            bool pinFacoltativo = senzaTurni && !o.Amministratore;
+            if (o.Id == 0 && pinNuovo == null && !pinFacoltativo) throw new ArgumentException("Il PIN è obbligatorio.");
             if (pinNuovo != null) ControllaFormatoPin(pinNuovo);
 
             lock (_lock)
@@ -156,10 +159,14 @@ namespace PosTouch.Core.Dati
                     throw new ArgumentException("Questo PIN è già usato da un altro operatore: il PIN deve identificare una sola persona.");
                 // deve restare almeno un amministratore attivo, altrimenti nessuno può più gestire gli operatori
                 bool restaAdmin = tutti.Any(x => x.op.Id != o.Id && x.op.Amministratore && x.op.Attivo) || (o.Amministratore && o.Attivo);
-                if (!restaAdmin) throw new ArgumentException("Deve restare almeno un amministratore attivo.");
+                if (!restaAdmin && !senzaTurni) throw new ArgumentException("Deve restare almeno un amministratore attivo.");
+                // un amministratore deve sempre poter entrare: senza PIN (creato come fattorino) gliene serve uno
+                var vecchio = tutti.FirstOrDefault(x => x.op.Id == o.Id);
+                if (o.Amministratore && pinNuovo == null && o.Id != 0 && string.IsNullOrEmpty(vecchio.hash))
+                    throw new ArgumentException("Un amministratore deve avere il PIN: assegnalo prima di salvare.");
                 // riattivato senza PIN nuovo: il suo vecchio PIN potrebbe essere stato dato nel frattempo a un altro
                 var prima = tutti.FirstOrDefault(x => x.op.Id == o.Id).op;
-                if (prima != null && !prima.Attivo && o.Attivo && pinNuovo == null)
+                if (prima != null && !prima.Attivo && o.Attivo && pinNuovo == null && !pinFacoltativo)
                     throw new ArgumentException("Per riattivare l'operatore assegna un nuovo PIN.");
 
                 using var cmd = c.CreateCommand();
@@ -167,7 +174,7 @@ namespace PosTouch.Core.Dati
                 string permessi = string.Join(",", o.Permessi.Select(p => p.ToString()));
                 if (o.Id == 0)
                 {
-                    var (hash, sale) = CalcolaHash(pinNuovo);
+                    var (hash, sale) = pinNuovo == null ? ("", "") : CalcolaHash(pinNuovo);   // senza PIN: non può entrare con il PIN
                     cmd.CommandText = @"INSERT INTO Operatori (Nome, PinHash, PinSale, Amministratore, Attivo, Permessi)
                                         VALUES ($n, $h, $s, $a, $att, $p); SELECT last_insert_rowid();";
                     cmd.Parameters.AddWithValue("$h", hash);
@@ -256,6 +263,7 @@ namespace PosTouch.Core.Dati
 
         private static bool PinUguale(string pin, string hash, string sale)
         {
+            if (string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(sale)) return false;   // operatore senza PIN (solo fattorino)
             try
             {
                 byte[] h = Rfc2898DeriveBytes.Pbkdf2(pin, Convert.FromBase64String(sale), Iterazioni, HashAlgorithmName.SHA256, 32);

@@ -177,7 +177,9 @@ namespace PosTouch.Core.Sale
         {
             var l = new List<string>();
             if (prima == null || dopo == null) return l;
-            string Ora(DatiAsporto a) => a.Orario.HasValue ? a.Orario.Value.ToString("HH:mm") : "--:--";
+            // cambia il giorno (stessa ora): si stampa anche la data, altrimenti uscirebbe "ORE 20:00 -> 20:00"
+            bool giorni = prima.Orario.HasValue && dopo.Orario.HasValue && prima.Orario.Value.Date != dopo.Orario.Value.Date;
+            string Ora(DatiAsporto a) => a.Orario.HasValue ? a.Orario.Value.ToString(giorni ? "dd/MM HH:mm" : "HH:mm") : "--:--";
             if (prima.Consegna != dopo.Consegna) l.Add($"{prima.Tipo} -> {dopo.Tipo}");
             if (prima.Orario != dopo.Orario) l.Add($"ORE {Ora(prima)} -> {Ora(dopo)}");
             if (!Uguale(prima.Nome, dopo.Nome)) l.Add("NUOVO CLIENTE");

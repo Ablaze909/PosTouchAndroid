@@ -227,10 +227,14 @@ namespace PosTouch.App.Pagine
             }
         }
 
-        private async void OnAnnulla(object sender, EventArgs e) => await Navigazione.Chiudi(this);
+        private async void OnAnnulla(object sender, EventArgs e) => await ChiudiControllandoAsync();
+        protected override bool ControllaModifiche => true;
+        protected override bool Indietro() { _ = ChiudiControllandoAsync(); return true; }
 
         private async void OnElimina(object sender, EventArgs e)
         {
+            var copertoInUso = ManutenzioneDati.BloccoEliminaCoperto(new[] { _p.Id });
+            if (copertoInUso != null) { await MessaggioBox.Avviso("NON ELIMINABILE", copertoInUso); return; }
             if (!await MessaggioBox.Conferma("🗑️ ELIMINA PRODOTTO", $"Eliminare definitivamente {_p.Descrizione}?\n\nQuesta operazione non può essere annullata.")) return;
             try
             {

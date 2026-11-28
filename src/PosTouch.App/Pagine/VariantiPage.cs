@@ -25,7 +25,7 @@ namespace PosTouch.App.Pagine
             var testa = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 10, BackgroundColor = Ui.C("#E65100"), Padding = new Thickness(16, 8) };
             testa.Add(new Label { Text = "🧩 VARIANTI", FontSize = 24, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center }, 0, 0);
             var nuova = Ui.Tasto("➕ NUOVA", "#43A047", fontSize: 15, altezza: 46, clic: (s, e) => { if (_vuota != null) { _lista.Remove(_vuota); _vuota = null; } _lista.Insert(0, Riga(new Variante { Ordine = 0 })); });
-            var chiudi = Ui.Tasto("✖ CHIUDI", "#78909C", fontSize: 15, altezza: 46, clic: async (s, e) => await Navigazione.Chiudi(this));
+            var chiudi = Ui.Tasto("✖ CHIUDI", "#78909C", fontSize: 15, altezza: 46, clic: async (s, e) => await ChiudiControllandoAsync());
             nuova.WidthRequest = 130; chiudi.WidthRequest = 120;
             testa.Add(nuova, 1, 0); testa.Add(chiudi, 2, 0);
 
@@ -61,7 +61,8 @@ namespace PosTouch.App.Pagine
             Carica();
         }
 
-        protected override bool Indietro() { _ = Navigazione.Chiudi(this); return true; }
+        protected override bool ControllaModifiche => true;
+        protected override bool Indietro() { _ = ChiudiControllandoAsync(); return true; }
 
         private static void Colonne(Grid g)
         {
@@ -133,6 +134,7 @@ namespace PosTouch.App.Pagine
                 {
                     ContestoCassa.GestioneCatalogo.SalvaVariante(v);
                     salva.BackgroundColor = Ui.C("#1B5E20");
+                    SegnaPulito();
                     if (v.Categorie.Count == 0) await MessaggioBox.Avviso("VARIANTE SALVATA", $"{v.Nome} è salvata ma non compare in vendita:\nscegli almeno una categoria.");
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("VARIANTE", ex.Message); }
@@ -144,7 +146,7 @@ namespace PosTouch.App.Pagine
             {
                 if (v.Id > 0 && !await MessaggioBox.Conferma("ELIMINA VARIANTE", $"Eliminare la variante {v.Nome}?")) return;
                 // toglie solo questa riga: le altre ➕ NUOVE non ancora salvate restano
-                try { if (v.Id > 0) ContestoCassa.GestioneCatalogo.EliminaVariante(v.Id); (riquadro?.Parent as Layout)?.Remove(riquadro); }
+                try { if (v.Id > 0) ContestoCassa.GestioneCatalogo.EliminaVariante(v.Id); (riquadro?.Parent as Layout)?.Remove(riquadro); SegnaPulito(); }
                 catch (Exception ex) { await MessaggioBox.Errore("VARIANTE", ex.Message); }
             };
             View[] celle = { nome, gruppo, Ui.Riquadro(tipo, "#FAFAFA", 6, new Thickness(8, 6), "#E0E0E0", 1), piu, meno, categorie, attiva, salva, elimina };

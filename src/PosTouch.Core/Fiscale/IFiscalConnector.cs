@@ -51,6 +51,12 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         Task<bool> ChiudiMistoAsync(int contantiCent, int cartaCent);
 
+        /// <summary>
+        /// Prima della chiusura: false se il registratore ha rifiutato in ritardo una riga già inviata
+        /// (3i: XOFF/NAK arrivato dopo l'attesa breve). Chi non ha questo problema risponde sempre true.
+        /// </summary>
+        Task<bool> RigheAccettateAsync() => Task.FromResult(true);
+
         // ========== CASSETTO ==========
         
         Task<bool> ApriCassettoAsync();

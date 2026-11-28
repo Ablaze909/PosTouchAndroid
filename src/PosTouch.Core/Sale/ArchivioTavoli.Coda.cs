@@ -160,7 +160,8 @@ namespace PosTouch.Core.Sale
         /// diceva 1 e la mappa segnava un solo tavolo.
         /// </summary>
         private const string CondizioneFerma = @"(Stato = 1 OR (Stato = 0 AND EXISTS (SELECT 1 FROM CodaStampa e
-                                                  WHERE e.Stato = 1 AND e.IP = CodaStampa.IP AND e.Porta = CodaStampa.Porta AND e.Id < CodaStampa.Id)))";
+                                                  WHERE e.Stato = 1 AND e.IP = CodaStampa.IP AND e.Porta = CodaStampa.Porta AND e.Id < CodaStampa.Id
+                                                        AND e.DataCreazione >= datetime('now', 'localtime', '-6 hours'))))";
 
         /// <summary>Tavoli con almeno una stampa ferma (in errore o in attesa dietro una in errore): chiave "sala:numero".</summary>
         public HashSet<string> TavoliConErroreStampa()

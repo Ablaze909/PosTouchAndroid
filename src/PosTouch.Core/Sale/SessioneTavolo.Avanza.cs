@@ -52,6 +52,43 @@ namespace PosTouch.Core.Sale
 
         public EsitoTavolo EseguiAvanza(AnteprimaAvanza a) => ConRipristino(() => EseguiAvanzaInterno(a));
 
+        /// <summary>
+        /// Ci sono portate non ancora avanzate (articoli dopo l'ultimo VAI)? Prima di incassare si chiede se mandarle:
+        /// pagato il tavolo nessuno manderebbe più il VAI e la cucina resterebbe ad aspettarlo.
+        /// </summary>
+        public bool PortateDaAvanzare
+        {
+            get
+            {
+                if (!Cfg.AbilitaPortate || !Cfg.AbilitaComande || IsAsporto) return false;
+                var righe = Carrello.Righe;
+                Portate.Assegna(righe, Cfg.SeparatoriPortate);
+                return righe.Any(r => r.Tipo == TipoRiga.Prodotto && r.Portata > Tavolo.PortataCorrente && r.CentroProduzioneId > 0 && !r.VaiPartito);
+            }
+        }
+
+        /// <summary>Manda tutti i VAI rimasti, una portata dopo l'altra (come premere ⏩ AVANZA fino alla fine).</summary>
+        public EsitoTavolo AvanzaTutte()
+        {
+            var tot = new EsitoTavolo();
+            for (int giro = 0; giro < 20; giro++)
+            {
+                var a = PreparaAvanza();
+                if (!a.Possibile)
+                {
+                    // separatore senza articoli in mezzo: si salta e si prosegue con le portate dopo
+                    var dopo = Carrello.Righe.Where(r => Portate.IsSeparatoreReale(r) && r.Portata > Tavolo.PortataCorrente).Select(r => r.Portata).DefaultIfEmpty(0).Min();
+                    if (dopo <= 0 || !PortateDaAvanzare) break;
+                    Tavolo.PortataCorrente = dopo;
+                    continue;
+                }
+                var e = EseguiAvanza(a);
+                tot.Avvisi.AddRange(e.Avvisi);
+                tot.ComandeAccodate += e.ComandeAccodate;
+            }
+            return tot;
+        }
+
         private EsitoTavolo EseguiAvanzaInterno(AnteprimaAvanza a)
         {
             var esito = new EsitoTavolo();

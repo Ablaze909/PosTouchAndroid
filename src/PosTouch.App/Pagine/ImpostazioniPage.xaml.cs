@@ -121,11 +121,13 @@ namespace PosTouch.App.Pagine
             string ip = (CampoIP.Text ?? "").Trim();
             string errore = null;
             int porta = 0, op = 0, tc = 0, tr = 0;
-            if (!IPAddress.TryParse(ip, out _)) errore = "Indirizzo IP non valido.";
+            // "192.168.1" verrebbe accettato da TryParse come 192.168.0.1: servono 4 numeri da 0 a 255
+            var ottetti = ip.Split('.');
+            if (ottetti.Length != 4 || ottetti.Any(o => !byte.TryParse(o, out _)) || !IPAddress.TryParse(ip, out _)) errore = "Indirizzo IP non valido (4 numeri da 0 a 255, es. 192.168.1.50).";
             else if (!int.TryParse(CampoPorta.Text, out porta) || porta < 1 || porta > 65535) errore = "Porta TCP non valida.";
             else if (!int.TryParse(CampoOperatore.Text, out op) || op < 1 || op > 99) errore = "Operatore RT non valido (1-99).";
-            else if (!int.TryParse(CampoTimeoutConn.Text, out tc) || tc < 1000) errore = "Timeout connessione: minimo 1000 ms.";
-            else if (!int.TryParse(CampoTimeoutRisp.Text, out tr) || tr < 1000) errore = "Timeout risposta: minimo 1000 ms.";
+            else if (!int.TryParse(CampoTimeoutConn.Text, out tc) || tc < 1000 || tc > 30000) errore = "Timeout connessione: da 1000 a 30000 ms.";
+            else if (!int.TryParse(CampoTimeoutRisp.Text, out tr) || tr < 1000 || tr > 60000) errore = "Timeout risposta: da 1000 a 60000 ms.";
             if (errore != null)
             {
                 await MessaggioBox.Avviso("VALORE NON VALIDO", errore);

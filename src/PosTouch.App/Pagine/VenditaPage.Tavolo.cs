@@ -152,11 +152,21 @@ namespace PosTouch.App.Pagine
             _timerBozza?.Stop();
             _tavoloPagato = true;
             try { return _sessione.ChiudiPagato(venduti); }
-            catch (Exception ex)
+            catch (Exception ex1)
             {
-                LogManager.Error($"Tavolo pagato ma non liberato: {ex}");
-                await MessaggioBox.Errore("TAVOLO", $"Tavolo pagato ma non liberato:\n{ex.Message}\n\nControlla il tavolo in sala: NON incassarlo di nuovo.");
-                return null;
+                // archivio occupato per un attimo: un secondo tentativo (il salvataggio è tutto o niente)
+                LogManager.Warning($"Chiusura tavolo pagato, nuovo tentativo: {ex1.Message}");
+                await Task.Delay(400);
+                try { return _sessione.ChiudiPagato(venduti); }
+                catch (Exception ex)
+                {
+                    LogManager.Error($"Tavolo pagato ma non liberato: {ex}");
+                    bool asporto = _sessione.IsAsporto && _sessione.Tavolo.FattorinoId > 0;
+                    await MessaggioBox.Errore("TAVOLO", $"Il documento è USCITO ma il tavolo non si è chiuso:\n{ex.Message}\n\n" +
+                        "• NON incassarlo di nuovo.\n• Gli articoli non ancora comandati NON sono arrivati in cucina: avvisa a voce." +
+                        (asporto ? "\n• Il sospeso del fattorino NON è stato registrato: annotalo." : ""));
+                    return null;
+                }
             }
         }
 

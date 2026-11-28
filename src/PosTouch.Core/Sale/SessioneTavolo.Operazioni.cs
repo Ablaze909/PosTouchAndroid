@@ -36,8 +36,11 @@ namespace PosTouch.Core.Sale
         /// <summary>🔗 UNISCI: le righe dei tavoli scelti vengono aggiunte a questo tavolo (comande già fatte restano comandate).</summary>
         public void Unisci(IEnumerable<long> tavoliId)
         {
-            SalvaBozza();
             var ids = tavoliId.Where(id => id != Tavolo.Id).Distinct().ToList();
+            // due tavoli con lo sconto: ne uscirebbero due blocchi sconto (il secondo non ricalcolato) e un totale sbagliato
+            int conSconto = (Carrello.Righe.Any(r => r.Tipo == TipoRiga.Sconto) ? 1 : 0) + ids.Count(id => _archivio.Righe(id).Any(r => r.Tipo == TipoRiga.Sconto));
+            if (conSconto > 1) throw new InvalidOperationException("Più di un tavolo ha lo sconto: togli lo sconto dagli altri tavoli prima di unirli, poi rifallo sul tavolo unito.");
+            SalvaBozza();
             // righe di ogni tavolo con la SUA portata (calcolata sul tavolo da solo), prima di spostarle
             var mie = Carrello.Righe.ToList();
             SegnaVaiGiaPartiti(mie, Tavolo.PortataCorrente);

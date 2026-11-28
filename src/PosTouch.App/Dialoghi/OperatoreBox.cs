@@ -54,7 +54,9 @@ namespace PosTouch.App.Dialoghi
                     new Label { Text = nuovo ? "➕ NUOVO OPERATORE" : $"👤 {_o.Nome}", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#37474F"), HorizontalOptions = LayoutOptions.Center },
                     Ui.Testo("Nome", 14, "#607D8B"),
                     Ui.Riquadro(_nome, "#FAFAFA", 8, new Thickness(10, 4), "#B0BEC5", 1),
-                    Ui.Testo("PIN (da 4 a 8 cifre, identifica l'operatore)", 14, "#607D8B"),
+                    Ui.Testo(PosTouch.App.Servizi.ContestoCassa.Impostazioni.AbilitaGestioneOperatori
+                        ? "PIN (da 4 a 8 cifre, identifica l'operatore)"
+                        : "PIN (facoltativo senza gestione turni: serve solo per gli amministratori)", 14, "#607D8B"),
                     pin,
                     Spunta(_admin, "👑 Amministratore", "Può tutto e gestisce gli operatori"),
                     Spunta(_attivo, "✅ Attivo", "Un operatore non attivo non può aprire turni"),
@@ -121,7 +123,8 @@ namespace PosTouch.App.Dialoghi
                 _o.Permessi = new HashSet<Permesso>(_permessi.Where(x => x.Value.IsChecked).Select(x => x.Key));
                 _nome.Unfocus();
                 string pin = _pinNuovo;
-                await Task.Run(() => ContestoCassa.Operatori.Archivio.Salva(_o, pin));   // hash del PIN fuori dal thread grafico
+                bool senzaTurni = !ContestoCassa.Impostazioni.AbilitaGestioneOperatori;   // fattorini senza PIN né amministratore
+                await Task.Run(() => ContestoCassa.Operatori.Archivio.Salva(_o, pin, senzaTurni));   // hash del PIN fuori dal thread grafico
                 ContestoCassa.Operatori.Aggiorna();
                 Chiudi(true);
             }

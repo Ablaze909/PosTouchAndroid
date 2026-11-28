@@ -69,7 +69,6 @@ namespace PosTouch.Core.Sale
             var esito = new EsitoTavolo();
             if (!IsAsporto || dati == null) return esito;
             var prima = Tavolo.Asporto;
-            bool primaVolta = prima == null || !prima.Completo || prima.ClienteId != dati.ClienteId;
             var differenze = prima?.Completo == true ? Differenze(prima, dati) : new List<string>();
             Tavolo.Asporto = dati.Copia();
             var stampe = new List<JobStampa>();
@@ -89,10 +88,6 @@ namespace PosTouch.Core.Sale
             }
             catch { Tavolo.Asporto = prima; throw; }
             Tavolo.NomeCliente = dati.Nome ?? "";
-            if (primaVolta && dati.Completo && dati.ClienteId > 0)
-            {
-                try { _archivio.RegistraOrdineCliente(dati.ClienteId); } catch (Exception ex) { LogManager.Warning($"Storico cliente non aggiornato: {ex.Message}"); }
-            }
             return esito;
         }
 
@@ -130,13 +125,14 @@ namespace PosTouch.Core.Sale
         /// <summary>Esegue un'uscita; se il salvataggio fallisce rimette i flag "comandata" e la portata com'erano (si può riprovare).</summary>
         private EsitoTavolo ConRipristino(Func<EsitoTavolo> azione)
         {
-            var comandate = Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto).ToDictionary(r => r, r => r.Comandata);
+            // anche VaiPartito: un AVANZA non salvato non deve far credere che il VAI sia già partito (al nuovo tentativo non uscirebbe)
+            var comandate = Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto).ToDictionary(r => r, r => (r.Comandata, r.VaiPartito));
             int portata = Tavolo.PortataCorrente;
             var (ordine, vai, finePasto) = (Tavolo.UltimoOrdine, Tavolo.UltimoVai, Tavolo.FinePasto);
             try { return azione(); }
             catch
             {
-                foreach (var kv in comandate) kv.Key.Comandata = kv.Value;
+                foreach (var kv in comandate) (kv.Key.Comandata, kv.Key.VaiPartito) = kv.Value;
                 Tavolo.PortataCorrente = portata;
                 (Tavolo.UltimoOrdine, Tavolo.UltimoVai, Tavolo.FinePasto) = (ordine, vai, finePasto);
                 throw;
@@ -193,6 +189,11 @@ namespace PosTouch.Core.Sale
             _chiusa = true;   // uscita salvata: nessun salvataggio successivo può riaprire il tavolo
             _storniPendenti.Clear();
             Sveglia(stampe);
+            // storico del cliente: l'ordine conta solo quando è pagato (prima contava anche se poi veniva annullato)
+            if (IsAsporto && Tavolo.Asporto?.ClienteId > 0)
+            {
+                try { _archivio.RegistraOrdineCliente(Tavolo.Asporto.ClienteId); } catch (Exception ex) { LogManager.Warning($"Storico cliente non aggiornato: {ex.Message}"); }
+            }
             return esito;
         }
 

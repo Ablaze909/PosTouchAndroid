@@ -97,8 +97,17 @@ namespace PosTouch.Core.Vendita
         {
             var r = _vendite.Riepilogo(t);
             r.Movimenti = _archivio.Movimenti(t.Id);
+            try { r.SospesiContantiCent = RettificaSospesi?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now) ?? 0; }
+            catch (Exception ex) { Diagnostica.LogManager.Warning($"Sospesi fattorini nel turno: {ex.Message}"); }
             return r;
         }
+
+        /// <summary>
+        /// Contanti dei fattorini da togliere dai contanti attesi del turno (da..a): consegne incassate nel turno ma non
+        /// ancora saldate, meno quelle di turni precedenti saldate in questo (i soldi arrivano quando il fattorino salda).
+        /// </summary>
+        public Func<DateTime, DateTime, int> RettificaSospesi { get; set; }
+
 
         /// <summary>Fondo cassa del turno corrente (all'apertura).</summary>
         public void ImpostaFondo(int fondoCent)

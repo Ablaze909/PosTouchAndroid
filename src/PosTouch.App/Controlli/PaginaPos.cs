@@ -68,6 +68,7 @@ namespace PosTouch.App.Controlli
         {
             base.OnAppearing();
             Prepara();   // pagine aperte senza Navigazione.Apri (la prima): come prima
+            if (ControllaModifiche && _impronta == null) Dispatcher.Dispatch(SegnaPulito);   // a pagina composta
             Servizi.TastieraSchermo.Cambiata += OnTastiera;
             OnTastiera();
         }
@@ -162,5 +163,53 @@ namespace PosTouch.App.Controlli
 
         /// <summary>Comportamento del tasto indietro della pagina (predefinito: torna alla schermata precedente).</summary>
         protected virtual bool Indietro() => base.OnBackButtonPressed();
+
+        // ══════════════ MODIFICHE NON SALVATE ══════════════
+        // Le schede (prodotto, categoria, varianti) si fotografano all'apertura: uscendo con qualcosa di cambiato
+        // si chiede conferma (prima un ANNULLA o il tasto indietro perdevano tutto senza dire niente).
+
+        private string _impronta;
+
+        /// <summary>true nelle schede che chiedono conferma se si esce con modifiche non salvate.</summary>
+        protected virtual bool ControllaModifiche => false;
+
+        /// <summary>Fotografa lo stato attuale come "salvato" (all'apertura e dopo ogni salvataggio).</summary>
+        protected void SegnaPulito() => _impronta = Impronta();
+
+        protected bool HaModifiche => _impronta != null && Impronta() != _impronta;
+
+        /// <summary>Chiude la pagina; con modifiche non salvate chiede prima.</summary>
+        protected async Task ChiudiControllandoAsync()
+        {
+            if (HaModifiche && !await Dialoghi.MessaggioBox.Conferma("MODIFICHE NON SALVATE", "Hai fatto delle modifiche che non sono state salvate.\n\nUscire senza salvare?")) return;
+            _impronta = null;
+            await Servizi.Navigazione.Chiudi(this);
+        }
+
+        // testi dei campi, delle etichette e delle spunte della pagina (non dei dialoghi aperti sopra)
+        private string Impronta()
+        {
+            var sb = new System.Text.StringBuilder();
+            void Visita(IVisualTreeElement e)
+            {
+                switch (e)
+                {
+                    case Entry x: sb.Append('E').Append(x.Text).Append('\u0001'); break;
+                    case Editor x: sb.Append('D').Append(x.Text).Append('\u0001'); break;
+                    case CheckBox x: sb.Append(x.IsChecked ? '1' : '0'); break;
+                    case Switch x: sb.Append(x.IsToggled ? '1' : '0'); break;
+                    case Label x: sb.Append('L').Append(x.Text).Append('\u0001'); break;
+                    case Button x: sb.Append('B').Append(x.Text).Append('\u0001'); break;
+                }
+                foreach (var f in e.GetVisualChildren()) Visita(f);
+            }
+            try
+            {
+                var radice = _ospite != null && _ospite.Children.Count > 0 ? _ospite.Children[0] as IVisualTreeElement : Content;
+                if (radice != null) Visita(radice);
+            }
+            catch { }
+            return sb.ToString();
+        }
     }
 }

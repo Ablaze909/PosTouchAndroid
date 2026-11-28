@@ -39,6 +39,8 @@ namespace PosTouch.App.Dialoghi
         private DateTime? _orario;
         private bool _orarioPronto;
         private int _giorno;                    // 0 = oggi (giornata lavorativa), fino a 6 giorni avanti
+        private bool _orarioToccato;            // fascia o giorno cambiati a mano
+        private DateTime? _pienaConfermata;     // fascia piena già accettata con la domanda
         private int _caricamento;               // giro di caricamento in corso (i risultati vecchi si scartano)
         private bool _inCaricamento;            // mentre arrivano le fasce del giorno nuovo i tocchi si ignorano
 
@@ -135,6 +137,7 @@ namespace PosTouch.App.Dialoghi
                 int n = Math.Clamp(_giorno + passo, 0, 6);
                 if (n == _giorno || _inCaricamento) return;
                 _giorno = n;
+                _orarioToccato = true;
                 await CaricaGiornoAsync(tieniOrario: false);
             }, 44);
             b.WidthRequest = 46; b.FontSize = 22;
@@ -298,6 +301,8 @@ namespace PosTouch.App.Dialoghi
             if (_inCaricamento || _orario == f.Inizio) return;
             if (f.Piena && !await MessaggioBox.Domanda("FASCIA PIENA", $"Alle {f.Inizio:HH:mm} ci sono già {f.Ordini} ordini (massimo {f.Massimo}).\n\nInserire comunque?")) return;
             if (f.Passata && !await MessaggioBox.Domanda("ORARIO GIÀ INIZIATO", $"La fascia delle {f.Inizio:HH:mm} è già iniziata.\n\nSceglierla comunque?")) return;
+            if (f.Piena) _pienaConfermata = f.Inizio;
+            _orarioToccato = true;
             var prima = _vociFasce.FirstOrDefault(v => v.F.Inizio == _orario);
             _orario = f.Inizio;
             prima?.Avvisa();
@@ -316,6 +321,16 @@ namespace PosTouch.App.Dialoghi
                 _errore2.IsVisible = true;
                 return;
             }
+            // ordine di un giorno passato corretto senza toccare l'orario: resta il suo (prima finiva su oggi)
+            if (!_orarioToccato && _d.Orario.HasValue && FasceAsporto.Giornata(CfgSale, _d.Orario.Value) < Oggi)
+            {
+                Concludi(_d.Orario, _nota.Text ?? "");
+                return;
+            }
+            // fascia piena proposta da sola (es. l'unica rimasta): si chiede anche qui
+            var f = _vociFasce.FirstOrDefault(v => v.F.Inizio == _orario)?.F;
+            if (f != null && f.Piena && _pienaConfermata != f.Inizio && _orario != _d.Orario
+                && !await MessaggioBox.Domanda("FASCIA PIENA", $"Alle {f.Inizio:HH:mm} ci sono già {f.Ordini} ordini (massimo {f.Massimo}).\n\nInserire comunque?")) return;
             Concludi(_orario, _nota.Text ?? "");
         }
     }

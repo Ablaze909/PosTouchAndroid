@@ -21,7 +21,9 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!");
                 return;
             }
+            if (!await TurnoValidoAsync()) return;   // turno chiuso: lo si dice prima di scegliere il pagamento
             if (!await AsportoProntoAsync()) return;
+            await PortatePronteAsync();
             OverlayPagamento.IsVisible = true;
         }
 
@@ -39,6 +41,7 @@ namespace PosTouch.App.Pagine
                 return;
             }
             if (!await AsportoProntoAsync()) return;
+            await PortatePronteAsync();
             if (!await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try
@@ -132,6 +135,8 @@ namespace PosTouch.App.Pagine
             if (Carrello.TotaleCent <= 0) { await MessaggioBox.Avviso("TOTALE NON VALIDO", $"Il totale è € {Carrello.TotaleCent / 100m:N2}: controlla prezzi e sconti."); return; }
             if (_venditaAvviata || !await TurnoValidoAsync()) return;   // turno chiuso: lo si dice subito, non dopo aver battuto i contanti
             if (!await AsportoProntoAsync()) return;
+            await PortatePronteAsync();
+            if (!await FattorinoProntoAsync()) return;   // fattorino chiesto prima di battere i contanti
             var esito = await CalcoloResto.Mostra(Carrello.TotaleEuro);
             if (esito == null) return;
 
@@ -141,7 +146,7 @@ namespace PosTouch.App.Pagine
                 MetodiPagamento.Carta => Pagamento.Carta(),
                 _ => Pagamento.Contanti(esito.RicevutoCent > Carrello.TotaleCent ? esito.RicevutoCent : 0)
             };
-            await EseguiVenditaAsync(pagamento, esito.RestoCent);
+            await EseguiVenditaAsync(pagamento, esito.RestoCent, fattorinoScelto: true);
         }
 
         private bool _venditaAvviata;
@@ -154,12 +159,12 @@ namespace PosTouch.App.Pagine
             return false;
         }
 
-        private async Task EseguiVenditaAsync(Pagamento pagamento, int restoCent)
+        private async Task EseguiVenditaAsync(Pagamento pagamento, int restoCent, bool fattorinoScelto = false)
         {
             if (Carrello.Vuoto || ContestoCassa.ServizioVendita.InCorso || ContestoCassa.ServizioConto.InCorso || _venditaAvviata) return;
             if (!await TurnoValidoAsync()) return;
             if (!await AsportoProntoAsync()) return;
-            if (!await FattorinoProntoAsync()) return;
+            if (!fattorinoScelto && !await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try { await EseguiVenditaInternaAsync(pagamento, restoCent); }
             finally { _venditaAvviata = false; }
@@ -199,6 +204,13 @@ namespace PosTouch.App.Pagine
                     return;
                 }
                 esito = ContestoCassa.ServizioVendita.ConfermaScontrinoUscito(esito);
+                // confermato a mano: il cassetto non era stato aperto (succede solo a chiusura riuscita)
+                if (Cfg.ApriCassetto && pagamento.Metodo != PosTouch.Core.Modelli.MetodiPagamento.Carta)
+                    _ = Task.Run(async () =>
+                    {
+                        try { await ContestoCassa.FunzioniCassa.ApriCassettoAsync(); }
+                        catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto dopo conferma manuale: {ex.Message}"); }
+                    });
             }
 
             // al tavolo si chiude SUBITO (comande e liberazione): se l'app viene chiusa sul messaggio del resto non si perde nulla
@@ -227,7 +239,13 @@ namespace PosTouch.App.Pagine
             // nel frattempo tolti gli articoli da comandare: niente numero (né ticket senza comanda); quello preso resta perso
             if (ContestoCassa.ComandaBanco.RigheDaComandare(righe).Count == 0) return 0;
             if (_eliminacodeInSospeso > 0) return _eliminacodeInSospeso;
-            return _eliminacodeInSospeso = ContestoCassa.ComandaBanco.Prepara(righe);
+            try { return _eliminacodeInSospeso = ContestoCassa.ComandaBanco.Prepara(righe); }
+            catch (Exception ex)
+            {
+                // numero non preso (archivio occupato…): il documento esce lo stesso, senza numero in coda
+                PosTouch.Core.Diagnostica.LogManager.Error($"Eliminacode: {ex.Message}");
+                return 0;
+            }
         }
 
         /// <summary>Documento al banco uscito: accoda la comanda con l'eliminacode (avvisa se un'uscita non ha stampante).</summary>

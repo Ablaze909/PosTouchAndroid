@@ -77,12 +77,12 @@ namespace PosTouch.App.Pagine
             _filtriAsporto.Children.Clear();
             _filtriAsporto.Add(Segmento(new[] { "ORARIO", "NOME", "N°" }, _ordine, i => _ordine = i));
             _filtriAsporto.Add(Segmento(new[] { "OGGI", "DOMANI", "TUTTI" }, _giorno, i => _giorno = i));
-            var pagati = Ui.Tasto("✓ PAGATI", _mostraPagati ? "#546E7A" : "#FFFFFF", _mostraPagati ? "#FFFFFF" : "#546E7A", 13, 8, altezza: 34);
+            var pagati = Ui.Tasto("✓ PAGATI", _mostraPagati ? "#546E7A" : "#FFFFFF", _mostraPagati ? "#FFFFFF" : "#546E7A", 13, 8, altezza: 44);
             pagati.BorderColor = Ui.C("#B0BEC5"); pagati.BorderWidth = 1; pagati.Padding = new Thickness(12, 0);
             pagati.Clicked += (s, e) => { _mostraPagati = !_mostraPagati; RinfrescaAsporto(); };
             _filtriAsporto.Add(pagati);
             // fattorini: consegne chiuse con i soldi ancora da saldare
-            _tastoSospesi = Ui.Tasto("🛵 SOSPESI", TavoliPage.ColoreConsegna, "#FFFFFF", 13, 8, altezza: 34);
+            _tastoSospesi = Ui.Tasto("🛵 SOSPESI", TavoliPage.ColoreConsegna, "#FFFFFF", 13, 8, altezza: 44);
             _tastoSospesi.Padding = new Thickness(12, 0);
             _tastoSospesi.Clicked += async (s, e) => await Navigazione.Apri(this, () => new SospesiPage(n => ApriAsportoAsync(n)));
             _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini;
@@ -97,7 +97,7 @@ namespace PosTouch.App.Pagine
             {
                 int k = i;
                 bool on = i == scelto;
-                var b = Ui.Tasto(voci[i], on ? "#37474F" : "#FFFFFF", on ? "#FFFFFF" : "#546E7A", 13, 0, altezza: 34);
+                var b = Ui.Tasto(voci[i], on ? "#37474F" : "#FFFFFF", on ? "#FFFFFF" : "#546E7A", 13, 0, altezza: 44);
                 b.Padding = new Thickness(12, 0);
                 b.Clicked += (s, e) => { scegli(k); RinfrescaAsporto(); };
                 riga.Add(b);
@@ -144,7 +144,9 @@ namespace PosTouch.App.Pagine
             foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato))
             {
                 var a = t.Asporto ?? new DatiAsporto();
-                if (!NelGiorno(a.Orario, t.Apertura)) continue;
+                // OGGI comprende anche gli ordini ancora aperti dei giorni prima (rimasti indietro: vanno visti e chiusi)
+                bool arretrato = _giorno == 0 && FasceAsporto.Giornata(Cfg, a.Orario ?? t.Apertura) < oggi;
+                if (!arretrato && !NelGiorno(a.Orario, t.Apertura)) continue;
                 l.Add(new VoceAsporto
                 {
                     TavoloId = t.Id, Numero = t.Numero, Consegna = a.Consegna, Orario = a.Orario,

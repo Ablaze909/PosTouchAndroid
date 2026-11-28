@@ -131,6 +131,25 @@ namespace PosTouch.App.Pagine
             finally { _avanzaInCorso = false; }
         }
 
+        /// <summary>
+        /// Prima di incassare o stampare il conto: se ci sono portate non ancora avanzate lo si chiede
+        /// (SÌ = partono tutte ora; NO = si prosegue così). Sempre true: la domanda non blocca il pagamento.
+        /// </summary>
+        private async Task<bool> PortatePronteAsync()
+        {
+            if (_sessione == null || !_sessione.PortateDaAvanzare) return true;
+            if (!await MessaggioBox.Domanda("PORTATE NON AVANZATE", "Ci sono portate non avanzate.\n\nMandarle ora?")) return true;
+            try
+            {
+                var esito = _sessione.AvanzaTutte();
+                ColoraPortate();
+                AggiornaPosto();
+                await MostraAvvisiAsync(esito);
+            }
+            catch (Exception ex) { await MessaggioBox.Errore("AVANZA", ex.Message); }
+            return true;
+        }
+
         private async Task AvanzaAsync()
         {
             if (CombinazioneAperta()) return;

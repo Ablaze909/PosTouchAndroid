@@ -31,6 +31,15 @@ namespace PosTouch.App.Dialoghi
             Content = riquadro;
             Dimensiona(riquadro, 760, 600);
             Carica();
+            // si aggiorna da sola mentre è aperta (stampe che escono o vanno in errore)
+            var timer = Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(3);
+            timer.Tick += (s, e) =>
+            {
+                if (Risultato.IsCompleted) { timer.Stop(); return; }   // finestra chiusa
+                try { Carica(); } catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Coda stampa: {ex.Message}"); }
+            };
+            Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), timer.Start);
         }
 
         private void Carica()
@@ -46,7 +55,7 @@ namespace PosTouch.App.Dialoghi
                     testo.Add(Ui.Testo($"{d.NomeOrigine} ({d.IPOrigine}) → {d.NomeDestinazione} ({d.IPDestinazione})   dal {d.Attivata:dd/MM HH:mm}", 13, "#4A148C"));
                 var togli = Ui.Tasto("↩ RIPRISTINA", "#8E24AA", fontSize: 14, altezza: 48, clic: async (s, e) =>
                 {
-                    if (!await MessaggioBox.Conferma("RIPRISTINA STAMPANTI", "Togliere tutte le deviazioni?\nLe stampe torneranno alle stampanti normali.")) return;
+                    if (!await MessaggioBox.Conferma("RIPRISTINA STAMPANTI", "Togliere tutte le deviazioni?\n\nLe PROSSIME stampe torneranno alle stampanti normali; quelle già uscite sulla stampante di riserva restano lì.")) return;
                     ContestoCassa.Spooler.RimuoviDeviazioni();
                     Carica();
                 });
@@ -67,7 +76,7 @@ namespace PosTouch.App.Dialoghi
                 bool errore = j.Stato == StatoJob.Errore;
                 string chiaveSt = $"{j.IP}:{j.Porta}";
                 bool dietro = !errore && stampantiFerme.Contains(chiaveSt);   // aspetta che esca quella in errore prima di lei
-                if (errore) stampantiFerme.Add(chiaveSt);
+                if (errore && j.Creato >= DateTime.Now.AddHours(-6)) stampantiFerme.Add(chiaveSt);   // le più vecchie non fermano più la stampante
                 var testo = new VerticalStackLayout { Spacing = 2 };
                 testo.Add(Ui.Testo(j.Descrizione, 15, "#111111", true));
                 testo.Add(Ui.Testo($"{j.Creato:HH:mm}  •  {j.Stampante} ({j.IP}:{j.Porta})  •  tentativi {j.Tentativi}", 12, "#607D8B"));

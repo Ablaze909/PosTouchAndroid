@@ -337,6 +337,10 @@ namespace PosTouch.Core.Sale
                     }
                     if (stampe != null) foreach (var j in stampe) { j.SalaId = t.SalaId; j.NumeroTavolo = t.Numero; Accoda(c, tx, j); }
                     if (storni != null) foreach (var s in storni) RegistraStorno(c, tx, s);
+                    // tavolo liberato: le sue stampe ancora in coda non lo legano più (il cliente dopo non deve vederlo NERO)
+                    if (vuoto && liberaSeVuoto)
+                        Esegui(c, tx, "UPDATE CodaStampa SET NumeroTavolo = 0 WHERE SalaId = $s AND NumeroTavolo = $n AND Stato <> 2",
+                               ("$s", t.SalaId), ("$n", t.Numero));
                     tx.Commit();
                 }
                 catch (Exception ex)
@@ -345,6 +349,31 @@ namespace PosTouch.Core.Sale
                     LogManager.Error($"Salvataggio tavolo {t.SalaId}/{t.Numero} fallito: {ex.Message}");
                     throw;
                 }
+            }
+        }
+
+        /// <summary>
+        /// All'avvio: tavoli, conti e ordini da asporto rimasti aperti SENZA righe (app chiusa da Android dopo averli aperti).
+        /// Restavano "fantasma": il cliente dopo ereditava portata, preconto e tempi; l'asporto occupava fascia e numero.
+        /// </summary>
+        public int PulisciTavoliVuoti()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var tx = c.BeginTransaction();
+                const string vuoti = "SELECT Id FROM TavoliAperti t WHERE NOT EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id)";
+                Esegui(c, tx, $"DELETE FROM AsportoOrdini WHERE Pagato = 0 AND TavoloId IN ({vuoti})");
+                int n;
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = $"DELETE FROM TavoliAperti WHERE Id IN ({vuoti})";
+                    n = cmd.ExecuteNonQuery();
+                }
+                tx.Commit();
+                if (n > 0) LogManager.Info($"Avvio: tolti {n} tavoli/ordini aperti senza righe");
+                return n;
             }
         }
 

@@ -125,6 +125,8 @@ namespace PosTouch.App.Pagine
         private async void OnElimina(object sender, EventArgs e)
         {
             var ids = Selezionati();
+            var copertoInUso = ManutenzioneDati.BloccoEliminaCoperto(ids);
+            if (copertoInUso != null) { await MessaggioBox.Avviso("NON ELIMINABILE", copertoInUso); return; }
             if (!await MessaggioBox.Conferma("🗑️ ELIMINA", $"Eliminare definitivamente {ids.Count} prodotti?\n\nQuesta operazione non può essere annullata.")) return;
             await Esegui(() => ContestoCassa.GestioneCatalogo.EliminaProdotti(ids));
             foreach (var v in _voci) v.Selezionato = false;

@@ -102,8 +102,10 @@ namespace PosTouch.App.Pagine
             var a = Cfg.Sale.Asporto;
             if (_sessione?.IsAsporto != true || _sessione.Tavolo.Asporto?.Consegna != true || a?.FoglioAutomatico != true) return;
             string errore;
+            MostraAttesa(true, "⏳ Stampa foglio consegna...");
             try { errore = await _sessione.FoglioConsegnaAsync(righe, a.CopieFoglio); }
             catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
+            finally { MostraAttesa(false); }
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore);
         }
 

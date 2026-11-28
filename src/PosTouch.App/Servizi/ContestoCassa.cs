@@ -44,6 +44,28 @@ namespace PosTouch.App.Servizi
         /// <summary>Aumenta a ogni salvataggio impostazioni: la vendita si ridisegna solo se serve.</summary>
         public static int VersioneImpostazioni { get; private set; }
 
+        /// <summary>Messaggi da mostrare una volta all'avvio (impostazioni o operatori ripristinati).</summary>
+        public static List<string> AvvisiAvvio { get; } = new List<string>();
+
+        /// <summary>
+        /// operatori.db rovinato: prima la cassa non partiva più. Ora il file si mette da parte e si riparte con l'archivio
+        /// operatori vuoto (gli operatori vanno ricreati), avvisando.
+        /// </summary>
+        private static ArchivioOperatori ApriArchivioOperatori(string cartella)
+        {
+            try { return new ArchivioOperatori(cartella); }
+            catch (Exception ex)
+            {
+                LogManager.Error($"operatori.db illeggibile: {ex}");
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                string db = System.IO.Path.Combine(cartella, "operatori.db"), suff = $".rotto-{DateTime.Now:yyyyMMdd-HHmmss}";
+                foreach (var f in new[] { db, db + "-wal", db + "-shm" })
+                    try { if (System.IO.File.Exists(f)) System.IO.File.Move(f, f + suff, overwrite: true); } catch { }
+                AvvisiAvvio.Add("L'archivio degli OPERATORI era rovinato ed è stato messo da parte.\nGli operatori (e i fattorini) vanno ricreati in Back office → OPERATORI.");
+                return new ArchivioOperatori(cartella);
+            }
+        }
+
         public static void Avvia(string cartellaDati)
         {
             if (CartellaDati != null) return;
@@ -53,6 +75,7 @@ namespace PosTouch.App.Servizi
 
             ArchivioImpostazioni = new ArchivioImpostazioni(cartellaDati);
             Impostazioni = ArchivioImpostazioni.Carica();
+            if (ArchivioImpostazioni.AvvisoCaricamento != null) AvvisiAvvio.Add(ArchivioImpostazioni.AvvisoCaricamento);
             ImpostazioniFiscali.Correnti = Impostazioni.ComeImpostazioniFiscali();
             LogManager.SetLivelloMinimo(Impostazioni.LivelloLog);
             ArchivioTavoli.MinutiFineGiornata = Impostazioni.Sale?.MinutiFineGiornata ?? 300;
@@ -68,7 +91,7 @@ namespace PosTouch.App.Servizi
             Carrello.RisolviProdotto = id => Catalogo.ProdottoDa(id);   // ricalcolo combinazioni
 
             Vendite = new ArchivioVendite(cartellaDati);
-            Operatori = new ServizioOperatori(new ArchivioOperatori(cartellaDati), Vendite, () => Impostazioni.AbilitaGestioneOperatori);
+            Operatori = new ServizioOperatori(ApriArchivioOperatori(cartellaDati), Vendite, () => Impostazioni.AbilitaGestioneOperatori);
             // vendite, conti e stampe registrano l'operatore del turno senza doverlo passare a ogni chiamata
             Vendite.OperatoreCorrente = () => Operatori.Abilitata && Operatori.Corrente is { } o ? (o.Id, o.Nome) : ((int, string)?)null;
             PosTouch.Core.Stampa.OperatoreStampa.Nome = () => Operatori.Abilitata ? Operatori.Corrente?.Nome : null;
@@ -77,6 +100,8 @@ namespace PosTouch.App.Servizi
             FunzioniCassa = new FunzioniCassa(() => Impostazioni);
 
             Tavoli = new ArchivioTavoli(cartellaDati);
+            Operatori.RettificaSospesi = (da, a) => Tavoli.RettificaSospesi(da, a);
+            try { Tavoli.PulisciTavoliVuoti(); } catch (Exception ex) { LogManager.Error($"Pulizia tavoli vuoti: {ex.Message}"); }
             Spooler = new SpoolerComande(Tavoli);
             Spooler.StampaInErrore += job => MainThread.BeginInvokeOnMainThread(() => _ = AvvisoStampaAsync(job));
             Spooler.Avvia();

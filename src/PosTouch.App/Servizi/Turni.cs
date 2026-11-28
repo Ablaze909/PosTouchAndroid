@@ -175,6 +175,9 @@ namespace PosTouch.App.Servizi
                        $"Scontrini: {r.Scontrini}   {E(r.TotaleScontriniCent)}\n" +
                        $"  contanti {E(r.ContantiCent)}   carta {E(r.CartaCent)}";
             if (r.Conti > 0) s += $"\nConti non fiscali (contanti): {r.Conti}   {E(r.TotaleContiCent)}";
+            if (r.SospesiContantiCent != 0)
+                s += r.SospesiContantiCent > 0 ? $"\nContanti ancora dai fattorini (non in cassa): − {E(r.SospesiContantiCent)}"
+                                               : $"\nContanti saldati dai fattorini (consegne di prima): + {E(-r.SospesiContantiCent)}";
             if (t.FondoInizialeCent != null || r.Movimenti.Count > 0)
             {
                 s += "\n";

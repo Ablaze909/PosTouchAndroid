@@ -62,6 +62,11 @@ namespace PosTouch.App.Pagine
             var scelta = await SceltaTavoloBox.Sposta(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero);
             if (scelta == null) return;
             var (sala, numero, nome) = scelta.Value;
+            // destinazione occupata: i due tavoli si scambiano, lo si dice prima (con i totali)
+            var occupato = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.Occupato && t.SalaId == sala && t.Numero == numero && t.Id != _sessione.Tavolo.Id);
+            if (occupato != null && !await MessaggioBox.Domanda("🔀 TAVOLO OCCUPATO",
+                    $"{nome} è occupato (€ {occupato.TotaleCent / 100m:N2}).\n\nI due tavoli si SCAMBIANO:\n" +
+                    $"• {_sessione.Titolo} (€ {Carrello.TotaleCent / 100m:N2}) → {nome}\n• {nome} → {_sessione.Titolo}\n\nContinuare?")) return;
             _timerBozza?.Stop();
             string esito;
             try { esito = _sessione.Sposta(sala, numero, nome); }

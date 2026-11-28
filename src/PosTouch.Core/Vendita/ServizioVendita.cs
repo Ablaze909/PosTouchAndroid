@@ -111,6 +111,11 @@ namespace PosTouch.Core.Vendita
                 ?? await InviaScontiAsync(rt, e);
             if (stop != null) return stop;
 
+            // rifiuto arrivato in ritardo (3i su rete lenta): si annulla prima di chiudere, totali RT e archivio restano uguali
+            if (!await rt.RigheAccettateAsync())
+                return await AnnullaEdEsci(rt, "ERRORE REGISTRATORE",
+                    "Il registratore ha rifiutato una riga o uno sconto.\n\nLo scontrino NON è stato chiuso.\nVerificare coperchio, carta e reparti, poi riprovare.");
+
             await PreannunciaAppendiceAsync(rt, e);
             stop = await ChiudiAsync(rt, e);
             if (stop != null) return stop;

@@ -45,6 +45,12 @@ namespace PosTouch.App.Pagine
             AggiornaOra();
             _orologio.Start();
             if (!_deviazioniControllate) { _deviazioniControllate = true; Dispatcher.Dispatch(async () => await ControllaDeviazioniAsync()); }
+            if (ContestoCassa.AvvisiAvvio.Count > 0)
+            {
+                var avvisi = ContestoCassa.AvvisiAvvio.ToList();
+                ContestoCassa.AvvisiAvvio.Clear();
+                Dispatcher.Dispatch(async () => { foreach (var a in avvisi) await PosTouch.App.Dialoghi.MessaggioBox.Avviso("⚠️ ATTENZIONE", a); });
+            }
         }
 
         private static bool _deviazioniControllate;

@@ -332,6 +332,7 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("RIGA SINGOLA", "È consentito un solo prodotto per scontrino.\n\nChiudi lo scontrino corrente prima di aggiungere un altro articolo.");
                 return;
             }
+            if (_venditaAvviata || ContestoCassa.ServizioVendita.InCorso) return;   // nel frattempo è partito il documento
             var (qta, _) = _tastierino.PrendiPerArticolo();
             var riga = Carrello.Aggiungi(p, qta, l.PrezzoCentesimi, accorpa: false);
             if (riga == null) { await MessaggioBox.Avviso("ARTICOLO NON AGGIUNTO", $"{p.Descrizione}\n\n{Carrello.UltimoErrore}"); return; }
@@ -345,7 +346,7 @@ namespace PosTouch.App.Pagine
             // con un dialogo aperto, il popup CASSA o la stampa in corso il lettore non aggiunge articoli
             // (un articolo letto durante l'emissione verrebbe perso alla chiusura dello scontrino)
             if (HaLivelli || Attesa.IsVisible || OverlayPagamento.IsVisible || ContestoCassa.ServizioVendita.InCorso || ContestoCassa.ServizioConto.InCorso
-                || _modalitaModifica || _combinazione != null)
+                || _modalitaModifica || _combinazione != null || _venditaAvviata)   // anche nel calcolo resto: l'articolo andrebbe perso
             {
                 // lettura ignorata: almeno una vibrazione, così il cassiere sa di dover rileggere
                 try { Microsoft.Maui.Devices.Vibration.Default.Vibrate(TimeSpan.FromMilliseconds(250)); } catch { }

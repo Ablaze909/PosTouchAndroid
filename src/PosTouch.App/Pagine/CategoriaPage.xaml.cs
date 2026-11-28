@@ -190,7 +190,9 @@ namespace PosTouch.App.Pagine
             }
         }
 
-        private async void OnAnnulla(object sender, EventArgs e) => await Navigazione.Chiudi(this);
+        private async void OnAnnulla(object sender, EventArgs e) => await ChiudiControllandoAsync();
+        protected override bool ControllaModifiche => true;
+        protected override bool Indietro() { _ = ChiudiControllandoAsync(); return true; }
 
         private async void OnElimina(object sender, EventArgs e)
         {

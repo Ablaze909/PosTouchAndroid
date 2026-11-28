@@ -38,7 +38,11 @@ namespace PosTouch.App.Pagine
             }, 0, 0);
             var chiudi = Ui.Tasto("CHIUDI", "#1565C0", fontSize: 15, altezza: 46, clic: async (s, e) => await Navigazione.Chiudi(this));
             chiudi.WidthRequest = 120;
-            testa.Add(chiudi, 1, 0);
+            var saldati = Ui.Tasto("↩ SALDATI", "#FFFFFF", "#1565C0", 14, 8, altezza: 46, clic: async (s, e) => await RiapriAsync());
+            saldati.Padding = new Thickness(14, 0);
+            testa.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+            testa.Add(saldati, 1, 0);
+            testa.Add(chiudi, 2, 0);
 
             _codice = new Entry
             {
@@ -78,8 +82,8 @@ namespace PosTouch.App.Pagine
             _lista.Children.Clear();
             if (l.Count == 0)
                 _lista.Add(new Label { Text = "Nessun sospeso: tutti i fattorini hanno saldato.", FontSize = 16, TextColor = Ui.C("#90A4AE"), HorizontalTextAlignment = TextAlignment.Center, Margin = new Thickness(0, 40) });
-            foreach (var g in l.GroupBy(s => s.Fattorino))
-                _lista.Add(Gruppo(g.Key, g.ToList()));
+            foreach (var g in l.GroupBy(s => s.FattorinoId))   // per Id: due fattorini con lo stesso nome restano separati
+                _lista.Add(Gruppo(g.First().Fattorino, g.ToList()));
             _lista.BatchCommit();
         }
 
@@ -122,7 +126,7 @@ namespace PosTouch.App.Pagine
                 BackgroundColor = Ui.C(TavoliPage.ColoreConsegna), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, HeightRequest = 38,
                 Content = new Label { Text = c.Numero.ToString(), FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
             }, 0, 0);
-            g.Add(new Label { Text = c.Data.ToString("HH:mm"), FontSize = 15, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
+            g.Add(new Label { Text = c.Data.Date == DateTime.Today ? c.Data.ToString("HH:mm") : c.Data.ToString("dd/MM\nHH:mm"), FontSize = c.Data.Date == DateTime.Today ? 15 : 12, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
             var testi = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center };
             testi.Add(new Label { Text = (c.Cliente ?? "").ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), LineBreakMode = LineBreakMode.TailTruncation });
             if (!string.IsNullOrWhiteSpace(c.Indirizzo)) testi.Add(new Label { Text = c.Indirizzo, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation });
@@ -139,7 +143,12 @@ namespace PosTouch.App.Pagine
             }, 3, 0);
             var salda = Ui.Tasto("SALDA", "#43A047", fontSize: 14, raggio: 8, altezza: 40);
             salda.WidthRequest = 90;
-            salda.Clicked += (s, e) => Salda(new[] { c.Id });
+            salda.Clicked += async (s, e) =>
+            {
+                if (!await MessaggioBox.Domanda($"SALDA CONSEGNA N° {c.Numero}", $"{(c.Cliente ?? "").ToUpperInvariant()}\nFattorino: {(c.Fattorino ?? "").ToUpperInvariant()}\n\n" +
+                        $"Totale {E(c.TotaleCent)} ({pagamento})\n\nSaldare?")) return;
+                Salda(new[] { c.Id });
+            };
             g.Add(salda, 4, 0);
             var riga = new Grid();
             riga.Add(g);
@@ -162,8 +171,19 @@ namespace PosTouch.App.Pagine
             if (testo.Length == 0) return;
             long id = SospesoFattorino.IdDaCodice(testo);
             var aperti = ContestoCassa.Tavoli.SospesiAperti();
-            SospesoFattorino trovato = id > 0 ? aperti.FirstOrDefault(s => s.TavoloId == id)
-                : int.TryParse(testo, out var numero) ? aperti.Where(s => s.Numero == numero).OrderByDescending(s => s.Data).FirstOrDefault() : null;
+            SospesoFattorino trovato = id > 0 ? aperti.FirstOrDefault(s => s.TavoloId == id) : null;
+            if (id <= 0 && int.TryParse(testo, out var numero))
+            {
+                // stesso numero in giorni diversi (dopo la Z si riparte da 1): si sceglie quale
+                var stessi = aperti.Where(s => s.Numero == numero).OrderByDescending(s => s.Data).ToList();
+                if (stessi.Count == 1) trovato = stessi[0];
+                else if (stessi.Count > 1)
+                {
+                    int k = await SceltaBox.Testi($"🛵 CONSEGNE N° {numero}: quale?", stessi.Select(x => $"{x.Data:dd/MM HH:mm}  {(x.Cliente ?? "").ToUpperInvariant()}  {E(x.TotaleCent)}").ToList(), 1);
+                    if (k < 0) { RimettiFuoco(); return; }
+                    trovato = stessi[k];
+                }
+            }
             if (trovato != null)
             {
                 if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {trovato.Numero}", $"{trovato.Cliente.ToUpperInvariant()}\nFattorino: {trovato.Fattorino.ToUpperInvariant()}\n\n" +
@@ -190,6 +210,23 @@ namespace PosTouch.App.Pagine
                 ? $"La consegna N° {saldato.Numero} è già stata saldata alle {saldato.DataSaldo:HH:mm}."
                 : "Nessuna consegna da saldare e nessun ordine aperto con questo codice.");
             RimettiFuoco();
+        }
+
+        /// <summary>↩ SALDATI: consegne saldate da ieri in poi; una saldata per sbaglio torna tra i sospesi.</summary>
+        private async Task RiapriAsync()
+        {
+            List<SospesoFattorino> l;
+            try { l = ContestoCassa.Tavoli.SospesiSaldatiDa(DateTime.Today.AddDays(-1)); }
+            catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", ex.Message); return; }
+            if (l.Count == 0) { await MessaggioBox.Info("↩ SALDATI", "Nessuna consegna saldata da ieri a oggi."); return; }
+            var voci = l.Take(30).Select(x => $"N° {x.Numero}  ·  {(x.Cliente ?? "").ToUpperInvariant()}  ·  {E(x.TotaleCent)}  ·  {(x.Fattorino ?? "").ToUpperInvariant()}  ·  saldato {x.DataSaldo:dd/MM HH:mm}").ToList();
+            int k = await SceltaBox.Testi("↩ RIAPRI UNA CONSEGNA SALDATA PER SBAGLIO", voci, 1);
+            if (k < 0) return;
+            var c = l[k];
+            if (!await MessaggioBox.Domanda("↩ RIAPRI", $"La consegna N° {c.Numero} ({(c.Cliente ?? "").ToUpperInvariant()}) torna tra i sospesi di {(c.Fattorino ?? "").ToUpperInvariant()}.\n\nContinuare?")) return;
+            try { ContestoCassa.Tavoli.RiapriSospeso(c.Id); }
+            catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", $"Non riaperta:\n{ex.Message}"); return; }
+            Carica();
         }
 
         private void RimettiFuoco() => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(200), () => _codice.Focus());

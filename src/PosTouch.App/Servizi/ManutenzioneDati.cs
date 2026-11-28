@@ -14,6 +14,18 @@ namespace PosTouch.App.Servizi
         public static Task<int> ImportaCatalogoAsync(Stream sorgente) => Task.Run(() => ContestoCassa.Catalogo.Importa(sorgente));
 
         /// <summary>Motivo per cui ora non si possono caricare i dati di prova (null = si può).</summary>
+        /// <summary>
+        /// Articoli usati come COPERTO da una sala: non si eliminano (i tavoli resterebbero senza coperto, in silenzio).
+        /// null = si può; altrimenti il motivo.
+        /// </summary>
+        public static string BloccoEliminaCoperto(IEnumerable<int> ids)
+        {
+            var set = new HashSet<int>(ids);
+            var sale = ContestoCassa.Impostazioni.Sale?.Sale?.Where(s => s.CopertoProdottoId > 0 && set.Contains(s.CopertoProdottoId)).Select(s => s.Nome).ToList();
+            if (sale == null || sale.Count == 0) return null;
+            return $"L'articolo è il COPERTO di: {string.Join(", ", sale)}.\n\nIn 🍽️ SALE E STAMPE scegli un altro coperto (o nessuno) prima di eliminarlo, oppure nascondilo.";
+        }
+
         public static string BloccoDatiProva()
         {
             if (ContestoCassa.Tavoli.Aperti().Any(t => t.Occupato)) return "Ci sono tavoli o conti aperti: incassali prima di caricare i dati di prova.";

@@ -19,6 +19,8 @@ namespace PosTouch.Core.Sale
         public bool Pagato { get; set; }
         public int TotaleCent { get; set; }
         public string Riepilogo { get; set; } = "";
+        /// <summary>Pagato senza orario (cliente a fine ordine e incasso diretto): non occupa la fascia.</summary>
+        public bool SenzaOrario { get; set; }
     }
 
     /// <summary>tavoli.db — asporto: dati dell'ordine sul tavolo, registro della giornata, numeratore e archivio clienti.</summary>
@@ -39,6 +41,7 @@ namespace PosTouch.Core.Sale
                                 Telefono TEXT NOT NULL DEFAULT '', Pagato INTEGER NOT NULL DEFAULT 0,
                                 TotaleCent INTEGER NOT NULL DEFAULT 0, Riepilogo TEXT NOT NULL DEFAULT '')");
             Esegui(c, null, "CREATE INDEX IF NOT EXISTS IX_AsportoOrdini_Orario ON AsportoOrdini(Orario)");
+            AggiungiColonna(c, "AsportoOrdini", "SenzaOrario", "INTEGER NOT NULL DEFAULT 0");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS AsportoProgressivo (Id INTEGER PRIMARY KEY CHECK (Id = 1), Numero INTEGER NOT NULL DEFAULT 0, Data TEXT NOT NULL DEFAULT '');
                               INSERT OR IGNORE INTO AsportoProgressivo (Id, Numero, Data) VALUES (1, 0, '')");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS Clienti (
@@ -85,7 +88,13 @@ namespace PosTouch.Core.Sale
             if (t.PagatoOra)
             {
                 // pagato prima di dare l'orario (cliente a fine ordine e incasso diretto): resta con l'ora del pagamento
-                if (!t.Asporto.Orario.HasValue) { t.Asporto.Orario = DateTime.Now; ScriviAsportoRegistro(c, tx, t); }
+                if (!t.Asporto.Orario.HasValue)
+                {
+                    t.Asporto.Orario = DateTime.Now;
+                    ScriviAsportoRegistro(c, tx, t);
+                    // l'ora del pagamento non è un orario promesso: non deve togliere posti nella fascia
+                    Esegui(c, tx, "UPDATE AsportoOrdini SET SenzaOrario = 1 WHERE TavoloId = $t", ("$t", t.Id));
+                }
                 Esegui(c, tx, "UPDATE AsportoOrdini SET Pagato=1, TotaleCent=$tot, Riepilogo=$rie WHERE TavoloId=$t",
                        ("$tot", t.TotaleCent), ("$rie", t.RiepilogoPagato ?? ""), ("$t", t.Id));
                 RegistraSospeso(c, tx, t);
@@ -157,7 +166,7 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = @"SELECT TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo
+                cmd.CommandText = @"SELECT TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo, SenzaOrario
                                     FROM AsportoOrdini WHERE Orario >= $da AND Orario < $a ORDER BY Orario, Numero";
                 cmd.Parameters.AddWithValue("$da", da.ToString(FormatoData));
                 cmd.Parameters.AddWithValue("$a", a.ToString(FormatoData));
@@ -168,7 +177,8 @@ namespace PosTouch.Core.Sale
                     {
                         TavoloId = r.GetInt64(0), Numero = r.GetInt32(1), Consegna = r.GetInt32(2) == 1,
                         Orario = TavoloAperto.LeggiData(r.GetString(3)) ?? da, Nome = r.GetString(4), Indirizzo = r.GetString(5),
-                        Telefono = r.GetString(6), Pagato = r.GetInt32(7) == 1, TotaleCent = r.GetInt32(8), Riepilogo = r.GetString(9)
+                        Telefono = r.GetString(6), Pagato = r.GetInt32(7) == 1, TotaleCent = r.GetInt32(8), Riepilogo = r.GetString(9),
+                        SenzaOrario = r.GetInt32(10) == 1
                     });
                 return l;
             }
@@ -177,7 +187,7 @@ namespace PosTouch.Core.Sale
         /// <summary>Ordini già presi per fascia (inizio fascia → numero), escluso l'ordine che si sta modificando.</summary>
         public Dictionary<DateTime, int> ConteggiFasce(ConfigSale cfg, DateTime da, DateTime a, long escludiTavoloId = 0)
         {
-            return OrdiniAsporto(da, a).Where(o => o.TavoloId != escludiTavoloId)
+            return OrdiniAsporto(da, a).Where(o => o.TavoloId != escludiTavoloId && !o.SenzaOrario)
                 .GroupBy(o => FasceAsporto.InizioFascia(cfg, o.Orario)).ToDictionary(g => g.Key, g => g.Count());
         }
 

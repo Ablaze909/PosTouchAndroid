@@ -113,8 +113,9 @@ namespace PosTouch.App.Pagine
             try
             {
                 await Ui.ChiudiTastieraAsync(this);   // la parola in scrittura conta per "modifiche non salvate"
-                if (Firma() != _statoIniziale &&
-                    await MessaggioBox.Domanda("MODIFICHE NON SALVATE", "Salvare le impostazioni prima di chiudere?"))
+                bool? salva = Firma() == _statoIniziale ? false : await MessaggioBox.SalvaPrimaDiChiudere("salvare le impostazioni?");
+                if (salva == null) return;   // indietro / annulla: si resta nella pagina con le modifiche
+                if (salva == true)
                 {
                     var nuove = await LeggiAsync();
                     if (nuove == null) return;
@@ -174,7 +175,7 @@ namespace PosTouch.App.Pagine
                     "Da provare:\n• PIZZA ½ + ½ e PIZZA 3 GUSTI (combinazioni)\n• GASTRONOMIA a peso (etichetta bilancia 2 00011 …)\n" +
                     "• Barcode bevande (es. 5449000000996 = COCA COLA)\n• VAR＋/VAR﹣ su pizze, primi, secondi, bevande\n• ⬅ SALA: SALA 1 (1-10) e TERRAZZA (101-110)\n\n" +
                     "Imposta gli IP delle stampanti in 🍽️ SALE E STAMPE → OPZIONI DI STAMPA.");
-                _statoIniziale = Firma();
+                // la firma NON si azzera: le impostazioni cambiate a video e non salvate restano da salvare
             }
             catch (Exception ex)
             {

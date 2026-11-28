@@ -30,6 +30,8 @@ namespace PosTouch.Core.Stampa
             foreach (var m in r.Movimenti)
                 p.Testo(EscPos.DueColonne($"{(m.Tipo == TipoMovimento.Prelievo ? "Prelievo" : "Versamento")} {m.DataOra:HH:mm} {m.Causale}".Trim(),
                                           (m.Tipo == TipoMovimento.Prelievo ? "- " : "+ ") + E(m.ImportoCent)));
+            if (r.SospesiContantiCent > 0) p.Testo(EscPos.DueColonne("Ancora dai fattorini", "-" + E(r.SospesiContantiCent)));
+            else if (r.SospesiContantiCent < 0) p.Testo(EscPos.DueColonne("Saldati dai fattorini", E(-r.SospesiContantiCent)));
             p.Grassetto(true).Testo(EscPos.DueColonne("Contanti attesi", E(r.ContantiAttesiCent))).Grassetto(false);
             if (t.ContantiContatiCent is int contati)
             {

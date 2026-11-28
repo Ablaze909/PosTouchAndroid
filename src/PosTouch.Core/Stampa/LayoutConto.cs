@@ -114,8 +114,10 @@ namespace PosTouch.Core.Stampa
             var r = new List<RigaScontrino>();
             foreach (var x in righe)
             {
-                var es = !x.IsAPeso && x.ProdottoId.HasValue && string.IsNullOrEmpty(x.VariantiTesto)
-                    ? r.FirstOrDefault(y => !y.IsAPeso && y.ProdottoId == x.ProdottoId && y.PrezzoCentesimi == x.PrezzoCentesimi && string.IsNullOrEmpty(y.VariantiTesto))
+                // solo quantità intere: 0,5 + 0,5 a 7,99 darebbe una riga da 7,99 con un totale di 8,00 (righe che non tornano)
+                bool intera = x.Quantita == Math.Floor(x.Quantita);
+                var es = intera && !x.IsAPeso && x.ProdottoId.HasValue && string.IsNullOrEmpty(x.VariantiTesto)
+                    ? r.FirstOrDefault(y => !y.IsAPeso && y.Quantita == Math.Floor(y.Quantita) && y.ProdottoId == x.ProdottoId && y.PrezzoCentesimi == x.PrezzoCentesimi && string.IsNullOrEmpty(y.VariantiTesto))
                     : null;
                 if (es != null) es.Quantita += x.Quantita;
                 else r.Add(x.Copia());

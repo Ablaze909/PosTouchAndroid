@@ -157,8 +157,12 @@ namespace PosTouch.Core.Configurazione
         private static readonly object _lockSalva = new object();
 
         /// <summary>Legge le impostazioni; se il file è vuoto o rovinato usa la copia .bak (come il PC), mai i predefiniti in silenzio.</summary>
+        /// <summary>Cosa dire all'operatore dopo il caricamento (copia di sicurezza usata o impostazioni perse), null = niente.</summary>
+        public string AvvisoCaricamento { get; private set; }
+
         public Impostazioni Carica()
         {
+            AvvisoCaricamento = null;
             foreach (var file in new[] { _percorso, _percorso + ".bak" })
             {
                 try
@@ -167,7 +171,11 @@ namespace PosTouch.Core.Configurazione
                     var imp = JsonSerializer.Deserialize(File.ReadAllText(file), JsonContesto.Default.Impostazioni);
                     if (imp == null) continue;
                     imp.PreparaStampe();
-                    if (file != _percorso) LogManager.Warning("Impostazioni ripristinate dalla copia di sicurezza (.bak)");
+                    if (file != _percorso)
+                    {
+                        LogManager.Warning("Impostazioni ripristinate dalla copia di sicurezza (.bak)");
+                        AvvisoCaricamento = "Il file delle impostazioni era rovinato: sono state ripristinate dalla copia di sicurezza.\n\nControlla che le ultime modifiche ci siano ancora.";
+                    }
                     return imp;
                 }
                 catch (Exception ex)
@@ -175,9 +183,22 @@ namespace PosTouch.Core.Configurazione
                     LogManager.Error($"Impostazioni non leggibili ({Path.GetFileName(file)}): {ex.Message}");
                 }
             }
+            if (File.Exists(_percorso) || File.Exists(_percorso + ".bak"))
+            {
+                // entrambi illeggibili: si mette da parte il file (non va sovrascritto al primo salvataggio) e si avvisa
+                try { File.Move(_percorso, $"{_percorso}.rotto-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); } catch { }
+                AvvisoCaricamento = "IMPOSTAZIONI PERSE: il file delle impostazioni e la sua copia sono rovinati.\nLa cassa è partita con le impostazioni iniziali (registratore, stampanti, sale, password).\n\nRicontrolla tutto in IMPOSTAZIONI prima di lavorare.";
+                LogManager.Error("Impostazioni e copia .bak illeggibili: ripartenza dalle impostazioni iniziali");
+            }
             var nuove = new Impostazioni();
             nuove.PreparaStampe();
             return nuove;
+        }
+
+        private static bool Leggibile(string file)
+        {
+            try { return JsonSerializer.Deserialize(File.ReadAllText(file), JsonContesto.Default.Impostazioni) != null; }
+            catch { return false; }
         }
 
         /// <summary>Scrittura sicura: file temporaneo scritto su disco e riletto, copia .bak della versione precedente, poi sostituzione.</summary>
@@ -197,7 +218,8 @@ namespace PosTouch.Core.Configurazione
                 // verifica: il file scritto deve rileggersi uguale
                 if (JsonSerializer.Deserialize(File.ReadAllText(tmp), JsonContesto.Default.Impostazioni) == null)
                     throw new IOException("Salvataggio impostazioni non verificato.");
-                if (File.Exists(_percorso)) File.Copy(_percorso, _percorso + ".bak", overwrite: true);
+                // la copia di sicurezza si aggiorna solo se il file attuale è buono (un file rovinato non deve sostituire un .bak sano)
+                if (File.Exists(_percorso) && Leggibile(_percorso)) File.Copy(_percorso, _percorso + ".bak", overwrite: true);
                 File.Move(tmp, _percorso, overwrite: true);
             }
             ImpostazioniFiscali.Correnti = imp.ComeImpostazioniFiscali();

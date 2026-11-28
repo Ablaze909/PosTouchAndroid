@@ -60,7 +60,7 @@ namespace PosTouch.Core.Sale
         }
 
         /// <summary>Sospesi non ancora saldati (i più vecchi prima).</summary>
-        public List<SospesoFattorino> SospesiAperti() => LeggiSospesi("WHERE Saldato = 0 ORDER BY Fattorino, Data");
+        public List<SospesoFattorino> SospesiAperti() => LeggiSospesi("WHERE Saldato = 0 ORDER BY FattorinoId, Data");
 
         public SospesoFattorino SospesoDiOrdine(long tavoloId)
         {
@@ -111,8 +111,42 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        /// <summary>Totale dei sospesi aperti per fattorino (per il riepilogo): nome, contanti, carta.</summary>
+        /// <summary>
+        /// Rettifica dei contanti attesi di un turno (da..a): + contanti delle consegne incassate nel turno e non saldate entro la fine,
+        /// − contanti di consegne di prima saldate nel turno.
+        /// </summary>
+        public int RettificaSospesi(DateTime da, DateTime a)
+        {
+            string sda = da.ToString(FormatoData), sa = a.ToString(FormatoData);
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = @"SELECT
+                    IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Data >= $da AND Data <= $a AND (Saldato = 0 OR DataSaldo > $a)), 0)
+                  - IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Saldato = 1 AND DataSaldo >= $da AND DataSaldo <= $a AND Data < $da), 0)";
+                cmd.Parameters.AddWithValue("$da", sda);
+                cmd.Parameters.AddWithValue("$a", sa);
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
+        /// <summary>Totale dei sospesi aperti per fattorino (per il riepilogo): nome, contanti, carta. Raggruppati per Id del fattorino.</summary>
         public List<(string fattorino, int contantiCent, int cartaCent, int consegne)> TotaliSospesi() =>
-            SospesiAperti().GroupBy(s => s.Fattorino).Select(g => (g.Key, g.Sum(s => s.ContantiCent), g.Sum(s => s.CartaCent), g.Count())).ToList();
+            SospesiAperti().GroupBy(s => s.FattorinoId).Select(g => (g.First().Fattorino, g.Sum(s => s.ContantiCent), g.Sum(s => s.CartaCent), g.Count())).ToList();
+
+        /// <summary>Sospesi saldati dopo una certa ora (per poterli riaprire se saldati per sbaglio), i più recenti prima.</summary>
+        public List<SospesoFattorino> SospesiSaldatiDa(DateTime da) =>
+            LeggiSospesi("WHERE Saldato = 1 AND DataSaldo >= $da ORDER BY DataSaldo DESC", ("$da", da.ToString(FormatoData)));
+
+        /// <summary>Annulla il saldo (saldato per sbaglio): la consegna torna tra i sospesi.</summary>
+        public void RiapriSospeso(long id)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                Esegui(c, null, "UPDATE SospesiFattorini SET Saldato = 0, DataSaldo = '' WHERE Id = $id", ("$id", id));
+            }
+        }
     }
 }

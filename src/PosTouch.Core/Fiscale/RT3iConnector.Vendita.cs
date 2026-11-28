@@ -190,6 +190,25 @@ namespace PosTouch.Core.Fiscale
         /// Prima del pagamento si butta ogni risposta vecchia rimasta in attesa (es. un 89F arrivato in ritardo):
         /// altrimenti la lettura della conferma (TX_FOOTER) potrebbe prenderla per la conferma dello scontrino.
         /// </summary>
+        /// <summary>
+        /// Su rete lenta l'XOFF di una riga rifiutata può arrivare dopo gli 80 ms d'attesa del comando:
+        /// prima della chiusura si aspetta ancora un poco e si leggono i byte di controllo arrivati (prima venivano buttati).
+        /// </summary>
+        public async Task<bool> RigheAccettateAsync()
+        {
+            if (_stream == null) return true;
+            await Task.Delay(350);
+            for (int i = 0; i < 8 && _stream.DataAvailable; i++)
+                await ControllaXoffAsync();
+            if (!_xoffRicevuto && !_nakRicevuto) return true;
+            // XOFF seguito da XON entro poco = solo buffer pieno, non un rifiuto
+            if (!_nakRicevuto && await AttendXonAsync(1000)) return true;
+            UltimoErrore = _nakRicevuto ? "COPERCHIO APERTO o CARTA ESAURITA — il registratore ha rifiutato un comando"
+                                        : "Il registratore ha rifiutato una riga (risposta arrivata in ritardo)";
+            LogManager.Error($"RT3i: rifiuto arrivato prima della chiusura ({UltimoErrore}): scontrino NON chiuso");
+            return false;
+        }
+
         private async Task PrimaDellaChiusuraAsync()
         {
             if (_stream == null) return;
