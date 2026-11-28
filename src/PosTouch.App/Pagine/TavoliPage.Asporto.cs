@@ -19,8 +19,11 @@ namespace PosTouch.App.Pagine
 
         private readonly Grid _vistaAsporto = new Grid { ColumnSpacing = 12, Margin = new Thickness(12, 8, 12, 10), IsVisible = false };
         private readonly HorizontalStackLayout _filtriAsporto = new HorizontalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.Center, IsVisible = false };
-        private readonly VerticalStackLayout _listaRitiri = new VerticalStackLayout { Spacing = 6 };
-        private readonly VerticalStackLayout _listaConsegne = new VerticalStackLayout { Spacing = 6 };
+        // elenchi "virtuali": si creano solo le schede a video (veloce anche sui tablet economici)
+        private readonly CollectionView _listaRitiri = new CollectionView { SelectionMode = SelectionMode.None, ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem };
+        private readonly CollectionView _listaConsegne = new CollectionView { SelectionMode = SelectionMode.None, ItemSizingStrategy = ItemSizingStrategy.MeasureFirstItem };
+        private int _giroAsporto;
+        private bool _asportoInCorso, _asportoDaRifare;
         private readonly Label _titoloRitiri = new Label(), _titoloConsegne = new Label();
         private View _colonnaConsegne;
         private Button _tastoSospesi;
@@ -35,6 +38,11 @@ namespace PosTouch.App.Pagine
 
         private void PreparaAsporto()
         {
+            foreach (var l in new[] { _listaRitiri, _listaConsegne })
+            {
+                l.ItemTemplate = new DataTemplate(() => new VistaScheda(this));
+                l.EmptyView = new Label { Text = l == _listaRitiri ? "Nessun ritiro" : "Nessuna consegna", FontSize = 14, TextColor = Ui.C("#90A4AE"), HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 24) };
+            }
             _vistaAsporto.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             _vistaAsporto.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             _vistaAsporto.Add(Colonna(false, _titoloRitiri, _listaRitiri), 0, 0);
@@ -44,7 +52,7 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>Colonna: testata colorata con il conteggio, elenco che scorre, tasto NUOVO in fondo.</summary>
-        private View Colonna(bool consegna, Label titolo, VerticalStackLayout lista)
+        private View Colonna(bool consegna, Label titolo, CollectionView lista)
         {
             string colore = consegna ? ColoreConsegna : ColoreRitiro;
             titolo.FontSize = 15; titolo.FontAttributes = FontAttributes.Bold; titolo.TextColor = Colors.White; titolo.VerticalOptions = LayoutOptions.Center;
@@ -57,7 +65,7 @@ namespace PosTouch.App.Pagine
                                  clic: async (s, e) => await NuovoAsportoAsync(consegna));
             var g = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }, RowSpacing = 8 };
             g.Add(testa, 0, 0);
-            g.Add(new ScrollView { Content = lista }, 0, 1);
+            g.Add(lista, 0, 1);
             g.Add(nuovo, 0, 2);
             return g;
         }
@@ -164,9 +172,34 @@ namespace PosTouch.App.Pagine
                     : aperti.ThenBy(v => v.Orario ?? DateTime.MaxValue).ThenBy(v => v.Numero)).ToList();
         }
 
-        private void CostruisciAsporto()
+        /// <summary>Letture dal database fuori dallo schermo, poi si aggiorna solo se è cambiato qualcosa.</summary>
+        private async void CostruisciAsporto()
         {
-            var voci = VociAsporto();
+            if (_asportoInCorso) { _asportoDaRifare = true; return; }   // filtro cambiato durante la lettura: si rifà subito dopo
+            _asportoInCorso = true;
+            _asportoDaRifare = false;
+            int giro = ++_giroAsporto;
+            List<VoceAsporto> voci;
+            int sospesi;
+            try
+            {
+                (voci, sospesi) = await Task.Run(() =>
+                {
+                    var v = VociAsporto();
+                    int tot = 0;
+                    if (CfgAsporto.UsaFattorini) { try { tot = ContestoCassa.Tavoli.SospesiAperti().Sum(x => x.TotaleCent); } catch { } }
+                    return (v, tot);
+                });
+            }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Elenco asporto: {ex.Message}"); return; }
+            finally { _asportoInCorso = false; }
+            if (giro != _giroAsporto || !_vistaAsporto.IsVisible) return;
+            MostraAsporto(voci, sospesi);
+            if (_asportoDaRifare) CostruisciAsporto();
+        }
+
+        private void MostraAsporto(List<VoceAsporto> voci, int sospesi)
+        {
             bool consegne = CfgAsporto.AbilitaConsegna || voci.Any(v => v.Consegna);
             // ogni 10 s: si ridisegna solo se cambia qualcosa
             string firma = $"{consegne}|{_ordine}|{_giorno}|{_mostraPagati}|" + string.Join(";", voci.Select(v =>
@@ -174,7 +207,7 @@ namespace PosTouch.App.Pagine
             int ritiri = voci.Count(v => !v.Consegna && !v.Pagato), cons = voci.Count(v => v.Consegna && !v.Pagato);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
             _info.Text = consegne ? $"Asporto ({giorno}) — {ritiri} ritiri · {cons} consegne da evadere" : $"Asporto ({giorno}) — {ritiri} ritiri da evadere";
-            AggiornaTastoSospesi();
+            AggiornaTastoSospesi(sospesi);
             if (firma == _firmaAsporto) return;
             _firmaAsporto = firma;
 
@@ -182,111 +215,101 @@ namespace PosTouch.App.Pagine
             Grid.SetColumnSpan(_vistaAsporto.Children[0] as View, consegne ? 1 : 2);
             _titoloRitiri.Text = $"🚶  RITIRI   {ritiri}";
             _titoloConsegne.Text = $"🛵  CONSEGNE   {cons}";
-            Riempi(_listaRitiri, voci.Where(v => !v.Consegna).ToList(), "Nessun ritiro");
-            Riempi(_listaConsegne, voci.Where(v => v.Consegna).ToList(), "Nessuna consegna");
+            _listaRitiri.ItemsSource = voci.Where(v => !v.Consegna).ToList();
+            _listaConsegne.ItemsSource = voci.Where(v => v.Consegna).ToList();
         }
 
-        private void AggiornaTastoSospesi()
+        private void AggiornaTastoSospesi(int totale)
         {
             if (_tastoSospesi == null) return;
             _tastoSospesi.IsVisible = CfgAsporto.UsaFattorini;
             if (!_tastoSospesi.IsVisible) return;
-            int totale = 0;
-            try { totale = ContestoCassa.Tavoli.SospesiAperti().Sum(s => s.TotaleCent); } catch { }
             string testo = totale > 0 ? $"🛵 SOSPESI {Importi.Euro(totale)}" : "🛵 SOSPESI";
             if (_tastoSospesi.Text != testo) _tastoSospesi.Text = testo;
             _tastoSospesi.BackgroundColor = Ui.C(totale > 0 ? "#E65100" : TavoliPage.ColoreConsegna);
         }
 
-        private void Riempi(VerticalStackLayout lista, List<VoceAsporto> voci, string vuoto)
+        /// <summary>
+        /// Scheda compatta di un ordine: striscia e numero colorati, ORA, cliente, indirizzo o telefono, stato, totale.
+        /// Creata solo quando è a video e riusata scorrendo: i dati arrivano dal BindingContext (nessun binding a riflessione).
+        /// </summary>
+        private sealed class VistaScheda : ContentView
         {
-            lista.Children.Clear();
-            if (voci.Count == 0)
-            {
-                lista.Add(new Label { Text = vuoto, FontSize = 14, TextColor = Ui.C("#90A4AE"), HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 24) });
-                return;
-            }
-            foreach (var v in voci) lista.Add(SchedaAsporto(v));
-        }
+            private readonly TavoliPage _p;
+            private readonly Border _riquadro, _numero, _stato;
+            private readonly BoxView _striscia;
+            private readonly Label _num, _ora, _nome, _sotto, _statoTesto, _totale;
+            private VoceAsporto _v;
 
-        /// <summary>Scheda compatta: striscia colorata, ORA, cliente e n°, indirizzo o telefono, stato, totale.</summary>
-        private View SchedaAsporto(VoceAsporto v)
-        {
-            string colore = v.Consegna ? ColoreConsegna : ColoreRitiro;
-            var g = new Grid
+            public VistaScheda(TavoliPage p)
             {
-                ColumnDefinitions = { new(new GridLength(6)), new(new GridLength(50)), new(new GridLength(66)), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
-                ColumnSpacing = 10, HeightRequest = 56
-            };
-            g.Add(new BoxView { Color = Ui.C(colore) }, 0, 0);
-            // numero dell'ordine ben visibile: è quello che si dice al cliente e che si cerca per riaprirlo
-            g.Add(new Border
-            {
-                BackgroundColor = Ui.C(colore), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 },
-                WidthRequest = 46, HeightRequest = 40, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(6, 0, 0, 0),
-                Content = new Label { Text = v.Numero.ToString(), FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Colors.White,
-                                      HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-            }, 1, 0);
-            g.Add(new Label
-            {
-                Text = v.Orario?.ToString("HH:mm") ?? "--:--", FontSize = 19, FontAttributes = FontAttributes.Bold,
-                TextColor = Ui.C(v.Orario.HasValue ? "#263238" : "#EF6C00"), VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Center
-            }, 2, 0);
-            var testi = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 0 };
-            testi.Add(new Label
-            {
-                FormattedText = new FormattedString
+                _p = p;
+                var g = new Grid
                 {
-                    Spans =
-                    {
-                        new Span { Text = v.Nome.ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238") }
-                    }
-                },
-                LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1
-            });
-            if (!string.IsNullOrWhiteSpace(v.Sotto))
-                testi.Add(new Label { Text = v.Sotto, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 });
-            g.Add(testi, 3, 0);
-            var stato = Stato(v);
-            if (stato != null) g.Add(stato, 4, 0);
-            g.Add(new Label
-            {
-                Text = $"€ {v.TotaleCent / 100m:N2}", FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"),
-                VerticalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 12, 0)
-            }, 5, 0);
+                    ColumnDefinitions = { new(new GridLength(6)), new(new GridLength(50)), new(new GridLength(66)), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
+                    ColumnSpacing = 10, HeightRequest = 56
+                };
+                _striscia = new BoxView();
+                g.Add(_striscia, 0, 0);
+                // numero dell'ordine ben visibile: è quello che si dice al cliente e che si cerca per riaprirlo
+                _num = new Label { FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+                _numero = new Border
+                {
+                    StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, WidthRequest = 46, HeightRequest = 40,
+                    HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(6, 0, 0, 0), Content = _num
+                };
+                g.Add(_numero, 1, 0);
+                _ora = new Label { FontSize = 19, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center, HorizontalOptions = LayoutOptions.Center };
+                g.Add(_ora, 2, 0);
+                _nome = new Label { FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
+                _sotto = new Label { FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation, MaxLines = 1 };
+                g.Add(new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Spacing = 0, Children = { _nome, _sotto } }, 3, 0);
+                _statoTesto = new Label { FontSize = 11, FontAttributes = FontAttributes.Bold };
+                _stato = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 6 }, Padding = new Thickness(8, 3), VerticalOptions = LayoutOptions.Center, Content = _statoTesto };
+                g.Add(_stato, 4, 0);
+                _totale = new Label { FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), VerticalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 12, 0) };
+                g.Add(_totale, 5, 0);
+                _riquadro = new Border { StrokeShape = new RoundRectangle { CornerRadius = 8 }, Content = g };
+                Content = new ContentView { Padding = new Thickness(0, 0, 0, 6), Content = _riquadro };
 
-            var b = new Border
-            {
-                BackgroundColor = Ui.C(v.Pagato ? "#F5F7F8" : "#FFFFFF"), Opacity = v.Pagato ? 0.65 : 1,
-                StrokeShape = new RoundRectangle { CornerRadius = 8 },
-                Stroke = new SolidColorBrush(Ui.C(v.DaComandare ? "#FF6F00" : "#E0E6EA")), StrokeThickness = v.DaComandare ? 2 : 1,
-                Content = g
-            };
-            Ui.Tocco(b, async () =>
-            {
-                if (Ui.ToccoDaIgnorare()) return;
-                if (v.Pagato) await AnteprimaAsportoAsync(v);
-                else await ApriAsportoAsync(v.Numero);
-            });
-            Ui.TenutoPremuto(b, () => _ = MenuAsportoAsync(v));
-            return b;
-        }
+                Ui.Tocco(_riquadro, async () =>
+                {
+                    if (Ui.ToccoDaIgnorare() || _v == null) return;
+                    if (_v.Pagato) await AnteprimaAsportoAsync(_v);
+                    else await _p.ApriAsportoAsync(_v.Numero);
+                });
+                Ui.TenutoPremuto(_riquadro, () => { if (_v != null) _ = _p.MenuAsportoAsync(_v); });
+            }
 
-        private static View Stato(VoceAsporto v)
-        {
-            (string testo, string sfondo, string colore) s =
-                v.ErroreStampa ? ("⚠ STAMPA", "#212121", "#FF8A80")
-                : v.Pagato ? ("✓ PAGATO", "#E8F5E9", "#2E7D32")
-                : v.DaComandare ? ("DA INVIARE", "#FFF3E0", "#E65100")
-                : v.Preconto ? ("PRECONTO", "#FFF9C4", "#795548")
-                : (null, null, null);
-            if (s.testo == null) return null;
-            return new Border
+            protected override void OnBindingContextChanged()
             {
-                BackgroundColor = Ui.C(s.sfondo), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 6 },
-                Padding = new Thickness(8, 3), VerticalOptions = LayoutOptions.Center,
-                Content = new Label { Text = s.testo, FontSize = 11, FontAttributes = FontAttributes.Bold, TextColor = Ui.C(s.colore) }
-            };
+                base.OnBindingContextChanged();
+                _v = BindingContext as VoceAsporto;
+                if (_v == null) return;
+                var v = _v;
+                var colore = Ui.C(v.Consegna ? ColoreConsegna : ColoreRitiro);
+                _striscia.Color = colore;
+                _numero.BackgroundColor = colore;
+                _num.Text = v.Numero.ToString();
+                _ora.Text = v.Orario?.ToString("HH:mm") ?? "--:--";
+                _ora.TextColor = Ui.C(v.Orario.HasValue ? "#263238" : "#EF6C00");
+                _nome.Text = v.Nome.ToUpperInvariant();
+                _sotto.Text = v.Sotto ?? "";
+                _sotto.IsVisible = !string.IsNullOrWhiteSpace(v.Sotto);
+                (string testo, string sfondo, string col) s =
+                    v.ErroreStampa ? ("⚠ STAMPA", "#212121", "#FF8A80")
+                    : v.Pagato ? ("✓ PAGATO", "#E8F5E9", "#2E7D32")
+                    : v.DaComandare ? ("DA INVIARE", "#FFF3E0", "#E65100")
+                    : v.Preconto ? ("PRECONTO", "#FFF9C4", "#795548")
+                    : (null, null, null);
+                _stato.IsVisible = s.testo != null;
+                if (s.testo != null) { _statoTesto.Text = s.testo; _statoTesto.TextColor = Ui.C(s.col); _stato.BackgroundColor = Ui.C(s.sfondo); }
+                _totale.Text = $"€ {v.TotaleCent / 100m:N2}";
+                _riquadro.BackgroundColor = Ui.C(v.Pagato ? "#F5F7F8" : "#FFFFFF");
+                _riquadro.Opacity = v.Pagato ? 0.65 : 1;
+                _riquadro.Stroke = new SolidColorBrush(Ui.C(v.DaComandare ? "#FF6F00" : "#E0E6EA"));
+                _riquadro.StrokeThickness = v.DaComandare ? 2 : 1;
+            }
         }
     }
 }
