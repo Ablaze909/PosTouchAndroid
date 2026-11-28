@@ -29,6 +29,7 @@ namespace PosTouch.App.Dialoghi
         private View _passo1;
         private bool _inPasso2;
         private Border _riquadro;
+        private Border _tipoRiquadro;
 
         private static ConfigSale CfgSale => ContestoCassa.Impostazioni.Sale;
         private static ConfigAsporto Cfg => CfgSale.Asporto ?? new ConfigAsporto();
@@ -76,8 +77,20 @@ namespace PosTouch.App.Dialoghi
             Content = _riquadro;
 
             MostraPasso1();
+            // tastiera aperta: via selettore e sottotitolo, così restano in vista più clienti
+            TastieraSchermo.Cambiata += AdattaTastiera;
+            Unloaded += (s, e) => TastieraSchermo.Cambiata -= AdattaTastiera;
+            AdattaTastiera();
             // ordine nuovo: si scrive subito il nome (in modifica la tastiera si apre solo toccando il campo)
             if (_cliente == null) Loaded += (s, e) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => _campo?.Focus());
+        }
+
+        private void AdattaTastiera()
+        {
+            bool aperta = TastieraSchermo.Altezza > 0;
+            _dettaglio.IsVisible = !aperta;
+            if (_tipoRiquadro != null) _tipoRiquadro.IsVisible = !aperta;
+            _riquadro.Margin = new Thickness(0, aperta ? 4 : 12, 0, 0);
         }
 
         /// <summary>L'orario va chiesto? Sempre con cliente in archivio o consegna; con "solo nome" dipende dall'impostazione.</summary>
@@ -133,7 +146,8 @@ namespace PosTouch.App.Dialoghi
             if (Cfg.AbilitaConsegna)
             {
                 DisegnaTipo();
-                v.Add(new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _tipo }, 0, 0);
+                _tipoRiquadro = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = _tipo };
+                v.Add(_tipoRiquadro, 0, 0);
             }
 
             _campo = new Entry
@@ -166,19 +180,21 @@ namespace PosTouch.App.Dialoghi
 
             _etichettaTrovati.TextColor = t.Muto;
             v.Add(_etichettaTrovati, 0, 3);
-            var lista = new VerticalStackLayout { Spacing = 4 };
+            // clienti su due colonne: con la tastiera aperta se ne vedono di più
+            var lista = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 6, RowSpacing = 6 };
+            for (int i = 0; i < (MaxRighe + 1) / 2; i++) lista.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             for (int i = 0; i < MaxRighe; i++)
             {
                 int k = i;
                 var nome = new Label { FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = t.Testo, LineBreakMode = LineBreakMode.TailTruncation };
                 var tel = new Label { FontSize = 13, TextColor = t.Muto, VerticalOptions = LayoutOptions.Center };
                 var sotto = new Label { FontSize = 12, TextColor = t.Muto, LineBreakMode = LineBreakMode.TailTruncation };
-                var g = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, Padding = new Thickness(12, 7) };
+                var g = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, RowDefinitions = { new(GridLength.Auto), new(GridLength.Auto) }, Padding = new Thickness(10, 5), ColumnSpacing = 6 };
                 g.Add(nome, 0, 0); g.Add(tel, 1, 0); g.Add(sotto, 0, 1); Grid.SetColumnSpan(sotto, 2);
                 var b = new Border { BackgroundColor = t.Tasto, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = g, IsVisible = false };
                 Ui.Tocco(b, async () => await ScegliTrovatoAsync(k));
                 _righe.Add((b, nome, tel, sotto));
-                lista.Add(b);
+                lista.Add(b, i % 2, i / 2);
             }
             v.Add(new ScrollView { Content = lista }, 0, 4);
             _errore1 = new Label { FontSize = 13, TextColor = Ui.C("#D32F2F"), IsVisible = false, LineBreakMode = LineBreakMode.WordWrap };
