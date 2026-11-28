@@ -1,4 +1,5 @@
 using PosTouch.App.Dialoghi;
+using PosTouch.App.Servizi;
 using PosTouch.Core.Diagnostica;
 using PosTouch.Core.Modelli;
 using PosTouch.Core.Sale;
