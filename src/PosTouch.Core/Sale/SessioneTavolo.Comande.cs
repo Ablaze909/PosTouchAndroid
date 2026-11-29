@@ -173,7 +173,8 @@ namespace PosTouch.Core.Sale
         // ══════════════ VARIAZIONE ASPORTO ══════════════
 
         /// <summary>Cosa è cambiato tra i dati vecchi e i nuovi (vuoto = niente che interessi la cucina).</summary>
-        public static List<string> Differenze(DatiAsporto prima, DatiAsporto dopo)
+        /// <param name="conCliente">false = i dati del cliente non vanno in comanda: un nuovo nome o indirizzo non è una variazione per la cucina.</param>
+        public static List<string> Differenze(DatiAsporto prima, DatiAsporto dopo, bool conCliente = true)
         {
             var l = new List<string>();
             if (prima == null || dopo == null) return l;
@@ -182,7 +183,8 @@ namespace PosTouch.Core.Sale
             string Ora(DatiAsporto a) => a.Orario.HasValue ? a.Orario.Value.ToString(giorni ? "dd/MM HH:mm" : "HH:mm") : "--:--";
             if (prima.Consegna != dopo.Consegna) l.Add($"{prima.Tipo} -> {dopo.Tipo}");
             if (prima.Orario != dopo.Orario) l.Add($"ORE {Ora(prima)} -> {Ora(dopo)}");
-            if (!Uguale(prima.Nome, dopo.Nome)) l.Add("NUOVO CLIENTE");
+            if (!conCliente) { }
+            else if (!Uguale(prima.Nome, dopo.Nome)) l.Add("NUOVO CLIENTE");
             else if (!Uguale(prima.Indirizzo, dopo.Indirizzo) || !Uguale(prima.Dettagli, dopo.Dettagli)) l.Add("NUOVO INDIRIZZO");
             if (!Uguale(prima.NotaOrdine, dopo.NotaOrdine)) l.Add("NOTA CAMBIATA");
             return l;
@@ -224,6 +226,7 @@ namespace PosTouch.Core.Sale
             var stampe = new List<JobStampa>();
             var registro = new List<StornoRegistrato>();
             if (_storniPendenti.Count == 0) return (stampe, registro);
+            if (!Cfg.AbilitaComande) stampaStorni = false;   // comande spente: il reparto non ha mai ricevuto quegli articoli
 
             foreach (var g in _storniPendenti.Where(r => r.Tipo == TipoRiga.Prodotto).GroupBy(r => r.CentroProduzioneId))
             {

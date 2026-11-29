@@ -230,7 +230,7 @@
                         <Label Text="Password Amministratore:" FontSize="16" FontAttributes="Bold" />
                         <Border BackgroundColor="#F5F5F5" Stroke="#E0E0E0" StrokeThickness="2" HeightRequest="55" Padding="15,0" Margin="0,8,0,8">
                             <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCambiaPassword" /></Border.GestureRecognizers>
-                            <Label x:Name="TestoPassword" Text="Non configurata (clicca per impostare)" FontSize="16" VerticalOptions="Center" />
+                            <Label x:Name="TestoPassword" Text="Non configurata (tocca per impostare)" FontSize="16" VerticalOptions="Center" />
                         </Border>
                         <Label Text="⚠️ Admin: richiesta per Strumenti, Back Office e Impostazioni" FontSize="14" TextColor="#FF9800" />
                     </VerticalStackLayout>
@@ -242,7 +242,7 @@
                         <Label Text="🔧 PASSWORD ASSISTENZA" Style="{StaticResource TitoloCard}" TextColor="#37474F" />
                         <Border BackgroundColor="#F5F5F5" Stroke="#E0E0E0" StrokeThickness="2" HeightRequest="55" Padding="15,0" Margin="0,8,0,8">
                             <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnPasswordAssistenza" /></Border.GestureRecognizers>
-                            <Label x:Name="TestoAssistenza" Text="Non configurata (clicca per impostare)" FontSize="16" VerticalOptions="Center" />
+                            <Label x:Name="TestoAssistenza" Text="Non configurata (tocca per impostare)" FontSize="16" VerticalOptions="Center" />
                         </Border>
                         <Label Text="Per il tecnico: vale al posto di qualsiasi password o PIN (impostazioni, operatori, permessi, chiusura turni). Si salva subito; per cambiarla o toglierla serve quella attuale. Ogni uso resta nel log." FontSize="13" TextColor="#607D8B" />
                     </VerticalStackLayout>

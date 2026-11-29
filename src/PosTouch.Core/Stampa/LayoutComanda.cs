@@ -136,9 +136,9 @@ namespace PosTouch.Core.Stampa
                         if (nome.Contains("SUBITO"))
                         {
                             p.Normale().Sinistra().Grassetto(true)
-                             .Testo("================================")
+                             .Testo(new string('=', L))
                              .DoppiaAltezza().Testo("     !! SUBITO !!").Normale()
-                             .Testo("================================")
+                             .Testo(new string('=', L))
                              .Grassetto(false);
                         }
                         else

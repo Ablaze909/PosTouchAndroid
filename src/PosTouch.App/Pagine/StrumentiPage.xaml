@@ -35,7 +35,7 @@
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnBackOffice" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="📦" Style="{StaticResource MenuIcona}" /><Label Text="BACK OFFICE" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>
-            <Border Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#4CAF50">
+            <Border Opacity="0.45" Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#4CAF50">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnStatistiche" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="📊" Style="{StaticResource MenuIcona}" /><Label Text="STATISTICHE" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>
@@ -43,15 +43,15 @@
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnImpostazioni" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="⚙️" Style="{StaticResource MenuIcona}" /><Label Text="IMPOSTAZIONI" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>
-            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#673AB7">
+            <Border Opacity="0.45" Grid.Row="1" Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#673AB7">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDocumenti" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="📄" Style="{StaticResource MenuIcona}" /><Label Text="DOCUMENTI" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>
-            <Border Grid.Row="2" Style="{StaticResource Menu}" BackgroundColor="#00ACC1">
+            <Border Opacity="0.45" Grid.Row="2" Style="{StaticResource Menu}" BackgroundColor="#00ACC1">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDatabase" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="🗄️" Style="{StaticResource MenuIcona}" /><Label Text="DATABASE" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>
-            <Border Grid.Row="2" Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#6D4C41">
+            <Border Opacity="0.45" Grid.Row="2" Grid.Column="1" Style="{StaticResource Menu}" BackgroundColor="#6D4C41">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnContiClienti" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center"><Label Text="👥" Style="{StaticResource MenuIcona}" /><Label Text="CONTI CLIENTI" Style="{StaticResource MenuTesto}" /></VerticalStackLayout>
             </Border>

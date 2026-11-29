@@ -99,7 +99,22 @@ namespace PosTouch.App.Servizi
             string percorso = LogManager.Percorso;
             if (percorso == null || !File.Exists(percorso)) return null;
             string copia = Path.Combine(FileSystem.CacheDirectory, $"postouch_log_{DateTime.Now:yyyyMMdd_HHmm}.txt");
-            File.Copy(percorso, copia, overwrite: true);
+            // anche i file ruotati (.3 … .1, dal più vecchio): il problema di ieri spesso è già lì, non nel file corrente
+            using (var dest = new FileStream(copia, FileMode.Create, FileAccess.Write))
+            {
+                foreach (var f in new[] { percorso + ".3", percorso + ".2", percorso + ".1", percorso })
+                {
+                    if (!File.Exists(f)) continue;
+                    try
+                    {
+                        var intestazione = System.Text.Encoding.UTF8.GetBytes($"\n===== {Path.GetFileName(f)} =====\n");
+                        dest.Write(intestazione, 0, intestazione.Length);
+                        using var src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                        src.CopyTo(dest);
+                    }
+                    catch (Exception ex) { LogManager.Warning($"Log {f} non copiato: {ex.Message}"); }
+                }
+            }
             return copia;
         }
     }

@@ -342,7 +342,7 @@ namespace PosTouch.Core.Vendita
                 try { await rt.StampaAppendiceAsync(e.Eliminacode); }
                 catch (Exception ex) { LogManager.Warning($"Stampa appendice eliminacode (non critico): {ex.Message}"); }
             }
-            if (e.Cfg.ApriCassetto)
+            if (e.Cfg.ApriCassetto && e.Pagamento?.Metodo != MetodiPagamento.Carta)   // solo carta: niente contanti da mettere
             {
                 // scontrino già chiuso: un errore del cassetto non deve far perdere il numero documento letto
                 try { await rt.ApriCassettoAsync(); }

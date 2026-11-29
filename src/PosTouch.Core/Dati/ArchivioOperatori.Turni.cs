@@ -74,6 +74,13 @@ namespace PosTouch.Core.Dati
             lock (_lock)
             {
                 using var c = Apri();
+                using (var chk = c.CreateCommand())
+                {
+                    // già chiuso (da un altro tablet o con un doppio tocco): il conteggio fatto ora andrebbe perso in silenzio
+                    chk.CommandText = "SELECT Stato FROM Turni WHERE Id=$id";
+                    chk.Parameters.AddWithValue("$id", turnoId);
+                    if (chk.ExecuteScalar() is long st && st == 2) throw new InvalidOperationException("Il turno è già stato chiuso: il conteggio non è stato registrato.");
+                }
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = @"UPDATE Turni SET Stato=2, Chiusura=$c, ContantiContatiCent=$cc, FondoLasciatoCent=$fl WHERE Id=$id AND Stato <> 2;
                                     SELECT Id, OperatoreId, OperatoreNome, Apertura, Chiusura, Stato, ContantiContatiCent, FondoInizialeCent, FondoLasciatoCent FROM Turni WHERE Id=$id";

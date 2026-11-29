@@ -59,7 +59,9 @@ namespace PosTouch.App.Pagine
         private async void OnSposta(object sender, EventArgs e)
         {
             if (_sessione == null || CombinazioneAperta() || Attesa.IsVisible) return;
-            var scelta = await SceltaTavoloBox.Sposta(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero);
+            (int sala, int numero, string nome)? scelta;
+            try { scelta = await SceltaTavoloBox.Sposta(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero); }
+            catch (Exception ex) { await MessaggioBox.Errore("SPOSTA", ex.Message); return; }
             if (scelta == null) return;
             var (sala, numero, nome) = scelta.Value;
             // destinazione occupata: i due tavoli si scambiano, lo si dice prima (con i totali)

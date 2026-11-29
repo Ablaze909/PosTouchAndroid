@@ -105,6 +105,13 @@ namespace PosTouch.App.Servizi
             string causale = await TestoBox.Chiedi($"{nome} {Importi.Euro(cent)} — causale (es. BANCA, SPICCIOLI)", "", 30);
             if (causale == null) return;   // annullato: nessun movimento
             if (!await MessaggioBox.Conferma(nome, $"{nome} di {Importi.Euro(cent)}\n{causale}\n\nConfermi?")) return;
+            if (tipo == TipoMovimento.Prelievo && Op.TurnoCorrente != null)
+            {
+                // più di quanto dovrebbe esserci: probabile errore di battitura (5000 invece di 50,00)
+                int attesi = Op.Riepilogo(Op.TurnoCorrente).ContantiAttesiCent;
+                if (cent > attesi && !await MessaggioBox.Domanda("PRELIEVO OLTRE I CONTANTI",
+                        $"In cassa dovrebbero esserci {Importi.Euro(attesi)}.\nIl prelievo di {Importi.Euro(cent)} è maggiore.\n\nRegistrarlo comunque?")) return;
+            }
             Op.Movimento(tipo, cent, causale);
             await MessaggioBox.Successo(nome, $"{nome} di {Importi.Euro(cent)} registrato nel turno di {Op.Corrente?.Nome}.");
         }
@@ -161,7 +168,13 @@ namespace PosTouch.App.Servizi
                     lasciatoCent = c2;
                 }
             }
-            var r = Op.Chiudi(t, chi, contatiCent, lasciatoCent);
+            RiepilogoTurno r;
+            try { r = Op.Chiudi(t, chi, contatiCent, lasciatoCent); }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is UnauthorizedAccessException)
+            {
+                await MessaggioBox.Avviso("🔒 CHIUSURA TURNO", ex.Message);
+                return false;
+            }
             await StampaAsync(r);
             await MessaggioBox.Info("✅ TURNO CHIUSO", TestoRiepilogo(r));
             return true;

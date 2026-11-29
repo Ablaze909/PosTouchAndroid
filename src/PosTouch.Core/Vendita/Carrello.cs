@@ -36,7 +36,7 @@ namespace PosTouch.Core.Vendita
         {
             UltimoErrore = null;
             if (quantita <= 0 || quantita > MaxQuantita)
-                UltimoErrore = $"La quantità deve essere tra 1 e {MaxQuantita:0}.";
+                UltimoErrore = $"La quantità deve essere più di 0 e al massimo {MaxQuantita:0}.";
             else if (prezzoCent <= 0)
                 UltimoErrore = "Il prezzo deve essere maggiore di zero.";
             else if (prezzoCent * quantita > MaxImportoRigaCent)

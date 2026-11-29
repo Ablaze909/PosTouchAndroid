@@ -10,7 +10,7 @@ namespace PosTouch.App.Pagine
     {
         private void AggiornaAssistenza()
             => TestoAssistenza.Text = PasswordAssistenza.Impostata(ContestoCassa.Impostazioni)
-                ? "●●●●●● (clicca per cambiare o togliere)" : "Non configurata (clicca per impostare)";
+                ? "●●●●●● (tocca per cambiare o togliere)" : "Non configurata (tocca per impostare)";
 
         private bool _assistenzaInCorso;
 

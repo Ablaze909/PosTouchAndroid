@@ -227,7 +227,7 @@ namespace PosTouch.Core.Sale
                 else
                 {
                     cmd.CommandText = $@"SELECT {ColonneCliente} FROM Clienti
-                                         WHERE Nome LIKE $t ESCAPE '\' OR (length($c) >= 3 AND (REPLACE(REPLACE(Telefono,' ',''),'/','') LIKE $cc OR REPLACE(REPLACE(Telefono2,' ',''),'/','') LIKE $cc))
+                                         WHERE Nome LIKE $t ESCAPE '\' OR (length($c) >= 3 AND (REPLACE(REPLACE(REPLACE(REPLACE(Telefono,' ',''),'/',''),'-',''),'.','') LIKE $cc OR REPLACE(REPLACE(REPLACE(REPLACE(Telefono2,' ',''),'/',''),'-',''),'.','') LIKE $cc))
                                          ORDER BY CASE WHEN Nome LIKE $inizio ESCAPE '\' THEN 0 ELSE 1 END, Nome LIMIT $max";
                     string esc = testo.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
                     cmd.Parameters.AddWithValue("$t", $"%{esc}%");

@@ -76,14 +76,14 @@
                     <Label Text="BackOffice" FontSize="20" FontAttributes="Bold" TextColor="#333333" HorizontalOptions="Center" />
                 </VerticalStackLayout>
             </Border>
-            <Border Grid.Row="1" Style="{StaticResource TastoCard}">
+            <Border Opacity="0.45" Grid.Row="1" Style="{StaticResource TastoCard}">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnStatistiche" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center">
                     <Label Text="📊" FontSize="38" HorizontalOptions="Center" Margin="0,0,0,8" />
                     <Label Text="Statistiche" FontSize="20" FontAttributes="Bold" TextColor="#333333" HorizontalOptions="Center" />
                 </VerticalStackLayout>
             </Border>
-            <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource TastoCard}">
+            <Border Opacity="0.45" Grid.Row="1" Grid.Column="1" Style="{StaticResource TastoCard}">
                 <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDocumenti" /></Border.GestureRecognizers>
                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center">
                     <Label Text="📄" FontSize="38" HorizontalOptions="Center" Margin="0,0,0,8" />

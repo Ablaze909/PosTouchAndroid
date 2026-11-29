@@ -58,9 +58,10 @@ namespace PosTouch.Core.Fiscale
             // " è separatore di campo nel protocollo XON-XOFF (pag. 9 manuale)
             var desc = descrizione.Replace('"', '\'');
             
-            // Blocca solo control chars (0x00-0x1F) e DEL (0x7F)
-            // Il protocollo ammette OEM-437 estesi (0x80-0xFF) per lettere accentate, €, ecc.
-            desc = new string(desc.Where(c => c >= 0x20 && c != 0x7F).ToArray());
+            // solo ASCII stampabile: il frame è codificato ASCII e il checksum sui char, un carattere ≥ 0x80
+            // dava un frame scartato in silenzio (timeout). Le accentate diventano lettera + apostrofo.
+            desc = TestoRT.SenzaAccenti(desc);
+            desc = new string(desc.Where(c => c >= 0x20 && c < 0x7F).ToArray());
             
             if (string.IsNullOrWhiteSpace(desc)) desc = "ARTICOLO";
             if (desc.Length > 38) desc = desc.Substring(0, 38);
@@ -92,7 +93,7 @@ namespace PosTouch.Core.Fiscale
             // Limite 46 chars per TESTO gestionale (pag. 16 manuale Epson)
             string text = messaggio ?? "";
             text = text.Replace('"', '\'');
-            text = new string(text.Where(c => c >= 0x20 && c != 0x7F).ToArray());
+            text = new string(TestoRT.SenzaAccenti(text).Where(c => c >= 0x20 && c < 0x7F).ToArray());   // solo ASCII: checksum giusto
             // un testo che inizia con una cifra ("1/2 CAPRICCIOSA") usciva senza la prima cifra ("/2 ..."): spazio davanti
             if (text.Length > 0 && char.IsDigit(text[0])) text = " " + text;
             if (text.Length > 46) text = text.Substring(0, 46);

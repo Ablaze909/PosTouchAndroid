@@ -28,6 +28,12 @@ namespace PosTouch.Tests
             var banco = cs.PaginaDi(PosTouch.Core.Configurazione.ConfigStampe.SalaBanco);
             Ok(ReferenceEquals(cs.Di(5), banco), "sala senza pagina: stampe del banco");
             Ok(ReferenceEquals(cs.Di(PosTouch.Core.Configurazione.ConfigStampe.SalaBanco), banco), "banco: la sua pagina");
+
+            // variazione asporto: con i dati del cliente fuori dalla comanda, un nuovo nome non è una variazione
+            var a1 = new PosTouch.Core.Sale.DatiAsporto { Nome = "ROSSI", Orario = new DateTime(2026, 11, 29, 20, 0, 0) };
+            var a2 = new PosTouch.Core.Sale.DatiAsporto { Nome = "BIANCHI", Orario = a1.Orario };
+            Ok(PosTouch.Core.Sale.SessioneTavolo.Differenze(a1, a2, conCliente: false).Count == 0, "cliente fuori comanda: nessuna VARIAZIONE");
+            Ok(PosTouch.Core.Sale.SessioneTavolo.Differenze(a1, a2).Contains("NUOVO CLIENTE"), "cliente in comanda: NUOVO CLIENTE");
         }
 
         public static void EseguiDb()

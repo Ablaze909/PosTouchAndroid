@@ -124,6 +124,12 @@ namespace PosTouch.App.Pagine
             {
                 var esito = await Task.Run(() => ContestoCassa.FunzioniCassa.ApriCassettoAsync());
                 if (!esito.Ok) await MessaggioBox.Errore("CASSETTO", esito.Messaggio);
+                else
+                {
+                    // riscontro: prima non si capiva se il comando era partito
+                    try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+                    if (sender is VisualElement v) { await v.FadeTo(0.35, 120); await v.FadeTo(1, 160); }
+                }
             }
             finally { _cassettoInCorso = false; }
         }

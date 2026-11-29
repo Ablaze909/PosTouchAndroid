@@ -14,7 +14,7 @@ namespace PosTouch.App.Dialoghi
         {
             var titolo = new Label { Text = "🖨️ CODA STAMPA COMANDE", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#37474F"), HorizontalOptions = LayoutOptions.Center };
             var azioni = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 10 };
-            azioni.Add(Ui.Tasto("🔄 RIPROVA TUTTE", "#1976D2", altezza: 56, clic: (s, e) => { ContestoCassa.Spooler.RiprovaTutto(); Chiudi(true); }), 0, 0);
+            azioni.Add(Ui.Tasto("🔄 RIPROVA TUTTE", "#1976D2", altezza: 56, clic: async (s, e) => { if (await ProvaAsync(() => ContestoCassa.Spooler.RiprovaTutto())) Chiudi(true); }), 0, 0);
             azioni.Add(Ui.Tasto("🔀 FORZA DEVIAZIONE", "#6A1B9A", altezza: 56, clic: async (s, e) => { await ForzaDeviazioneAsync(); Carica(); }), 1, 0);
             azioni.Add(Ui.Tasto("✖ CHIUDI", "#78909C", altezza: 56, clic: (s, e) => Chiudi(true)), 2, 0);
 
@@ -30,7 +30,7 @@ namespace PosTouch.App.Dialoghi
             };
             Content = riquadro;
             Dimensiona(riquadro, 760, 600);
-            Carica();
+            ProvaCarica();
             // si aggiorna da sola mentre è aperta (stampe che escono o vanno in errore)
             var timer = Dispatcher.CreateTimer();
             timer.Interval = TimeSpan.FromSeconds(3);
@@ -89,8 +89,7 @@ namespace PosTouch.App.Dialoghi
                 elimina.Clicked += async (s, e) =>
                 {
                     if (!await MessaggioBox.Conferma("ELIMINA STAMPA", $"{descr}\n\nLa stampa NON uscirà più.\nAvvisa a voce il reparto.")) return;
-                    ContestoCassa.Tavoli.EliminaJob(id);
-                    Carica();
+                    if (await ProvaAsync(() => ContestoCassa.Tavoli.EliminaJob(id))) Carica();
                 };
                 var devia = Ui.Tasto("🔀", "#6A1B9A", fontSize: 18, altezza: 48);
                 devia.WidthRequest = 56;
@@ -98,12 +97,11 @@ namespace PosTouch.App.Dialoghi
                 {
                     var st = await ScegliStampanteAsync($"🔀 DEVIA: {descr}");
                     if (st == null) return;
-                    ContestoCassa.Spooler.DeviaJob(id, $"{st.Nome} (deviata)", st.IP, st.Porta);
-                    Carica();
+                    if (await ProvaAsync(() => ContestoCassa.Spooler.DeviaJob(id, $"{st.Nome} (deviata)", st.IP, st.Porta))) Carica();
                 };
                 var riprova = Ui.Tasto("🔁", "#1976D2", fontSize: 18, altezza: 48);
                 riprova.WidthRequest = 56;
-                riprova.Clicked += (s, e) => { ContestoCassa.Spooler.RiprovaJob(id); Carica(); };   // solo questa stampa, subito
+                riprova.Clicked += async (s, e) => { if (await ProvaAsync(() => ContestoCassa.Spooler.RiprovaJob(id))) Carica(); };   // solo questa stampa, subito
                 var riga = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) }, ColumnSpacing = 10 };
                 riga.Add(testo, 0, 0);
                 riga.Add(riprova, 1, 0);
@@ -138,5 +136,23 @@ namespace PosTouch.App.Dialoghi
         }
 
         public static Task Mostra() => Dialogo.Mostra(new CodaStampaBox());
+
+        /// <summary>Archivio che non risponde: messaggio invece di far chiudere l'app.</summary>
+        private static async Task<bool> ProvaAsync(Action azione)
+        {
+            try { azione(); return true; }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Coda stampa: {ex}");
+                await MessaggioBox.Errore("CODA STAMPA", $"Operazione non riuscita:\n{ex.Message}");
+                return false;
+            }
+        }
+
+        private void ProvaCarica()
+        {
+            try { Carica(); }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Coda stampa: {ex}"); }
+        }
     }
 }

@@ -59,6 +59,16 @@ namespace PosTouch.App.Dialoghi
             }
             var scorri = new ScrollView { Content = griglia };
             corpo.Add(scorri, 0, 1);
+            // Invio passa al campo dopo (nell'ordine a video); sull'ultimo conferma
+            var ordine = new List<Entry> { _nome };
+            foreach (var (chiave, _, _) in ConfigAsporto.ElencoCampi) if (_campi.TryGetValue(chiave, out var ce)) ordine.Add(ce);
+            for (int i = 0; i < ordine.Count; i++)
+            {
+                var corrente = ordine[i];
+                var dopo = i + 1 < ordine.Count ? ordine[i + 1] : null;
+                corrente.ReturnType = dopo != null ? ReturnType.Next : ReturnType.Done;
+                corrente.Completed += async (s, a) => { if (dopo != null) dopo.Focus(); else await ConfermaAsync(); };
+            }
             // il campo toccato resta in vista sopra la tastiera
             foreach (var e in _campi.Values.Prepend(_nome))
                 e.Focused += (s, a) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(300), async () =>

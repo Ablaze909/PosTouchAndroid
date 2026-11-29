@@ -14,7 +14,8 @@ namespace PosTouch.App
               ScreenOrientation = ScreenOrientation.SensorLandscape,
               ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode |
                                      ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density |
-                                     ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation)]
+                                     ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation |
+                                     ConfigChanges.Locale | ConfigChanges.FontScale | ConfigChanges.LayoutDirection)]   // niente finestra ricreata a metà vendita
     public class MainActivity : MauiAppCompatActivity
     {
         /// <summary>

@@ -50,7 +50,7 @@ namespace PosTouch.App.Pagine
         }
 
         private void AggiornaPassword()
-            => TestoPassword.Text = string.IsNullOrEmpty(_password) ? "Non configurata (clicca per impostare)" : "●●●● (clicca per cambiare)";
+            => TestoPassword.Text = string.IsNullOrEmpty(_password) ? "Non configurata (tocca per impostare)" : "●●●● (tocca per cambiare)";
 
         private async void OnProva(object sender, EventArgs e)
         {

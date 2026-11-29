@@ -294,7 +294,9 @@ namespace PosTouch.App.Pagine
                 _striscia.Color = colore;
                 _numero.BackgroundColor = colore;
                 _num.Text = v.Numero.ToString();
-                _ora.Text = v.Orario?.ToString("HH:mm") ?? "--:--";
+                // giorno diverso da oggi (elenco TUTTI, arretrati): anche la data, sennò sembrano tutti di oggi
+                bool altroGiorno = v.Orario.HasValue && FasceAsporto.Giornata(ContestoCassa.Impostazioni.Sale, v.Orario.Value) != FasceAsporto.Giornata(ContestoCassa.Impostazioni.Sale, DateTime.Now);
+                _ora.Text = v.Orario == null ? "--:--" : altroGiorno ? v.Orario.Value.ToString("dd/MM\nHH:mm") : v.Orario.Value.ToString("HH:mm");
                 _ora.TextColor = Ui.C(v.Orario.HasValue ? "#263238" : "#EF6C00");
                 _nome.Text = v.Nome.ToUpperInvariant();
                 _sotto.Text = v.Sotto ?? "";

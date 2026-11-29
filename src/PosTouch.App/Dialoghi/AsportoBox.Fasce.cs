@@ -56,7 +56,14 @@ namespace PosTouch.App.Dialoghi
             _errore2.IsVisible = false;
             _passo.Content = _passo2;
             Dimensiona(_riquadro, 680, 640);
-            if (_orarioPronto) { ScorriAllaScelta(); return; }
+            if (_orarioPronto)
+            {
+                // tipo cambiato al passo 1 (ritiro ↔ consegna): testi e colori dell'orario aggiornati
+                AggiornaGrande();
+                _vociFasce.ForEach(v => v.Avvisa());
+                ScorriAllaScelta();
+                return;
+            }
             _orarioPronto = true;
             if (_d.Orario.HasValue)
             {
@@ -176,6 +183,8 @@ namespace PosTouch.App.Dialoghi
             try { fasce = await Task.Run(() => Fasce(giorno)); }
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Fasce asporto: {ex}"); fasce = new List<FasciaOraria>(); }
             if (giro != _caricamento) return;   // nel frattempo si è cambiato giorno di nuovo
+            try
+            {
             fasce = fasce.Where(f => f.Inizio.AddMinutes(passo) > adesso || (tieniOrario && f.Inizio == orarioPrima)).ToList();
             // orario dell'ordine fuori dalle fasce di oggi (intervallo/orario base cambiati): resta come voce a parte,
             // così ciò che si vede è ciò che si salva (prima lo si spostava da solo e usciva una VARIAZIONE in cucina)
@@ -196,8 +205,9 @@ namespace PosTouch.App.Dialoghi
             _fasce.ItemsSource = _vociFasce;
             _fasce.EmptyView = new Label { Text = "Nessuna fascia libera in questo giorno: usa › per i giorni dopo.", FontSize = 13, TextColor = T.Muto, Margin = new Thickness(4, 8) };
             AggiornaGrande();
-            _inCaricamento = false;
             ScorriAllaScelta();
+            }
+            finally { if (giro == _caricamento) _inCaricamento = false; }   // un errore a metà non blocca più la maschera
         }
 
         /// <summary>Riga di una fascia: creata solo quando è a video e riusata scorrendo (elenco virtuale).</summary>

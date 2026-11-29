@@ -41,7 +41,7 @@ namespace PosTouch.App.Dialoghi
         public AsportoBox(DatiAsporto dati, long tavoloId)
         {
             _d = dati?.Copia() ?? new DatiAsporto();
-            if (!Cfg.AbilitaConsegna) _d.Consegna = false;
+            if (!Cfg.AbilitaConsegna && tavoloId == 0) _d.Consegna = false;   // un ordine già fatto non cambia tipo da solo
             _tavoloId = tavoloId;
             if (_d.ClienteId > 0)
             {

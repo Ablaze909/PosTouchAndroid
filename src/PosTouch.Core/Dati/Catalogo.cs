@@ -82,7 +82,7 @@ namespace PosTouch.Core.Dati
                 if (!i.PerCategoria.TryGetValue(p.CategoriaId, out var l)) i.PerCategoria[p.CategoriaId] = l = new List<Prodotto>();
                 l.Add(p);
                 if (p.IsPreferito) i.Preferiti.Add(p);
-                if (!string.IsNullOrEmpty(p.Barcode)) i.PerBarcode.TryAdd(p.Barcode, p);
+                if (!string.IsNullOrWhiteSpace(p.Barcode)) i.PerBarcode.TryAdd(p.Barcode.Trim(), p);   // dal PC con spazi finali: non si trovava
                 else if (p.Codice != null) i.PerCodiceSenzaBarcode.TryAdd(p.Codice, p);
             }
             return i;

@@ -62,7 +62,7 @@ namespace PosTouch.Core.Fiscale
                     LogManager.Info($"TX_FOOTER JSON: {json}");
                     
                     // Parse JSON: {"data":"AAMMGG","tempo":"HHMM","tipodoc":"F","numdoc":N,"numazz":Z}
-                    var doc = JsonDocument.Parse(json);
+                    using var doc = JsonDocument.Parse(json);
                     var root = doc.RootElement;
                     
                     risultato.DataEmissione = NormalizzaData3i(root.TryGetProperty("data", out var d) ? d.GetString() : "");

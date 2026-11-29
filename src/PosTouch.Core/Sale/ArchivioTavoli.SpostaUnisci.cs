@@ -43,6 +43,20 @@ namespace PosTouch.Core.Sale
                         cmd.Parameters.AddWithValue("$n", numeroDest);
                         if (cmd.ExecuteScalar() is long id) altro = id;
                     }
+                    // destinazione "fantasma" (in archivio ma senza articoli né storni): si elimina, non si scambia
+                    if (altro.HasValue)
+                    {
+                        using var v = c.CreateCommand();
+                        v.Transaction = tx;
+                        v.CommandText = "SELECT COUNT(*) FROM RigheTavolo WHERE TavoloId=$id AND (Tipo = 0 OR InStorno = 1)";
+                        v.Parameters.AddWithValue("$id", altro.Value);
+                        if (Convert.ToInt32(v.ExecuteScalar()) == 0)
+                        {
+                            Esegui(c, tx, "UPDATE CodaStampa SET NumeroTavolo = 0 WHERE SalaId=$s AND NumeroTavolo=$n AND Stato<>2", ("$s", salaDest), ("$n", numeroDest));
+                            Esegui(c, tx, "DELETE FROM TavoliAperti WHERE Id=$id", ("$id", altro.Value));
+                            altro = null;
+                        }
+                    }
                     if (altro.HasValue)
                     {
                         // scambio: il tavolo di destinazione passa per un numero provvisorio per rispettare UNIQUE(SalaId, Numero)

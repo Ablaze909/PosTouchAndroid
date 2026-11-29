@@ -69,7 +69,7 @@ namespace PosTouch.Core.Sale
             var esito = new EsitoTavolo();
             if (!IsAsporto || dati == null) return esito;
             var prima = Tavolo.Asporto;
-            var differenze = prima?.Completo == true ? Differenze(prima, dati) : new List<string>();
+            var differenze = prima?.Completo == true ? Differenze(prima, dati, Cfg.Asporto?.ClienteInComanda ?? true) : new List<string>();
             Tavolo.Asporto = dati.Copia();
             var stampe = new List<JobStampa>();
             try
