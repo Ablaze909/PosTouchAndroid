@@ -9,7 +9,8 @@ namespace PosTouch.App.Pagine
 {
     /// <summary>
     /// 🛵 SOSPESI FATTORINI (dalla scheda Asporto): consegne già chiuse con i soldi ancora in mano al fattorino.
-    /// Per fattorino: contanti da versare, carta da confermare, SALDA la singola consegna o SALDA TUTTO.
+    /// Per fattorino: contanti da versare, carta da confermare, scontrini e conti, consegne fuori DA INCASSARE o GIÀ PAGATE;
+    /// SALDA la singola consegna o SALDA TUTTO.
     /// Il barcode del foglio consegna trova la consegna (o apre l'ordine se non è ancora incassato).
     /// </summary>
     public class SospesiPage : PaginaPos
@@ -81,49 +82,100 @@ namespace PosTouch.App.Pagine
 
         private static string E(int cent) => Importi.Euro(cent);
 
+        /// <summary>Consegna fuori con un fattorino ma NON incassata (scontrino al rientro), o già pagata in cassa.</summary>
+        private sealed class InGiro
+        {
+            public long TavoloId; public int Numero; public DateTime Data; public string Cliente = "", Indirizzo = "";
+            public int TotaleCent; public bool GiaPagata;
+        }
+
         private void Carica()
         {
             List<SospesoFattorino> l;
-            try { l = ContestoCassa.Tavoli.SospesiAperti(); }
+            var giro = new List<(int id, string nome, InGiro c)>();
+            try
+            {
+                l = ContestoCassa.Tavoli.SospesiAperti();
+                // affidate senza incassare: i soldi li porta il fattorino, lo scontrino si fa al rientro
+                foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AffidatoId > 0))
+                    giro.Add((t.Asporto.AffidatoId, t.Asporto.AffidatoNome, new InGiro
+                    {
+                        TavoloId = t.Id, Numero = t.Numero, Data = t.Asporto.Orario ?? t.Apertura, Cliente = t.Asporto.Nome ?? "", Indirizzo = t.Asporto.Indirizzo ?? "",
+                        TotaleCent = t.TotaleCent
+                    }));
+                // già pagate in cassa e affidate: il fattorino NON porta soldi, solo da segnare consegnate
+                foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere().Where(o => o.Consegna && o.FattorinoId > 0))
+                    giro.Add((o.FattorinoId, o.Fattorino, new InGiro
+                    {
+                        TavoloId = o.TavoloId, Numero = o.Numero, Data = o.Orario, Cliente = o.Nome ?? "", Indirizzo = o.Indirizzo ?? "",
+                        TotaleCent = o.TotaleCent, GiaPagata = true
+                    }));
+            }
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Sospesi fattorini: {ex}"); l = new List<SospesoFattorino>(); }
-            _totale.Text = l.Count == 0 ? "tutto saldato" : $"da saldare {E(l.Sum(s => s.TotaleCent))}";
+            int daIncassare = giro.Where(g => !g.c.GiaPagata).Sum(g => g.c.TotaleCent);
+            _totale.Text = l.Count == 0 && daIncassare == 0 ? "tutto saldato"
+                : $"da saldare {E(l.Sum(s => s.TotaleCent))}" + (daIncassare > 0 ? $"  ·  da incassare {E(daIncassare)}" : "");
             _lista.BatchBegin();
             _lista.Children.Clear();
-            if (l.Count == 0)
+            if (l.Count == 0 && giro.Count == 0)
                 _lista.Add(new Label { Text = "Nessun sospeso: tutti i fattorini hanno saldato.", FontSize = 16, TextColor = Ui.C("#90A4AE"), HorizontalTextAlignment = TextAlignment.Center, Margin = new Thickness(0, 40) });
-            foreach (var g in l.GroupBy(s => s.FattorinoId))   // per Id: due fattorini con lo stesso nome restano separati
-                _lista.Add(Gruppo(g.First().Fattorino, g.ToList()));
+            // per Id: due fattorini con lo stesso nome restano separati
+            var ids = l.Select(s => s.FattorinoId).Concat(giro.Select(g => g.id)).Distinct().ToList();
+            foreach (var id in ids)
+            {
+                var suoi = l.Where(s => s.FattorinoId == id).ToList();
+                var fuori = giro.Where(g => g.id == id).Select(g => g.c).OrderBy(c => c.Data).ToList();
+                string nome = suoi.FirstOrDefault()?.Fattorino ?? giro.First(g => g.id == id).nome;
+                _lista.Add(Gruppo(nome ?? "", suoi, fuori));
+            }
             _lista.BatchCommit();
         }
 
-        /// <summary>Riquadro di un fattorino: totali, SALDA TUTTO e le sue consegne.</summary>
-        private View Gruppo(string fattorino, List<SospesoFattorino> consegne)
+        /// <summary>Riquadro di un fattorino: totali (scontrini, conti, carta, da incassare), SALDA TUTTO e le sue consegne.</summary>
+        private View Gruppo(string fattorino, List<SospesoFattorino> consegne, List<InGiro> fuori)
         {
             int contanti = consegne.Sum(s => s.ContantiCent), carta = consegne.Sum(s => s.CartaCent);
+            int scontrini = consegne.Where(s => !s.Conto).Sum(s => s.TotaleCent), conti = consegne.Where(s => s.Conto).Sum(s => s.TotaleCent);
+            int daIncassare = fuori.Where(f => !f.GiaPagata).Sum(f => f.TotaleCent);
             var testa = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 10, Padding = new Thickness(14, 10), BackgroundColor = Ui.C("#E3F2FD") };
             var testi = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
-            testi.Add(new Label { Text = $"🛵 {fattorino.ToUpperInvariant()}   ·   {consegne.Count} consegne", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#0D47A1") });
+            testi.Add(new Label { Text = $"🛵 {fattorino.ToUpperInvariant()}   ·   {consegne.Count + fuori.Count} consegne", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#0D47A1") });
             var parti = new List<string>();
             if (contanti > 0) parti.Add($"contanti da versare {E(contanti)}");
             if (carta > 0) parti.Add($"carta da confermare {E(carta)}");
-            testi.Add(new Label { Text = string.Join("   ·   ", parti), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238") });
+            if (daIncassare > 0) parti.Add($"da incassare {E(daIncassare)}");
+            if (parti.Count > 0) testi.Add(new Label { Text = string.Join("   ·   ", parti), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238") });
+            // la distinzione chiesta in cassa: quanto è uscito con lo scontrino e quanto con il conto
+            var dettaglio = new List<string>();
+            if (scontrini > 0) dettaglio.Add($"scontrini {E(scontrini)}");
+            if (conti > 0) dettaglio.Add($"conti {E(conti)}");
+            int giaPagate = fuori.Count(f => f.GiaPagata);
+            if (giaPagate > 0) dettaglio.Add($"{giaPagate} già pagate (niente soldi)");
+            if (dettaglio.Count > 0) testi.Add(new Label { Text = string.Join("   ·   ", dettaglio), FontSize = 13, TextColor = Ui.C("#546E7A") });
             testa.Add(testi, 0, 0);
-            var tutto = Ui.Tasto("✔ SALDA TUTTO", "#2E7D32", fontSize: 15, raggio: 8, altezza: 46);
-            tutto.Padding = new Thickness(16, 0);
-            tutto.Clicked += async (s, e) =>
+            if (consegne.Count > 0)
             {
-                if (!await MessaggioBox.Domanda("SALDA TUTTO", $"{fattorino.ToUpperInvariant()} consegna {E(contanti)} in contanti" + (carta > 0 ? $" (e {E(carta)} pagati con carta)" : "") + $".\n\nSaldare tutte le {consegne.Count} consegne?")) return;
-                Salda(consegne.Select(c => c.Id));
-            };
-            testa.Add(tutto, 1, 0);
+                var tutto = Ui.Tasto("✔ SALDA TUTTO", "#2E7D32", fontSize: 15, raggio: 8, altezza: 46);
+                tutto.Padding = new Thickness(16, 0);
+                tutto.Clicked += async (s, e) =>
+                {
+                    if (!await MessaggioBox.Domanda("SALDA TUTTO", $"{fattorino.ToUpperInvariant()} consegna {E(contanti)} in contanti" + (carta > 0 ? $" (e {E(carta)} pagati con carta)" : "") + $".\n\nSaldare tutte le {consegne.Count} consegne già battute?" +
+                            (daIncassare > 0 ? $"\n\n(Le consegne DA INCASSARE si incassano a parte, con il loro scontrino.)" : "")))
+                    { RimettiFuoco(); return; }
+                    Salda(consegne.Select(c => c.Id));
+                };
+                testa.Add(tutto, 1, 0);
+            }
 
             var v = new VerticalStackLayout { Spacing = 0 };
             v.Add(testa);
             foreach (var c in consegne) v.Add(Riga(c));
+            foreach (var f in fuori) v.Add(RigaFuori(f));
             return new Border { StrokeShape = new RoundRectangle { CornerRadius = 10 }, Stroke = new SolidColorBrush(Ui.C("#BBDEFB")), StrokeThickness = 1, BackgroundColor = Colors.White, Content = v };
         }
 
-        private View Riga(SospesoFattorino c)
+        /// <summary>Riga comune: numero, ora, cliente e indirizzo, poi importo con la sua nota e il tasto.</summary>
+        private Grid Base(int numero, DateTime data, string cliente, string indirizzo)
         {
             var g = new Grid
             {
@@ -133,37 +185,92 @@ namespace PosTouch.App.Pagine
             g.Add(new Border
             {
                 BackgroundColor = Ui.C(TavoliPage.ColoreConsegna), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, HeightRequest = 38,
-                Content = new Label { Text = c.Numero.ToString(), FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
+                Content = new Label { Text = numero.ToString(), FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
             }, 0, 0);
-            bool oggi = ArchivioTavoli.GiornataLavorativa(c.Data) == ArchivioTavoli.GiornataLavorativa();   // alle 00:30 le consegne delle 23 sono "di oggi"
-            g.Add(new Label { Text = oggi ? c.Data.ToString("HH:mm") : c.Data.ToString("dd/MM\nHH:mm"), FontSize = oggi ? 15 : 12, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
+            bool oggi = ArchivioTavoli.GiornataLavorativa(data) == ArchivioTavoli.GiornataLavorativa();   // alle 00:30 le consegne delle 23 sono "di oggi"
+            g.Add(new Label { Text = oggi ? data.ToString("HH:mm") : data.ToString("dd/MM\nHH:mm"), FontSize = oggi ? 15 : 12, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
             var testi = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center };
-            testi.Add(new Label { Text = (c.Cliente ?? "").ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), LineBreakMode = LineBreakMode.TailTruncation });
-            if (!string.IsNullOrWhiteSpace(c.Indirizzo)) testi.Add(new Label { Text = c.Indirizzo, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation });
+            testi.Add(new Label { Text = (cliente ?? "").ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), LineBreakMode = LineBreakMode.TailTruncation });
+            if (!string.IsNullOrWhiteSpace(indirizzo)) testi.Add(new Label { Text = indirizzo, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation });
             g.Add(testi, 2, 0);
-            string pagamento = c.CartaCent == 0 ? "contanti" : c.ContantiCent == 0 ? "carta" : $"contanti {E(c.ContantiCent)} + carta";
-            g.Add(new VerticalStackLayout
+            return g;
+        }
+
+        private static View Importo(int cent, string nota, string colore) => new VerticalStackLayout
+        {
+            VerticalOptions = LayoutOptions.Center, Spacing = 0,
+            Children =
             {
-                VerticalOptions = LayoutOptions.Center, Spacing = 0,
-                Children =
-                {
-                    new Label { Text = E(c.TotaleCent), FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), HorizontalTextAlignment = TextAlignment.End },
-                    new Label { Text = pagamento, FontSize = 12, TextColor = Ui.C(c.CartaCent > 0 && c.ContantiCent == 0 ? "#6A1B9A" : "#2E7D32"), HorizontalTextAlignment = TextAlignment.End }
-                }
-            }, 3, 0);
-            var salda = Ui.Tasto("SALDA", "#43A047", fontSize: 14, raggio: 8, altezza: 40);
-            salda.WidthRequest = 90;
-            salda.Clicked += async (s, e) =>
-            {
-                if (!await MessaggioBox.Domanda($"SALDA CONSEGNA N° {c.Numero}", $"{(c.Cliente ?? "").ToUpperInvariant()}\nFattorino: {(c.Fattorino ?? "").ToUpperInvariant()}\n\n" +
-                        $"Totale {E(c.TotaleCent)} ({pagamento})\n\nSaldare?")) return;
-                Salda(new[] { c.Id });
-            };
-            g.Add(salda, 4, 0);
+                new Label { Text = E(cent), FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), HorizontalTextAlignment = TextAlignment.End },
+                new Label { Text = nota, FontSize = 12, TextColor = Ui.C(colore), HorizontalTextAlignment = TextAlignment.End }
+            }
+        };
+
+        private static View ConLinea(View g)
+        {
             var riga = new Grid();
             riga.Add(g);
             riga.Add(new BoxView { Color = Ui.C("#ECEFF1"), HeightRequest = 1, VerticalOptions = LayoutOptions.Start });
             return riga;
+        }
+
+        private static string Pagamento(SospesoFattorino c) =>
+            (c.Conto ? "conto · " : "scontrino · ") + (c.CartaCent == 0 ? "contanti" : c.ContantiCent == 0 ? "carta" : $"contanti {E(c.ContantiCent)} + carta");
+
+        private View Riga(SospesoFattorino c)
+        {
+            var g = Base(c.Numero, c.Data, c.Cliente, c.Indirizzo);
+            string pagamento = Pagamento(c);
+            g.Add(Importo(c.TotaleCent, pagamento, c.CartaCent > 0 && c.ContantiCent == 0 ? "#6A1B9A" : c.Conto ? "#E65100" : "#2E7D32"), 3, 0);
+            var salda = Ui.Tasto("SALDA", "#43A047", fontSize: 14, raggio: 8, altezza: 40);
+            salda.WidthRequest = 110;
+            salda.Clicked += async (s, e) =>
+            {
+                if (!await MessaggioBox.Domanda($"SALDA CONSEGNA N° {c.Numero}", $"{(c.Cliente ?? "").ToUpperInvariant()}\nFattorino: {(c.Fattorino ?? "").ToUpperInvariant()}\n\n" +
+                        $"Totale {E(c.TotaleCent)} ({pagamento})\n\nSaldare?")) { RimettiFuoco(); return; }
+                Salda(new[] { c.Id });
+            };
+            g.Add(salda, 4, 0);
+            return ConLinea(g);
+        }
+
+        /// <summary>Consegna fuori ma senza sospeso: DA INCASSARE (apre l'ordine per lo scontrino) o GIÀ PAGATA (solo CONSEGNATA).</summary>
+        private View RigaFuori(InGiro f)
+        {
+            var g = Base(f.Numero, f.Data, f.Cliente, f.Indirizzo);
+            g.Add(Importo(f.TotaleCent, f.GiaPagata ? "già pagata" : "da incassare", f.GiaPagata ? "#607D8B" : "#0D47A1"), 3, 0);
+            var b = f.GiaPagata ? Ui.Tasto("CONSEGNATA", "#607D8B", fontSize: 13, raggio: 8, altezza: 40)
+                                : Ui.Tasto("INCASSA", "#1565C0", fontSize: 14, raggio: 8, altezza: 40);
+            b.WidthRequest = 110;
+            b.Clicked += async (s, e) =>
+            {
+                if (f.GiaPagata) await ConsegnataAsync(f.TavoloId, f.Numero, f.Cliente);
+                else await ApriPerIncassoAsync(f.Numero, f.Cliente);
+            };
+            g.Add(b, 4, 0);
+            return ConLinea(g);
+        }
+
+        /// <summary>Consegna già pagata in cassa, rientrata: esce dall'elenco.</summary>
+        private async Task ConsegnataAsync(long tavoloId, int numero, string cliente)
+        {
+            if (!await MessaggioBox.Domanda($"🛵 CONSEGNA N° {numero}", $"{(cliente ?? "").ToUpperInvariant()}\n\nGià pagata in cassa: il fattorino NON porta soldi.\n\nSegnare come CONSEGNATA?"))
+            { RimettiFuoco(); return; }
+            try { ContestoCassa.Tavoli.SegnaEvaso(tavoloId); }
+            catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", ex.Message); }
+            Carica();
+            RimettiFuoco();
+        }
+
+        /// <summary>Consegna non ancora incassata: si apre l'ordine per fare lo scontrino (alla domanda: PAGATO QUI).</summary>
+        private async Task ApriPerIncassoAsync(int numero, string cliente)
+        {
+            if (await MessaggioBox.Domanda($"🛵 ORDINE N° {numero}", $"{(cliente ?? "").ToUpperInvariant()}\n\nNon è ancora incassato.\nAprirlo per fare lo scontrino?\n\nAlla domanda \"CHI HA I SOLDI?\" scegli 💶 PAGATO QUI.\n(Se lo scontrino è già uscito, NON rifarlo: controlla prima.)"))
+            {
+                if (await Navigazione.Chiudi(this) && _apriOrdine != null) await _apriOrdine(numero);
+                return;
+            }
+            RimettiFuoco();
         }
 
         private async void Salda(IEnumerable<long> ids)
@@ -171,6 +278,7 @@ namespace PosTouch.App.Pagine
             try { ContestoCassa.Tavoli.SaldaSospesi(ids.ToList()); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", $"Non saldato:\n{ex.Message}"); return; }
             Carica();
+            RimettiFuoco();
         }
 
         /// <summary>Barcode letto (o numero scritto): salda la consegna trovata, oppure apre l'ordine se non è ancora incassato.</summary>
@@ -201,7 +309,7 @@ namespace PosTouch.App.Pagine
             if (trovato != null)
             {
                 if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {trovato.Numero}", $"{trovato.Cliente.ToUpperInvariant()}\nFattorino: {trovato.Fattorino.ToUpperInvariant()}\n\n" +
-                        $"Totale {E(trovato.TotaleCent)}" + (trovato.CartaCent > 0 ? $" (carta {E(trovato.CartaCent)})" : "") + "\n\nSaldare?"))
+                        $"Totale {E(trovato.TotaleCent)} ({Pagamento(trovato)})\n\nSaldare?"))
                     Salda(new[] { trovato.Id });
                 RimettiFuoco();
                 return;
@@ -209,16 +317,10 @@ namespace PosTouch.App.Pagine
             // non è tra i sospesi: ordine ancora da incassare (scontrino al rientro) o già saldato
             var ordine = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato
                          && (id > 0 ? t.Id == id : int.TryParse(testo, out var n2) && t.Numero == n2));
-            if (ordine != null)
-            {
-                if (await MessaggioBox.Domanda($"🛵 ORDINE N° {ordine.Numero}", $"{(ordine.NomeCliente ?? "").ToUpperInvariant()}\n\nNon risulta ancora incassato.\nAprirlo per fare lo scontrino?\n\nAlla domanda del fattorino scegli \"GIÀ RIENTRATO\".\n(Se lo scontrino è già uscito, NON rifarlo: controlla prima.)"))
-                {
-                    if (await Navigazione.Chiudi(this) && _apriOrdine != null) await _apriOrdine(ordine.Numero);
-                    return;
-                }
-                RimettiFuoco();
-                return;
-            }
+            if (ordine != null) { await ApriPerIncassoAsync(ordine.Numero, ordine.NomeCliente); return; }
+            // già pagata in cassa e partita: al rientro il barcode la segna consegnata
+            var pagata = ContestoCassa.Tavoli.OrdiniDaEvadere().FirstOrDefault(o => id > 0 ? o.TavoloId == id : int.TryParse(testo, out var n3) && o.Numero == n3);
+            if (pagata != null) { await ConsegnataAsync(pagata.TavoloId, pagata.Numero, pagata.Nome); return; }
             var saldato = id > 0 ? ContestoCassa.Tavoli.SospesoDiOrdine(id) : null;
             await MessaggioBox.Avviso("CODICE " + testo.ToUpperInvariant(), saldato?.Saldato == true
                 ? $"La consegna N° {saldato.Numero} è già stata saldata alle {saldato.DataSaldo:HH:mm}."
@@ -232,15 +334,16 @@ namespace PosTouch.App.Pagine
             List<SospesoFattorino> l;
             try { l = ContestoCassa.Tavoli.SospesiSaldatiDa(DateTime.Today.AddDays(-1)); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", ex.Message); return; }
-            if (l.Count == 0) { await MessaggioBox.Info("↩ SALDATI", "Nessuna consegna saldata da ieri a oggi."); return; }
+            if (l.Count == 0) { await MessaggioBox.Info("↩ SALDATI", "Nessuna consegna saldata da ieri a oggi."); RimettiFuoco(); return; }
             var voci = l.Take(30).Select(x => $"N° {x.Numero}  ·  {(x.Cliente ?? "").ToUpperInvariant()}  ·  {E(x.TotaleCent)}  ·  {(x.Fattorino ?? "").ToUpperInvariant()}  ·  saldato {x.DataSaldo:dd/MM HH:mm}").ToList();
             int k = await SceltaBox.Testi("↩ RIAPRI UNA CONSEGNA SALDATA PER SBAGLIO", voci, 1);
-            if (k < 0) return;
+            if (k < 0) { RimettiFuoco(); return; }
             var c = l[k];
-            if (!await MessaggioBox.Domanda("↩ RIAPRI", $"La consegna N° {c.Numero} ({(c.Cliente ?? "").ToUpperInvariant()}) torna tra i sospesi di {(c.Fattorino ?? "").ToUpperInvariant()}.\n\nContinuare?")) return;
+            if (!await MessaggioBox.Domanda("↩ RIAPRI", $"La consegna N° {c.Numero} ({(c.Cliente ?? "").ToUpperInvariant()}) torna tra i sospesi di {(c.Fattorino ?? "").ToUpperInvariant()}.\n\nContinuare?")) { RimettiFuoco(); return; }
             try { ContestoCassa.Tavoli.RiapriSospeso(c.Id); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", $"Non riaperta:\n{ex.Message}"); return; }
             Carica();
+            RimettiFuoco();
         }
 
         private void RimettiFuoco() => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(200), () => _codice.Focus());

@@ -165,6 +165,17 @@ namespace PosTouch.App.Dialoghi
                 }
                 catch { }
             });
+            // tastiera aperta su un campo della pagina (es. barcode in SOSPESI): la finestra finiva schiacciata sopra la tastiera
+            // e il primo tocco andava perso a chiuderla → prima si chiude la tastiera e si toglie il campo attivo
+            try
+            {
+                foreach (var campo in pagina.GetVisualTreeDescendants().OfType<InputView>().Where(x => x.IsFocused).ToList())
+                {
+                    campo.Unfocus();
+                    _ = campo.HideSoftInputAsync(System.Threading.CancellationToken.None);
+                }
+            }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Chiusura tastiera: {ex.Message}"); }
             try
             {
                 pagina.Disappearing += sparita;

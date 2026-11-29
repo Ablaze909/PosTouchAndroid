@@ -32,7 +32,7 @@ namespace PosTouch.App.Pagine
         // filtri ricordati finché l'app è aperta
         private static int _ordine;          // 0 orario, 1 nome, 2 numero
         private static int _giorno;          // 0 oggi, 1 domani, 2 tutti
-        private static bool _mostraPagati = true;
+        private static bool _mostraPagati;   // ✓ USCITI: anche gli ordini pagati e già ritirati/consegnati
 
         private ConfigAsporto CfgAsporto => Cfg.Asporto ?? new ConfigAsporto();
 
@@ -77,7 +77,7 @@ namespace PosTouch.App.Pagine
             _filtriAsporto.Children.Clear();
             _filtriAsporto.Add(Segmento(new[] { "ORARIO", "NOME", "N°" }, _ordine, i => _ordine = i));
             _filtriAsporto.Add(Segmento(new[] { "OGGI", "DOMANI", "TUTTI" }, _giorno, i => _giorno = i));
-            var pagati = Ui.Tasto("✓ PAGATI", _mostraPagati ? "#546E7A" : "#FFFFFF", _mostraPagati ? "#FFFFFF" : "#546E7A", 13, 8, altezza: 44);
+            var pagati = Ui.Tasto("✓ USCITI", _mostraPagati ? "#546E7A" : "#FFFFFF", _mostraPagati ? "#FFFFFF" : "#546E7A", 13, 8, altezza: 44);
             pagati.BorderColor = Ui.C("#B0BEC5"); pagati.BorderWidth = 1; pagati.Padding = new Thickness(12, 0);
             pagati.Clicked += (s, e) => { _mostraPagati = !_mostraPagati; RinfrescaAsporto(); };
             _filtriAsporto.Add(pagati);
@@ -129,6 +129,12 @@ namespace PosTouch.App.Pagine
             public string Sotto = "";
             public int TotaleCent;
             public bool Pagato, DaComandare, Preconto, ErroreStampa;
+            /// <summary>Pagato ma non ancora uscito (pagato in anticipo): resta in elenco da ritirare / da far partire.</summary>
+            public bool DaEvadere;
+            /// <summary>Fattorino che ha il sacchetto (affidata, o partita coi soldi da portare).</summary>
+            public string Fattorino = "";
+            /// <summary>Ancora da fare: aperto, o pagato ma non uscito.</summary>
+            public bool DaFare => !Pagato || DaEvadere;
             public TavoloAperto Tavolo;
             public OrdineAsporto Registro;
         }
@@ -153,22 +159,30 @@ namespace PosTouch.App.Pagine
                     Nome = string.IsNullOrWhiteSpace(a.Nome) ? "(cliente da inserire)" : a.Nome,
                     Sotto = a.Consegna ? (string.IsNullOrWhiteSpace(a.Indirizzo) ? "indirizzo da inserire" : a.Indirizzo) : a.Telefono,
                     TotaleCent = t.TotaleCent, DaComandare = t.DaComandare || t.StorniDaInviare, Preconto = t.Preconto,
-                    ErroreStampa = errori.Contains($"{ConfigSale.SalaAsporto}:{t.Numero}"), Tavolo = t
+                    ErroreStampa = errori.Contains($"{ConfigSale.SalaAsporto}:{t.Numero}"), Tavolo = t, Fattorino = a.AffidatoNome ?? ""
                 });
+            }
+            VoceAsporto DaRegistro(OrdineAsporto o) => new VoceAsporto
+            {
+                TavoloId = o.TavoloId, Numero = o.Numero, Consegna = o.Consegna, Orario = o.Orario, Nome = o.Nome,
+                Sotto = o.Consegna ? o.Indirizzo : o.Telefono, TotaleCent = o.TotaleCent, Pagato = true, DaEvadere = o.DaEvadere,
+                Fattorino = o.Fattorino ?? "", Registro = o
+            };
+            // pagati e non ancora usciti: sempre (come gli aperti, anche quelli rimasti indietro dei giorni prima)
+            foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere())
+            {
+                bool arretrato = _giorno == 0 && FasceAsporto.Giornata(Cfg, o.Orario) < oggi;
+                if (arretrato || NelGiorno(o.Orario, o.Orario)) l.Add(DaRegistro(o));
             }
             if (_mostraPagati)
             {
                 var da = giorno ?? oggi.AddDays(-1);
                 var a = giorno?.AddDays(1) ?? oggi.AddDays(7);
-                foreach (var o in ContestoCassa.Tavoli.OrdiniAsporto(da.AddMinutes(Cfg.MinutiFineGiornata), a.AddMinutes(Cfg.MinutiFineGiornata)).Where(o => o.Pagato))
-                    l.Add(new VoceAsporto
-                    {
-                        TavoloId = o.TavoloId, Numero = o.Numero, Consegna = o.Consegna, Orario = o.Orario, Nome = o.Nome,
-                        Sotto = o.Consegna ? o.Indirizzo : o.Telefono, TotaleCent = o.TotaleCent, Pagato = true, Registro = o
-                    });
+                foreach (var o in ContestoCassa.Tavoli.OrdiniAsporto(da.AddMinutes(Cfg.MinutiFineGiornata), a.AddMinutes(Cfg.MinutiFineGiornata)).Where(o => o.Pagato && o.Evaso))
+                    l.Add(DaRegistro(o));
             }
-            // senza orario (cliente a fine ordine) in fondo; i pagati dopo gli aperti a parità di ordine
-            var aperti = l.OrderBy(v => v.Pagato);
+            // senza orario (cliente a fine ordine) in fondo; i già usciti dopo quelli da fare a parità di ordine
+            var aperti = l.OrderBy(v => !v.DaFare);
             return (_ordine == 1 ? aperti.ThenBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Orario ?? DateTime.MaxValue)
                     : _ordine == 2 ? aperti.ThenBy(v => v.Numero)
                     : aperti.ThenBy(v => v.Orario ?? DateTime.MaxValue).ThenBy(v => v.Numero)).ToList();
@@ -205,8 +219,8 @@ namespace PosTouch.App.Pagine
             bool consegne = CfgAsporto.AbilitaConsegna || voci.Any(v => v.Consegna);
             // ogni 10 s: si ridisegna solo se cambia qualcosa
             string firma = $"{consegne}|{_ordine}|{_giorno}|{_mostraPagati}|" + string.Join(";", voci.Select(v =>
-                $"{v.TavoloId}:{v.Consegna}:{v.Orario:yyyyMMddHHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.Pagato}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
-            int ritiri = voci.Count(v => !v.Consegna && !v.Pagato), cons = voci.Count(v => v.Consegna && !v.Pagato);
+                $"{v.TavoloId}:{v.Consegna}:{v.Orario:yyyyMMddHHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.Pagato}:{v.DaEvadere}:{v.Fattorino}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
+            int ritiri = voci.Count(v => !v.Consegna && v.DaFare), cons = voci.Count(v => v.Consegna && v.DaFare);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
             _info.Text = consegne ? $"Asporto ({giorno}) — {ritiri} ritiri · {cons} consegne da evadere" : $"Asporto ({giorno}) — {ritiri} ritiri da evadere";
             AggiornaTastoSospesi(sospesi);
@@ -278,7 +292,8 @@ namespace PosTouch.App.Pagine
                 Ui.Tocco(_riquadro, async () =>
                 {
                     if (Ui.ToccoDaIgnorare() || _v == null) return;
-                    if (_v.Pagato) await AnteprimaAsportoAsync(_v);
+                    if (_v.DaEvadere) await _p.MenuPagatoAsync(_v);   // pagato, da ritirare / far partire: RITIRATO, AFFIDA…
+                    else if (_v.Pagato) await AnteprimaAsportoAsync(_v);
                     else await _p.ApriAsportoAsync(_v.Numero);
                 });
                 Ui.TenutoPremuto(_riquadro, () => { if (_v != null) _ = _p.MenuAsportoAsync(_v); });
@@ -303,15 +318,19 @@ namespace PosTouch.App.Pagine
                 _sotto.IsVisible = !string.IsNullOrWhiteSpace(v.Sotto);
                 (string testo, string sfondo, string col) s =
                     v.ErroreStampa ? ("⚠ STAMPA", "#212121", "#FF8A80")
-                    : v.Pagato ? ("✓ PAGATO", "#E8F5E9", "#2E7D32")
+                    : v.DaEvadere && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"✓ PAGATO · 🛵 {v.Fattorino.ToUpperInvariant()}", "#E8F5E9", "#2E7D32")
+                    : v.DaEvadere ? ("✓ PAGATO", "#C8E6C9", "#1B5E20")
+                    : v.Pagato ? ("✓ USCITO", "#ECEFF1", "#607D8B")
+                    : !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA INCASSARE", "#E3F2FD", "#0D47A1")
                     : v.DaComandare ? ("DA INVIARE", "#FFF3E0", "#E65100")
                     : v.Preconto ? ("PRECONTO", "#FFF9C4", "#795548")
                     : (null, null, null);
                 _stato.IsVisible = s.testo != null;
                 if (s.testo != null) { _statoTesto.Text = s.testo; _statoTesto.TextColor = Ui.C(s.col); _stato.BackgroundColor = Ui.C(s.sfondo); }
                 _totale.Text = $"€ {v.TotaleCent / 100m:N2}";
-                _riquadro.BackgroundColor = Ui.C(v.Pagato ? "#F5F7F8" : "#FFFFFF");
-                _riquadro.Opacity = v.Pagato ? 0.65 : 1;
+                bool uscito = v.Pagato && !v.DaEvadere;
+                _riquadro.BackgroundColor = Ui.C(uscito ? "#F5F7F8" : "#FFFFFF");
+                _riquadro.Opacity = uscito ? 0.65 : 1;
                 _riquadro.Stroke = new SolidColorBrush(Ui.C(v.DaComandare ? "#FF6F00" : "#E0E6EA"));
                 _riquadro.StrokeThickness = v.DaComandare ? 2 : 1;
             }

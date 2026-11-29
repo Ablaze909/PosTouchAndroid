@@ -23,6 +23,8 @@ namespace PosTouch.Core.Sale
         public int TotaleCent => ContantiCent + CartaCent;
         public bool Saldato { get; set; }
         public DateTime? DataSaldo { get; set; }
+        /// <summary>Chiusa con il CONTO (non fiscale) invece che con lo scontrino.</summary>
+        public bool Conto { get; set; }
         /// <summary>Codice del barcode del foglio consegna ("A" + id dell'ordine).</summary>
         public string Codice => CodiceConsegna(TavoloId);
 
@@ -50,6 +52,7 @@ namespace PosTouch.Core.Sale
             // chi ha incassato e chi ha saldato: con più operatori la stessa consegna contava in due turni (0 = versione vecchia)
             AggiungiColonna(c, "SospesiFattorini", "OperatoreId", "INTEGER NOT NULL DEFAULT 0");
             AggiungiColonna(c, "SospesiFattorini", "OperatoreSaldoId", "INTEGER NOT NULL DEFAULT 0");
+            AggiungiColonna(c, "SospesiFattorini", "Conto", "INTEGER NOT NULL DEFAULT 0");   // 1 = conto non fiscale
         }
 
         /// <summary>Operatore del turno in corso (0 = gestione operatori spenta): lo imposta l'app.</summary>
@@ -61,8 +64,8 @@ namespace PosTouch.Core.Sale
         private static void RegistraSospeso(SqliteConnection c, SqliteTransaction tx, TavoloAperto t, int op)
         {
             if (t.FattorinoId <= 0 || t.Asporto?.Consegna != true) return;   // solo le consegne: un ritiro non ha fattorino
-            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, OperatoreId)
-                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car, $op)", ("$op", op),
+            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, OperatoreId, Conto)
+                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car, $op, $cto)", ("$op", op), ("$cto", t.ChiusoConConto ? 1 : 0),
                    ("$t", t.Id), ("$n", t.Numero), ("$d", DateTime.Now.ToString(FormatoData)), ("$f", t.FattorinoId), ("$fn", t.FattorinoNome ?? ""),
                    ("$cli", t.Asporto?.Nome ?? ""), ("$ind", t.Asporto?.Indirizzo ?? ""), ("$con", t.SospesoContantiCent), ("$car", t.SospesoCartaCent));
         }
@@ -109,7 +112,7 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = "SELECT Id, TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, Saldato, DataSaldo FROM SospesiFattorini " + filtro;
+                cmd.CommandText = "SELECT Id, TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, Saldato, DataSaldo, IFNULL(Conto,0) FROM SospesiFattorini " + filtro;
                 foreach (var (n, v) in parametri) cmd.Parameters.AddWithValue(n, v);
                 var l = new List<SospesoFattorino>();
                 using var r = cmd.ExecuteReader();
@@ -118,7 +121,7 @@ namespace PosTouch.Core.Sale
                     {
                         Id = r.GetInt64(0), TavoloId = r.GetInt64(1), Numero = r.GetInt32(2), Data = TavoloAperto.LeggiData(r.GetString(3)) ?? DateTime.Now,
                         FattorinoId = r.GetInt32(4), Fattorino = r.GetString(5), Cliente = r.GetString(6), Indirizzo = r.GetString(7),
-                        ContantiCent = r.GetInt32(8), CartaCent = r.GetInt32(9), Saldato = r.GetInt32(10) == 1, DataSaldo = TavoloAperto.LeggiData(r.GetString(11))
+                        ContantiCent = r.GetInt32(8), CartaCent = r.GetInt32(9), Saldato = r.GetInt32(10) == 1, DataSaldo = TavoloAperto.LeggiData(r.GetString(11)), Conto = r.GetInt32(12) == 1
                     });
                 return l;
             }

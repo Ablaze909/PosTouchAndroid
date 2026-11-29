@@ -151,7 +151,18 @@ namespace PosTouch.Core.Sale
         /// Foglio consegna sulla stampante preconti dell'asporto. <paramref name="righe"/>: quelle del documento appena emesso
         /// (null = l'ordine a video). Restituisce null se stampato.
         /// </summary>
-        public async Task<string> FoglioConsegnaAsync(IList<RigaScontrino> righe = null, int copie = 1)
+        /// <summary>Riga per il fattorino sul foglio: soldi da prendere o niente.</summary>
+        public static string TestoPagamento(bool giaPagato, int contantiCent, int cartaCent)
+        {
+            string E(int c) => (c / 100m).ToString("F2", new System.Globalization.CultureInfo("it-IT"));
+            if (giaPagato) return "GIA' PAGATO";
+            if (contantiCent <= 0 && cartaCent > 0) return $"CARTA EURO {E(cartaCent)}";
+            return $"INCASSARE EURO {E(contantiCent + cartaCent)}";
+        }
+
+        /// <param name="pagamento">riga per il fattorino (<see cref="TestoPagamento"/>); null = "INCASSARE" col totale</param>
+        /// <param name="fattorino">nome sul foglio; null = quello del tavolo</param>
+        public async Task<string> FoglioConsegnaAsync(IList<RigaScontrino> righe = null, int copie = 1, string pagamento = null, string fattorino = null)
         {
             var imp = _impostazioni();
             if (!IsAsporto || Tavolo.Asporto?.Consegna != true) return "Il foglio consegna è solo per le consegne a domicilio.";
@@ -159,7 +170,9 @@ namespace PosTouch.Core.Sale
             if (!righe.Any(r => r.Tipo == TipoRiga.Prodotto)) return "Non ci sono articoli.";
             var pre = imp.StampantePreconti(Tavolo.SalaId);
             if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
-            var una = LayoutConsegna.Crea(imp.IntestazioneConto1, Tavolo.Numero, Tavolo.Asporto, righe, Tavolo.FattorinoNome, Tavolo.Id, DateTime.Now);
+            int tot = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
+            var una = LayoutConsegna.Crea(imp.IntestazioneConto1, Tavolo.Numero, Tavolo.Asporto, righe, fattorino ?? Tavolo.FattorinoNome, Tavolo.Id, DateTime.Now,
+                                          pagamento ?? TestoPagamento(false, tot, 0));
             var tutte = new List<byte>();
             for (int i = 0; i < Math.Clamp(copie, 1, 2); i++) tutte.AddRange(Finitura.Applica(una, pre, imp.Sale.CicalinoComande));
             string errore = await AccessoStampanti.InviaAsync(pre.IP, pre.Porta, tutte.ToArray(), TimeSpan.FromSeconds(10), pre.ControlloStato);

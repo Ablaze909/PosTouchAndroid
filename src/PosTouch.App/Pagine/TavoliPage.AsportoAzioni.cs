@@ -42,6 +42,8 @@ namespace PosTouch.App.Pagine
             else if (!string.IsNullOrWhiteSpace(v.Registro?.Riepilogo)) righe.AddRange(v.Registro.Riepilogo.Split('\n'));
             righe.Add("");
             righe.Add($"TOTALE € {v.TotaleCent / 100m:N2}" + (v.Pagato ? "  ✓ PAGATO" : ""));
+            if (!string.IsNullOrWhiteSpace(v.Fattorino)) righe.Add($"🛵 Fattorino: {v.Fattorino.ToUpperInvariant()}" + (v.Registro?.DaFattorino == true ? " (porta i soldi)" : ""));
+            if (v.Pagato) righe.Add(v.DaEvadere ? "⏳ Pagato, NON ancora uscito" : "✅ Uscito");
 
             string tipo = v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO";
             string ora = v.Orario.HasValue ? $" · ORE {v.Orario:HH:mm}" + (ArchivioTavoli.GiornataLavorativa(v.Orario.Value) != ArchivioTavoli.GiornataLavorativa() ? $" del {v.Orario:dd/MM}" : "") : "";
@@ -56,8 +58,21 @@ namespace PosTouch.App.Pagine
             Cliente c = null;
             if (a.ClienteId > 0) { try { c = ContestoCassa.Tavoli.LeggiCliente(a.ClienteId); } catch { c = null; } }
             var voci = new List<string> { "📋 VEDI ORDINE", c != null ? "✏️ SCHEDA CLIENTE" : "💾 SALVA COME CLIENTE", "🕒 CAMBIA CLIENTE O ORARIO" };
+            // consegna da incassare al rientro: parte col fattorino senza scontrino
+            bool affida = v.Consegna && CfgAsporto.UsaFattorini;
+            if (affida) voci.Add(a.AffidatoId > 0 ? $"🛵 CAMBIA FATTORINO ({a.AffidatoNome.ToUpperInvariant()})" : "🛵 AFFIDA A… (incassa al rientro)");
+            if (affida && a.AffidatoId > 0) voci.Add("↩ TOGLI AFFIDO (non è partita)");
             int scelta = await SceltaBox.Testi($"ORDINE N° {v.Numero}\n{v.Nome.ToUpperInvariant()}", voci, 1);
             if (scelta == 0) { await AnteprimaAsportoAsync(v); return; }
+            if (scelta == 3 && affida) { await AffidaApertoAsync(v); return; }
+            if (scelta == 4 && affida)
+            {
+                if (!await MessaggioBox.Domanda("TOGLI AFFIDO", $"La consegna N° {v.Numero} non è più affidata a {a.AffidatoNome.ToUpperInvariant()}.\n\nContinuare?")) return;
+                try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, ""); }
+                catch (Exception ex) { await MessaggioBox.Errore("AFFIDO", ex.Message); }
+                RinfrescaAsporto();
+                return;
+            }
             DatiAsporto dati;
             if (scelta == 1)
             {
@@ -87,6 +102,88 @@ namespace PosTouch.App.Pagine
                 PosTouch.Core.Diagnostica.LogManager.Error($"Modifica ordine asporto: {ex}");
                 await MessaggioBox.Errore("ASPORTO", $"Ordine NON aggiornato:\n{ex.Message}");
             }
+            RinfrescaAsporto();
+        }
+
+        // ══════════════ 🛵 AFFIDA / RITIRATO ══════════════
+
+        /// <summary>
+        /// Consegna NON incassata che parte col fattorino (scontrino al rientro): si segna a chi è affidata e
+        /// esce il foglio con "INCASSARE". Nei SOSPESI compare sotto il fattorino come "da incassare".
+        /// </summary>
+        private async Task AffidaApertoAsync(VoceAsporto v)
+        {
+            var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(i soldi li prende lui: scontrino al rientro)");
+            if (f == null) return;
+            string errore = null;
+            try
+            {
+                ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome);
+                var s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, v.Numero);
+                errore = await s.FoglioConsegnaAsync(null, CfgAsporto.CopieFoglio, fattorino: f.Nome);
+            }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Affida consegna: {ex}");
+                await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}");
+                return;
+            }
+            PosTouch.Core.Diagnostica.LogManager.Info($"Consegna N° {v.Numero} affidata a {f.Nome} (da incassare al rientro)");
+            if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore + "\n\nLa consegna è comunque affidata: nel foglio va scritto INCASSARE a mano.");
+            RinfrescaAsporto();
+        }
+
+        /// <summary>Ordine pagato in anticipo e non ancora uscito: RITIRATO / CONSEGNATA, AFFIDA (foglio "GIA' PAGATO"), vedi.</summary>
+        private async Task MenuPagatoAsync(VoceAsporto v)
+        {
+            var voci = new List<string> { v.Consegna ? "✅ CONSEGNATA" : "✅ RITIRATO" };
+            bool affida = v.Consegna && CfgAsporto.UsaFattorini;
+            if (affida) voci.Add(string.IsNullOrWhiteSpace(v.Fattorino) ? "🛵 AFFIDA A… (foglio GIÀ PAGATO)" : $"🛵 CAMBIA FATTORINO ({v.Fattorino.ToUpperInvariant()})");
+            voci.Add("📋 VEDI ORDINE");
+            int k = await SceltaBox.Testi($"{(v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO")} N° {v.Numero}  ·  ✓ PAGATO\n{v.Nome.ToUpperInvariant()}", voci, 1);
+            if (k < 0) return;
+            if (k == 0)
+            {
+                try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId); }
+                catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", ex.Message); return; }
+                RinfrescaAsporto();
+                return;
+            }
+            if (affida && k == 1) { await AffidaPagatoAsync(v); return; }
+            await AnteprimaAsportoAsync(v);
+        }
+
+        /// <summary>Consegna già pagata in cassa che parte: nessun sospeso, foglio con "GIA' PAGATO" (dal riepilogo dell'ordine).</summary>
+        private async Task AffidaPagatoAsync(VoceAsporto v)
+        {
+            var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(già pagata: il fattorino NON chiede soldi)");
+            if (f == null) return;
+            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); }
+            catch (Exception ex) { await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}"); return; }
+            string errore = null;
+            var o = v.Registro;
+            if (CfgAsporto.FoglioAutomatico && o != null)
+            {
+                try
+                {
+                    var imp = ContestoCassa.Impostazioni;
+                    var pre = imp.StampantePreconti(ConfigSale.SalaAsporto);
+                    if (!pre.Assegnata) errore = "Nessuna stampante PRECONTI impostata: foglio consegna NON stampato.";
+                    else
+                    {
+                        var dati = new DatiAsporto { Consegna = true, Orario = o.Orario, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono };
+                        var una = PosTouch.Core.Stampa.LayoutConsegna.Crea(imp.IntestazioneConto1, o.Numero, dati, null, f.Nome, o.TavoloId, DateTime.Now,
+                            SessioneTavolo.TestoPagamento(true, 0, 0), (o.Riepilogo ?? "").Split('\n'), o.TotaleCent);
+                        var tutte = new List<byte>();
+                        for (int i = 0; i < Math.Clamp(CfgAsporto.CopieFoglio, 1, 2); i++) tutte.AddRange(PosTouch.Core.Stampa.Finitura.Applica(una, pre, imp.Sale.CicalinoComande));
+                        string err = await PosTouch.Core.Stampa.AccessoStampanti.InviaAsync(pre.IP, pre.Porta, tutte.ToArray(), TimeSpan.FromSeconds(10), pre.ControlloStato);
+                        if (err != null) errore = $"Impossibile stampare su {pre.Descrizione}.\n{err}\n\nFoglio consegna NON stampato.";
+                    }
+                }
+                catch (Exception ex) { errore = ex.Message; PosTouch.Core.Diagnostica.LogManager.Error($"Foglio consegna pagata: {ex}"); }
+            }
+            PosTouch.Core.Diagnostica.LogManager.Info($"Consegna N° {v.Numero} (già pagata) affidata a {f.Nome}");
+            if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore + "\n\nDì al fattorino che è GIÀ PAGATA.");
             RinfrescaAsporto();
         }
 

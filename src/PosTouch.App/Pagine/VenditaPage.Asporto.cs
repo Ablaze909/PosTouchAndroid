@@ -57,44 +57,81 @@ namespace PosTouch.App.Pagine
             return true;
         }
 
-        // ══════════════ FASE 2: fattorini e foglio consegna ══════════════
+        // ══════════════ FASE 2: chi ha i soldi, fattorini e foglio consegna ══════════════
 
         /// <summary>
-        /// Consegna con i fattorini attivi: prima di chiudere (scontrino o conto) si sceglie chi la porta.
-        /// Annullato = niente documento. Senza fattorini in elenco si chiude normalmente.
+        /// Prima di chiudere un ordine da asporto (scontrino o conto):
+        /// • CONSEGNA con i fattorini: CHI HA I SOLDI? — 💶 PAGATO QUI (soldi in cassa, nessun sospeso) oppure
+        ///   🛵 LI PORTA IL FATTORINO (scelto: l'importo va nei suoi sospesi, parte ora col foglio "INCASSARE").
+        ///   Pagato qui e non ancora partita → resta in elenco come PAGATO (poi 🛵 AFFIDA). Già affidata → rientrata, esce.
+        /// • RITIRO pagato molto prima dell'orario: il cliente lo porta via ora o resta in elenco come PAGATO.
+        /// Annullato = niente documento.
         /// </summary>
         private async Task<bool> FattorinoProntoAsync()
         {
             var t = _sessione?.Tavolo;
             if (t == null) return true;
             // si sceglie ogni volta: un fattorino rimasto da un tentativo annullato non deve finire su un ritiro
-            t.FattorinoId = 0; t.FattorinoNome = "";
-            if (!_sessione.IsAsporto || t.Asporto?.Consegna != true || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
+            t.FattorinoId = 0; t.FattorinoNome = ""; t.EvasoOra = true;
+            if (!_sessione.IsAsporto || t.Asporto == null) return true;
+            var a = t.Asporto;
+            bool affidata = a.Consegna && a.AffidatoId > 0;
+            if (a.Consegna && Cfg.Sale.Asporto?.UsaFattorini == true)
+            {
+                string chi = affidata ? $"Affidata a {a.AffidatoNome.ToUpperInvariant()}" : "Il cliente ha pagato qui, o pagherà al fattorino?";
+                int s = await SceltaBox.Testi($"💶 CHI HA I SOLDI?  ·  CONSEGNA N° {t.Numero}\n{a.Nome}\n{chi}",
+                    new[] { "💶 PAGATO QUI\n(soldi in cassa)", affidata ? $"🛵 LI PORTA {a.AffidatoNome.ToUpperInvariant()}\n(non è ancora rientrato)" : "🛵 LI PORTA IL FATTORINO\n(parte adesso)" }, 2);
+                if (s < 0) return false;
+                if (s == 1)
+                {
+                    if (affidata) { t.FattorinoId = a.AffidatoId; t.FattorinoNome = a.AffidatoNome; return true; }
+                    var f = await ScegliFattorinoAsync($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{a.Nome}");
+                    if (f == null) return false;
+                    (t.FattorinoId, t.FattorinoNome) = (f.Id, f.Nome);
+                    return true;
+                }
+                // pagato qui: già affidata = è rientrata con i soldi (esce); altrimenti si chiede se è già partita
+                if (affidata) return true;
+                int p = await SceltaBox.Testi($"CONSEGNA N° {t.Numero} PAGATA QUI\n{a.Nome}",
+                    new[] { "⏳ PARTE DOPO\n(resta in elenco: poi 🛵 AFFIDA)", "✅ GIÀ CONSEGNATA" }, 2);
+                if (p < 0) return false;
+                t.EvasoOra = p == 1;
+                return true;
+            }
+            // ritiro (o consegna senza fattorini) pagato molto prima dell'orario: forse il cliente passa dopo
+            if (a.Orario.HasValue && a.Orario.Value > DateTime.Now.AddMinutes(15))
+            {
+                int r = await SceltaBox.Testi($"{(a.Consegna ? "CONSEGNA" : "RITIRO")} N° {t.Numero} DELLE {a.Orario:HH:mm}\n{a.Nome}",
+                    a.Consegna ? new[] { "⏳ PARTE DOPO\n(resta in elenco come PAGATO)", "✅ GIÀ CONSEGNATA" }
+                               : new[] { "⏳ PASSA DOPO\n(resta in elenco come PAGATO)", "✅ LO PORTA VIA ORA" }, 2);
+                if (r < 0) return false;
+                t.EvasoOra = r == 1;
+            }
+            return true;
+        }
+
+        /// <summary>Scelta del fattorino (null = annullato o nessun fattorino, con avviso).</summary>
+        internal static async Task<PosTouch.Core.Modelli.Operatore> ScegliFattorinoAsync(string titolo)
+        {
             List<PosTouch.Core.Modelli.Operatore> fattorini;
             try { fattorini = ContestoCassa.Operatori.Archivio.Operatori().Where(o => o.IsFattorino).ToList(); }
             catch (Exception ex) { LogManager.Error($"Elenco fattorini: {ex.Message}"); fattorini = new(); }
             if (fattorini.Count == 0)
             {
-                await MessaggioBox.Avviso("🛵 FATTORINI", "Non c'è nessun fattorino: in Back office → OPERATORI metti la spunta \"Fattorino\".\n\nLa consegna si chiude senza fattorino.");
-                t.FattorinoId = 0; t.FattorinoNome = "";
-                return true;
+                await MessaggioBox.Avviso("🛵 FATTORINI", "Non c'è nessun fattorino: in Back office → OPERATORI metti la spunta \"Fattorino\".");
+                return null;
             }
-            // GIÀ RIENTRATO: consegna fatta e soldi portati, si incassa ora → nessun sospeso (prima si sceglieva il fattorino
-            // e nasceva un debito per soldi già nel cassetto)
-            var voci = fattorini.Select(o => o.Nome).Concat(new[] { "SENZA FATTORINO", "GIÀ RIENTRATO (soldi in cassa)" }).ToList();
-            int i = await SceltaBox.Testi($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{t.Asporto.Nome}", voci, voci.Count > 4 ? 3 : 2);
-            if (i < 0) return false;
-            if (i < fattorini.Count) { t.FattorinoId = fattorini[i].Id; t.FattorinoNome = fattorini[i].Nome; }
-            else if (i == fattorini.Count + 1) { t.FattorinoId = 0; t.FattorinoNome = ""; LogManager.Info($"Consegna N° {t.Numero}: incassata al rientro del fattorino"); }
-            else { t.FattorinoId = 0; t.FattorinoNome = ""; }
-            return true;
+            int i = await SceltaBox.Testi(titolo, fattorini.Select(o => "🛵 " + o.Nome).ToList(), fattorini.Count > 4 ? 3 : 2);
+            return i < 0 ? null : fattorini[i];
         }
 
         /// <summary>Importo che il fattorino deve saldare: contanti (anche conto) e carta. pagamento null = conto.</summary>
         private void ImpostaSospeso(PosTouch.Core.Vendita.Pagamento pagamento, List<RigaScontrino> righe)
         {
             var t = _sessione?.Tavolo;
-            if (t == null || t.FattorinoId <= 0) return;
+            if (t == null) return;
+            t.ChiusoConConto = pagamento == null;   // nei sospesi: conto o scontrino
+            if (t.FattorinoId <= 0) return;
             int totale = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
             int contanti = pagamento == null || pagamento.Metodo == PosTouch.Core.Modelli.MetodiPagamento.Contanti ? totale
                          : pagamento.Metodo == PosTouch.Core.Modelli.MetodiPagamento.Misto ? Math.Clamp(pagamento.MistoContantiCent, 0, totale) : 0;
@@ -102,20 +139,29 @@ namespace PosTouch.App.Pagine
             t.SospesoCartaCent = totale - contanti;
         }
 
-        /// <summary>Foglio consegna stampato da solo alla chiusura (se l'opzione è accesa). Un errore avvisa ma non ferma nulla.</summary>
+        /// <summary>
+        /// Foglio consegna alla chiusura (se l'opzione è accesa): solo quando parte ADESSO col fattorino che porta i soldi
+        /// ("INCASSARE"). Pagata qui: il foglio esce con 🛵 AFFIDA (o non serve, se è già consegnata). Un errore avvisa ma non ferma nulla.
+        /// </summary>
         private async Task FoglioAutomaticoAsync(List<RigaScontrino> righe)
         {
             var a = Cfg.Sale.Asporto;
-            if (_sessione?.IsAsporto != true || _sessione.Tavolo.Asporto?.Consegna != true || a?.FoglioAutomatico != true) return;
+            var t = _sessione?.Tavolo;
+            if (_sessione?.IsAsporto != true || t.Asporto?.Consegna != true || a?.FoglioAutomatico != true) return;
+            if (a.UsaFattorini && t.FattorinoId <= 0) return;
             string errore;
             MostraAttesa(true, "⏳ Stampa foglio consegna...");
-            try { errore = await _sessione.FoglioConsegnaAsync(righe, a.CopieFoglio); }
+            try
+            {
+                string pag = SessioneTavolo.TestoPagamento(t.FattorinoId <= 0, t.SospesoContantiCent, t.SospesoCartaCent);
+                errore = await _sessione.FoglioConsegnaAsync(righe, a.CopieFoglio, pag);
+            }
             catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
             finally { MostraAttesa(false); }
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore);
         }
 
-        /// <summary>🧾 FOGLIO: foglio consegna a richiesta (anche prima di incassare).</summary>
+        /// <summary>🧾 FOGLIO: foglio consegna a richiesta (ordine non ancora incassato: "INCASSARE").</summary>
         private async void OnFoglioConsegna(object sender, EventArgs e)
         {
             if (CombinazioneAperta() || _sessione?.IsAsporto != true || _venditaAvviata || _uscitaInCorso) return;
@@ -124,7 +170,7 @@ namespace PosTouch.App.Pagine
             _sessione.Tavolo.FattorinoId = 0; _sessione.Tavolo.FattorinoNome = "";
             string errore;
             MostraAttesa(true, "⏳ Stampa foglio consegna...");
-            try { errore = await _sessione.FoglioConsegnaAsync(null, Cfg.Sale.Asporto?.CopieFoglio ?? 1); }
+            try { errore = await _sessione.FoglioConsegnaAsync(null, Cfg.Sale.Asporto?.CopieFoglio ?? 1, fattorino: _sessione.Tavolo.Asporto?.AffidatoNome ?? ""); }
             catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
             finally { MostraAttesa(false); }
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore);

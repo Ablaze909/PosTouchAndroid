@@ -147,6 +147,45 @@ namespace PosTouch.Tests
                 Uguale(1, a.SaldaSospesi(new[] { sosp[0].Id }), "saldato");
                 Ok(a.SospesiAperti().Count == 0 && a.SospesoDiOrdine(t3.Id).Saldato, "dopo il saldo non è più tra i sospesi");
                 Uguale(0, a.SaldaSospesi(new[] { sosp[0].Id }), "saldare due volte non conta");
+                var r3 = a.OrdineRegistro(t3.Id);
+                Ok(r3 != null && r3.Evaso && r3.DaFattorino && r3.Fattorino == "MARIO", "consegna partita col fattorino: uscita, soldi dal fattorino");
+
+                // v0.29: consegna pagata QUI in anticipo → resta da far partire, nessun sospeso; AFFIDA e CONSEGNATA
+                var t4 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t4.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "NERI", Indirizzo = "Via D 4", Completo = true };
+                a.SalvaAsporto(t4);
+                t4.PagatoOra = true; t4.TotaleCent = 1800; t4.EvasoOra = false; t4.ChiusoConConto = false;
+                a.Salva(t4, new List<RigaScontrino>(), liberaSeVuoto: true);
+                Ok(a.SospesiAperti().Count == 0, "pagata qui: nessun sospeso");
+                Ok(a.OrdiniDaEvadere().Any(o => o.TavoloId == t4.Id), "pagata qui e non partita: da far uscire");
+                a.AffidaOrdine(t4.Id, 9, "LUCA");
+                var r4 = a.OrdineRegistro(t4.Id);
+                Ok(r4.FattorinoId == 9 && r4.Fattorino == "LUCA" && !r4.DaFattorino && r4.DaEvadere, "affidata già pagata: col fattorino, senza soldi");
+                a.SegnaEvaso(t4.Id);
+                Ok(!a.OrdiniDaEvadere().Any(o => o.TavoloId == t4.Id), "consegnata: esce dall'elenco");
+
+                // affidata SENZA incassare (scontrino al rientro): resta aperta, col fattorino
+                var t5 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t5.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "GIALLI", Completo = true };
+                a.SalvaAsporto(t5);
+                a.AffidaOrdine(t5.Id, 9, "LUCA");
+                var ap5 = a.Aperti().First(x => x.Id == t5.Id);
+                Ok(ap5.Asporto.AffidatoId == 9 && ap5.Asporto.AffidatoNome == "LUCA", "affidata da incassare: segnata sull'ordine aperto");
+                a.SalvaAsporto(ap5);   // la maschera cliente non cancella l'affido
+                Ok(a.Aperti().First(x => x.Id == t5.Id).Asporto.AffidatoId == 9, "affido conservato salvando i dati del cliente");
+                // incassata al rientro (PAGATO QUI): uscita, col fattorino, nessun sospeso
+                ap5.PagatoOra = true; ap5.TotaleCent = 900; ap5.EvasoOra = true;
+                a.Salva(ap5, new List<RigaScontrino>(), liberaSeVuoto: true);
+                var r5 = a.OrdineRegistro(t5.Id);
+                Ok(r5.Evaso && r5.Fattorino == "LUCA" && !r5.DaFattorino && a.SospesiAperti().Count == 0, "incassata al rientro: uscita, nessun sospeso");
+
+                // conto o scontrino nei sospesi
+                var t6 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t6.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "ROSA", Completo = true };
+                a.SalvaAsporto(t6);
+                t6.PagatoOra = true; t6.TotaleCent = 1200; t6.FattorinoId = 7; t6.FattorinoNome = "MARIO"; t6.SospesoContantiCent = 1200; t6.ChiusoConConto = true;
+                a.Salva(t6, new List<RigaScontrino>(), liberaSeVuoto: true);
+                Ok(a.SospesiAperti().Single().Conto, "sospeso chiuso col conto: segnato come conto");
 
                 // clienti
                 var k = new Cliente { Nome = "Esposito Mario", Telefono = "333 123 4567", Via = "Via Roma 12", Comune = "Sant'Antonio Abate", Citofono = "Esposito" };

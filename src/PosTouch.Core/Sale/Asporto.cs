@@ -25,6 +25,12 @@ namespace PosTouch.Core.Sale
         public string NotaOrdine { get; set; } = "";
         /// <summary>Cliente e orario confermati: la comanda può partire.</summary>
         public bool Completo { get; set; }
+        /// <summary>
+        /// Consegna AFFIDATA a un fattorino senza incassare (scontrino al rientro): il fattorino ha il sacchetto e porterà i soldi.
+        /// Si scrive solo con <see cref="ArchivioTavoli.AffidaOrdine"/> (non con i dati della maschera). 0 = non affidata.
+        /// </summary>
+        public int AffidatoId { get; set; }
+        public string AffidatoNome { get; set; } = "";
 
         public string Tipo => Consegna ? "CONSEGNA" : "RITIRO";
 

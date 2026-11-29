@@ -16,7 +16,10 @@ namespace PosTouch.Core.Stampa
         private static readonly CultureInfo It = new CultureInfo("it-IT");
         private static string E(int cent) => (cent / 100m).ToString("F2", It);
 
-        public static byte[] Crea(string intestazione, int numero, DatiAsporto a, IList<RigaScontrino> righe, string fattorino, long tavoloId, DateTime quando)
+        /// <param name="pagamento">riga grande per il fattorino: "GIA' PAGATO" o "DA INCASSARE ..." (null = nessuna)</param>
+        /// <param name="righeTesto">ordine già chiuso: righe dal riepilogo ("2 x Margherita") e <paramref name="totaleCent"/></param>
+        public static byte[] Crea(string intestazione, int numero, DatiAsporto a, IList<RigaScontrino> righe, string fattorino, long tavoloId, DateTime quando,
+                                  string pagamento = null, IList<string> righeTesto = null, int? totaleCent = null)
         {
             const int L = EscPos.Colonne;
             var p = new EscPos();
@@ -39,6 +42,8 @@ namespace PosTouch.Core.Stampa
             }
             p.Testo(new string('-', L));
             var art = (righe ?? new List<RigaScontrino>()).Where(r => r.Tipo == TipoRiga.Prodotto).ToList();
+            foreach (var t in righeTesto ?? new List<string>())
+                if (!string.IsNullOrWhiteSpace(t)) p.Testo(t.Length > L ? t.Substring(0, L) : t);
             foreach (var r in art)
             {
                 string qta = r.Quantita.ToString("0.###", It);
@@ -50,9 +55,12 @@ namespace PosTouch.Core.Stampa
             }
             foreach (var s in (righe ?? new List<RigaScontrino>()).Where(r => r.Tipo == TipoRiga.Sconto))
                 p.Testo(EscPos.DueColonne(s.Descrizione.Replace("€", "euro"), E(s.ImportoCentesimi)));
-            int totale = (righe ?? new List<RigaScontrino>()).Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
+            int totale = totaleCent ?? (righe ?? new List<RigaScontrino>()).Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
             p.Testo(new string('-', L));
             p.Grassetto(true).DoppiaAltezza().Testo(EscPos.DueColonne("TOTALE EURO", E(totale), 24)).Normale().Grassetto(false);
+            // il fattorino deve sapere a colpo d'occhio se chiedere i soldi
+            if (!string.IsNullOrWhiteSpace(pagamento))
+                p.Vuota().Centro().Grassetto(true).DoppiaDimensione().Inverso(true).Testo($" {pagamento.Trim()} ").Inverso(false).Normale().Grassetto(false).Sinistra();
             if (!string.IsNullOrWhiteSpace(fattorino)) p.Testo(new string('-', L)).Grassetto(true).Testo($"Fattorino: {fattorino.Trim().ToUpperInvariant()}").Grassetto(false);
             p.Vuota().Centro().Barcode128(SospesoFattorino.CodiceConsegna(tavoloId));
             p.Testo(quando.ToString("dd/MM/yyyy HH:mm", It)).Sinistra();

@@ -53,6 +53,10 @@ namespace PosTouch.Core.Sale
         public int SospesoCartaCent { get; set; }
         /// <summary>Righe del documento pagato, per il riepilogo dell'ordine da asporto già incassato.</summary>
         public string RiepilogoPagato { get; set; }
+        /// <summary>Alla chiusura pagata: l'ordine è già uscito (ritirato, consegnato o partito col fattorino). false = resta in elenco come PAGATO.</summary>
+        public bool EvasoOra { get; set; } = true;
+        /// <summary>Chiuso con il CONTO (non fiscale): nei sospesi si distingue dagli scontrini.</summary>
+        public bool ChiusoConConto { get; set; }
 
         internal static DateTime? LeggiData(string s) => !string.IsNullOrEmpty(s) && DateTime.TryParse(s, out var d) ? d : null;
         internal static string ScriviData(DateTime? d) => d?.ToString("yyyy-MM-dd HH:mm:ss") ?? "";

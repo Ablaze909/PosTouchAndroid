@@ -21,6 +21,15 @@ namespace PosTouch.Core.Sale
         public string Riepilogo { get; set; } = "";
         /// <summary>Pagato senza orario (cliente a fine ordine e incasso diretto): non occupa la fascia.</summary>
         public bool SenzaOrario { get; set; }
+        /// <summary>Pagato e GIÀ USCITO (ritirato / consegnato / partito col fattorino). Pagato e non evaso = da preparare o far partire.</summary>
+        public bool Evaso { get; set; } = true;
+        /// <summary>Fattorino che l'ha portata (0 = nessuno).</summary>
+        public int FattorinoId { get; set; }
+        public string Fattorino { get; set; } = "";
+        /// <summary>I soldi li porta il fattorino (sospeso); false = pagato in cassa.</summary>
+        public bool DaFattorino { get; set; }
+        /// <summary>Pagato ma non ancora uscito.</summary>
+        public bool DaEvadere => Pagato && !Evaso;
     }
 
     /// <summary>tavoli.db — asporto: dati dell'ordine sul tavolo, registro della giornata, numeratore e archivio clienti.</summary>
@@ -33,7 +42,8 @@ namespace PosTouch.Core.Sale
             foreach (var (col, tipo) in new[] {
                 ("AspConsegna", "INTEGER NOT NULL DEFAULT 0"), ("AspOrario", "TEXT DEFAULT ''"), ("AspClienteId", "INTEGER NOT NULL DEFAULT 0"),
                 ("AspTelefono", "TEXT DEFAULT ''"), ("AspIndirizzo", "TEXT DEFAULT ''"), ("AspDettagli", "TEXT DEFAULT ''"),
-                ("AspNotaCliente", "TEXT DEFAULT ''"), ("AspNota", "TEXT DEFAULT ''"), ("AspCompleto", "INTEGER NOT NULL DEFAULT 0") })
+                ("AspNotaCliente", "TEXT DEFAULT ''"), ("AspNota", "TEXT DEFAULT ''"), ("AspCompleto", "INTEGER NOT NULL DEFAULT 0"),
+                ("AspAffidatoId", "INTEGER NOT NULL DEFAULT 0"), ("AspAffidatoNome", "TEXT DEFAULT ''") })
                 AggiungiColonna(c, "TavoliAperti", col, tipo);
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS AsportoOrdini (
                                 TavoloId INTEGER PRIMARY KEY, Numero INTEGER NOT NULL, Consegna INTEGER NOT NULL,
@@ -42,6 +52,11 @@ namespace PosTouch.Core.Sale
                                 TotaleCent INTEGER NOT NULL DEFAULT 0, Riepilogo TEXT NOT NULL DEFAULT '')");
             Esegui(c, null, "CREATE INDEX IF NOT EXISTS IX_AsportoOrdini_Orario ON AsportoOrdini(Orario)");
             AggiungiColonna(c, "AsportoOrdini", "SenzaOrario", "INTEGER NOT NULL DEFAULT 0");
+            // ordini pagati ma non ancora usciti (pagati in anticipo): i vecchi già pagati risultano usciti (DEFAULT 1)
+            AggiungiColonna(c, "AsportoOrdini", "Evaso", "INTEGER NOT NULL DEFAULT 1");
+            AggiungiColonna(c, "AsportoOrdini", "FattorinoId", "INTEGER NOT NULL DEFAULT 0");
+            AggiungiColonna(c, "AsportoOrdini", "Fattorino", "TEXT NOT NULL DEFAULT ''");
+            AggiungiColonna(c, "AsportoOrdini", "DaFattorino", "INTEGER NOT NULL DEFAULT 0");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS AsportoProgressivo (Id INTEGER PRIMARY KEY CHECK (Id = 1), Numero INTEGER NOT NULL DEFAULT 0, Data TEXT NOT NULL DEFAULT '');
                               INSERT OR IGNORE INTO AsportoProgressivo (Id, Numero, Data) VALUES (1, 0, '')");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS Clienti (
@@ -55,13 +70,15 @@ namespace PosTouch.Core.Sale
         /// <summary>Colonne dell'asporto nelle SELECT dei tavoli (lette da <see cref="LeggiAsporto"/>).</summary>
         private static string ColonneAsporto(string t) =>
             $"IFNULL({t}.AspConsegna,0), IFNULL({t}.AspOrario,''), IFNULL({t}.AspClienteId,0), IFNULL({t}.NomeCliente,''), IFNULL({t}.AspTelefono,''), " +
-            $"IFNULL({t}.AspIndirizzo,''), IFNULL({t}.AspDettagli,''), IFNULL({t}.AspNotaCliente,''), IFNULL({t}.AspNota,''), IFNULL({t}.AspCompleto,0)";
+            $"IFNULL({t}.AspIndirizzo,''), IFNULL({t}.AspDettagli,''), IFNULL({t}.AspNotaCliente,''), IFNULL({t}.AspNota,''), IFNULL({t}.AspCompleto,0), " +
+            $"IFNULL({t}.AspAffidatoId,0), IFNULL({t}.AspAffidatoNome,'')";
 
         private static DatiAsporto LeggiAsporto(SqliteDataReader r, int i) => new DatiAsporto
         {
             Consegna = r.GetInt32(i) == 1, Orario = TavoloAperto.LeggiData(r.GetString(i + 1)), ClienteId = r.GetInt64(i + 2),
             Nome = r.GetString(i + 3), Telefono = r.GetString(i + 4), Indirizzo = r.GetString(i + 5), Dettagli = r.GetString(i + 6),
-            NotaCliente = r.GetString(i + 7), NotaOrdine = r.GetString(i + 8), Completo = r.GetInt32(i + 9) == 1
+            NotaCliente = r.GetString(i + 7), NotaOrdine = r.GetString(i + 8), Completo = r.GetInt32(i + 9) == 1,
+            AffidatoId = r.GetInt32(i + 10), AffidatoNome = r.GetString(i + 11)
         };
 
         private static void ScriviAsporto(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
@@ -95,8 +112,14 @@ namespace PosTouch.Core.Sale
                     // l'ora del pagamento non è un orario promesso: non deve togliere posti nella fascia
                     Esegui(c, tx, "UPDATE AsportoOrdini SET SenzaOrario = 1 WHERE TavoloId = $t", ("$t", t.Id));
                 }
-                Esegui(c, tx, "UPDATE AsportoOrdini SET Pagato=1, TotaleCent=$tot, Riepilogo=$rie WHERE TavoloId=$t",
-                       ("$tot", t.TotaleCent), ("$rie", t.RiepilogoPagato ?? ""), ("$t", t.Id));
+                // chi l'ha portata: il fattorino dei soldi (sospeso) o quello a cui era affidata (scontrino al rientro)
+                bool daFattorino = t.FattorinoId > 0 && t.Asporto?.Consegna == true;
+                int fid = daFattorino ? t.FattorinoId : t.Asporto?.AffidatoId ?? 0;
+                string fnome = daFattorino ? t.FattorinoNome : t.Asporto?.AffidatoNome ?? "";
+                Esegui(c, tx, @"UPDATE AsportoOrdini SET Pagato=1, TotaleCent=$tot, Riepilogo=$rie, Evaso=$ev, FattorinoId=$f, Fattorino=$fn, DaFattorino=$df
+                                WHERE TavoloId=$t",
+                       ("$tot", t.TotaleCent), ("$rie", t.RiepilogoPagato ?? ""), ("$t", t.Id), ("$ev", t.EvasoOra || daFattorino ? 1 : 0),
+                       ("$f", fid), ("$fn", fnome ?? ""), ("$df", daFattorino ? 1 : 0));
                 RegistraSospeso(c, tx, t, OperatoreAdesso());
             }
             else Esegui(c, tx, "DELETE FROM AsportoOrdini WHERE TavoloId=$t", ("$t", t.Id));
@@ -177,21 +200,78 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = @"SELECT TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo, SenzaOrario
-                                    FROM AsportoOrdini WHERE Orario >= $da AND Orario < $a ORDER BY Orario, Numero";
+                cmd.CommandText = $@"SELECT {ColonneOrdine} FROM AsportoOrdini WHERE Orario >= $da AND Orario < $a ORDER BY Orario, Numero";
                 cmd.Parameters.AddWithValue("$da", da.ToString(FormatoData));
                 cmd.Parameters.AddWithValue("$a", a.ToString(FormatoData));
                 var l = new List<OrdineAsporto>();
                 using var r = cmd.ExecuteReader();
-                while (r.Read())
-                    l.Add(new OrdineAsporto
-                    {
-                        TavoloId = r.GetInt64(0), Numero = r.GetInt32(1), Consegna = r.GetInt32(2) == 1,
-                        Orario = TavoloAperto.LeggiData(r.GetString(3)) ?? da, Nome = r.GetString(4), Indirizzo = r.GetString(5),
-                        Telefono = r.GetString(6), Pagato = r.GetInt32(7) == 1, TotaleCent = r.GetInt32(8), Riepilogo = r.GetString(9),
-                        SenzaOrario = r.GetInt32(10) == 1
-                    });
+                while (r.Read()) l.Add(LeggiOrdine(r, da));
                 return l;
+            }
+        }
+
+        private const string ColonneOrdine = "TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo, SenzaOrario, Evaso, FattorinoId, Fattorino, DaFattorino";
+
+        private static OrdineAsporto LeggiOrdine(SqliteDataReader r, DateTime riserva) => new OrdineAsporto
+        {
+            TavoloId = r.GetInt64(0), Numero = r.GetInt32(1), Consegna = r.GetInt32(2) == 1,
+            Orario = TavoloAperto.LeggiData(r.GetString(3)) ?? riserva, Nome = r.GetString(4), Indirizzo = r.GetString(5),
+            Telefono = r.GetString(6), Pagato = r.GetInt32(7) == 1, TotaleCent = r.GetInt32(8), Riepilogo = r.GetString(9),
+            SenzaOrario = r.GetInt32(10) == 1, Evaso = r.GetInt32(11) == 1, FattorinoId = r.GetInt32(12), Fattorino = r.GetString(13),
+            DaFattorino = r.GetInt32(14) == 1
+        };
+
+        /// <summary>Pagati ma non ancora usciti, anche dei giorni prima (rimasti indietro: vanno visti e chiusi).</summary>
+        public List<OrdineAsporto> OrdiniDaEvadere()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = $"SELECT {ColonneOrdine} FROM AsportoOrdini WHERE Pagato = 1 AND Evaso = 0 ORDER BY Orario, Numero";
+                var l = new List<OrdineAsporto>();
+                using var r = cmd.ExecuteReader();
+                while (r.Read()) l.Add(LeggiOrdine(r, DateTime.Now));
+                return l;
+            }
+        }
+
+        public OrdineAsporto OrdineRegistro(long tavoloId)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = $"SELECT {ColonneOrdine} FROM AsportoOrdini WHERE TavoloId = $t";
+                cmd.Parameters.AddWithValue("$t", tavoloId);
+                using var r = cmd.ExecuteReader();
+                return r.Read() ? LeggiOrdine(r, DateTime.Now) : null;
+            }
+        }
+
+        /// <summary>
+        /// 🛵 AFFIDA: la consegna parte con un fattorino. Ordine aperto (da incassare al rientro) → resta aperto, segnato col fattorino;
+        /// ordine già pagato in cassa → nel registro (nessun sospeso: i soldi sono già in cassa). id 0 = togli l'affido.
+        /// </summary>
+        public void AffidaOrdine(long tavoloId, int fattorinoId, string nome)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var tx = c.BeginTransaction();
+                Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=$f, AspAffidatoNome=$n WHERE Id=$t", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
+                Esegui(c, tx, "UPDATE AsportoOrdini SET FattorinoId=$f, Fattorino=$n WHERE TavoloId=$t AND Pagato=1 AND DaFattorino=0", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
+                tx.Commit();
+            }
+        }
+
+        /// <summary>Ordine pagato ora uscito (✅ RITIRATO / CONSEGNATO, o barcode letto al rientro); false = torna "da evadere".</summary>
+        public void SegnaEvaso(long tavoloId, bool evaso = true)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                Esegui(c, null, "UPDATE AsportoOrdini SET Evaso=$e WHERE TavoloId=$t AND Pagato=1", ("$e", evaso ? 1 : 0), ("$t", tavoloId));
             }
         }
 
