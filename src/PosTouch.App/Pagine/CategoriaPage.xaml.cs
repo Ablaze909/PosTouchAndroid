@@ -48,7 +48,8 @@ namespace PosTouch.App.Pagine
                     Id = esistente.Id, Nome = esistente.Nome, RepartoFiscale = esistente.RepartoFiscale, AliquotaIVA = esistente.AliquotaIVA,
                     Colore = esistente.Colore, ColoreTesto = esistente.ColoreTesto, Icona = esistente.Icona, Ordine = esistente.Ordine,
                     Attiva = esistente.Attiva, CentroProduzioneId = esistente.CentroProduzioneId, EscludiComandaBanco = esistente.EscludiComandaBanco,
-                    Subito = esistente.Subito, FinePasto = esistente.FinePasto
+                    Subito = esistente.Subito, FinePasto = esistente.FinePasto,
+                    UsaBanco = esistente.UsaBanco, UsaTavoli = esistente.UsaTavoli, UsaAsporto = esistente.UsaAsporto, UsaPalmare = esistente.UsaPalmare
                 };
 
             Titolo.Text = esistente == null ? "➕ NUOVA CATEGORIA" : "✏️ MODIFICA CATEGORIA";
@@ -65,6 +66,11 @@ namespace PosTouch.App.Pagine
             RigaEscludiBanco.IsVisible = ContestoCassa.Impostazioni.Stampe?.ComandeDaBanco == true;
             ChkSubito.IsChecked = _cat.Subito;
             ChkFinePasto.IsChecked = _cat.FinePasto;
+            ChkUsaBanco.IsChecked = _cat.UsaBanco;
+            ChkUsaTavoli.IsChecked = _cat.UsaTavoli;
+            ChkUsaAsporto.IsChecked = _cat.UsaAsporto;
+            ChkUsaPalmare.IsChecked = _cat.UsaPalmare;
+            RigaUsaAsporto.IsVisible = ContestoCassa.Impostazioni.Sale.Asporto?.Abilita == true || !_cat.UsaAsporto;   // se spenta resta visibile per riaccenderla
             RigaFinePasto.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaSale || _cat.FinePasto;
             RigaSubito.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaPortate || _cat.Subito;   // se già attivo resta visibile per poterlo togliere
             // aliquota diversa (es. 0% dal PC): resta come voce sua, salvando non diventa 10%
@@ -180,6 +186,12 @@ namespace PosTouch.App.Pagine
             _cat.EscludiComandaBanco = ChkEscludiBanco.IsChecked;
             _cat.Subito = ChkSubito.IsChecked;
             _cat.FinePasto = ChkFinePasto.IsChecked;
+            _cat.UsaBanco = ChkUsaBanco.IsChecked;
+            _cat.UsaTavoli = ChkUsaTavoli.IsChecked;
+            _cat.UsaAsporto = ChkUsaAsporto.IsChecked;
+            _cat.UsaPalmare = ChkUsaPalmare.IsChecked;
+            if (!_cat.UsaBanco && !_cat.UsaTavoli && !_cat.UsaAsporto
+                && !await MessaggioBox.Domanda("REPARTO NASCOSTO", "Questo reparto non comparirà né al banco, né ai tavoli, né all'asporto.\n(I suoi articoli si vendono solo col barcode.)\n\nSalvare così?")) return;
             _cat.Attiva = SwAttiva.IsToggled || _cat.Id == 0;
             try
             {

@@ -34,6 +34,12 @@ namespace PosTouch.Tests
             var a2 = new PosTouch.Core.Sale.DatiAsporto { Nome = "BIANCHI", Orario = a1.Orario };
             Ok(PosTouch.Core.Sale.SessioneTavolo.Differenze(a1, a2, conCliente: false).Count == 0, "cliente fuori comanda: nessuna VARIAZIONE");
             Ok(PosTouch.Core.Sale.SessioneTavolo.Differenze(a1, a2).Contains("NUOVO CLIENTE"), "cliente in comanda: NUOVO CLIENTE");
+
+            // reparti per modalità: di default ovunque, spunte indipendenti
+            var cat = new Categoria();
+            Ok(cat.VisibileIn(ModoVendita.Banco) && cat.VisibileIn(ModoVendita.Tavoli) && cat.VisibileIn(ModoVendita.Asporto), "categoria nuova: visibile ovunque");
+            cat.UsaBanco = false;
+            Ok(!cat.VisibileIn(ModoVendita.Banco) && cat.VisibileIn(ModoVendita.Asporto), "tolta dal banco: resta all'asporto");
         }
 
         public static void EseguiDb()
@@ -52,6 +58,31 @@ namespace PosTouch.Tests
                 f.Amministratore = true;
                 Ok(Rifiuta(() => arch.Salva(f, null, senzaTurni: true)), "amministratore senza PIN rifiutato");
                 Ok(Rifiuta(() => arch.Salva(new Operatore { Nome = "CAPO", Amministratore = true }, null, senzaTurni: true)), "nuovo amministratore senza PIN rifiutato");
+
+                // import dal PC: le spunte "usa in" della categoria (che il PC non ha) restano
+                string dirCat = Path.Combine(dir, "cat"); Directory.CreateDirectory(dirCat);
+                var catalogo = new Catalogo(dirCat);
+                var gestione = new GestioneCatalogo(catalogo);
+                gestione.SalvaCategoria(new Categoria { Nome = "BAR", RepartoFiscale = 1, AliquotaIVA = 22, Colore = "#2196F3", UsaTavoli = false, UsaAsporto = false });
+                int idBar = catalogo.TutteCategorie.First().Id;
+                gestione.SalvaProdotto(new Prodotto { Descrizione = "CAFFE", PrezzoCentesimi = 100, CategoriaId = idBar });
+                Ok(!catalogo.TutteCategorie.First().UsaTavoli && catalogo.TutteCategorie.First().UsaBanco, "spunte salvate e rilette");
+                string pc = Path.Combine(dir, "pc.db");
+                using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={pc};Pooling=False"))
+                {
+                    conn.Open();
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = $@"CREATE TABLE Categorie (Id INTEGER PRIMARY KEY, Nome TEXT, RepartoFiscale INTEGER, AliquotaIVA INTEGER, Colore TEXT, Ordine INTEGER, Attiva INTEGER);
+                                         CREATE TABLE Prodotti (Id INTEGER PRIMARY KEY, Descrizione TEXT, PrezzoCentesimi INTEGER, CategoriaId INTEGER);
+                                         INSERT INTO Categorie VALUES ({idBar}, 'BAR', 1, 22, '#2196F3', 1, 1), ({idBar + 1}, 'PIZZE', 1, 10, '#FF0000', 2, 1);
+                                         INSERT INTO Prodotti VALUES (1, 'CAFFE', 100, {idBar}), (2, 'MARGHERITA', 600, {idBar + 1});";
+                    cmd.ExecuteNonQuery();
+                }
+                using (var filePc = File.OpenRead(pc)) catalogo.Importa(filePc);
+                var barDopo = catalogo.TutteCategorie.First(c => c.Id == idBar);
+                var pizze = catalogo.TutteCategorie.First(c => c.Id == idBar + 1);
+                Ok(barDopo.UsaBanco && !barDopo.UsaTavoli && !barDopo.UsaAsporto, "import dal PC: le spunte del BAR restano");
+                Ok(pizze.UsaBanco && pizze.UsaTavoli && pizze.UsaAsporto, "categoria nuova dal PC: visibile ovunque");
             }
             finally { try { Directory.Delete(dir, true); } catch { } }
         }

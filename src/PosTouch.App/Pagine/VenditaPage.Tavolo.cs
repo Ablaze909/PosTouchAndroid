@@ -42,7 +42,8 @@ namespace PosTouch.App.Pagine
             AggiornaTotale();
             AggiornaModoTavolo();
             if (BannerCombinazione != null) { BannerCombinazione.IsVisible = false; MostraArticoli(); }
-            if (GrigliaArticoli != null && _tastiCategoria.Count > 0) TornaAllaHome();   // cambio modalità (banco ↔ tavolo/conto): si riparte dai preferiti
+            // cambio modalità (banco ↔ tavolo/conto ↔ asporto): reparti di quella modalità, dai preferiti e in cima
+            if (GrigliaArticoli != null && _modoCategorie != null) TornaAllaHome();
         }
 
         private void AggiornaModoTavolo()

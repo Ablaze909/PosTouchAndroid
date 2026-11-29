@@ -12,12 +12,29 @@ namespace PosTouch.App.Pagine
     {
         // ══════════════ COLONNA SINISTRA: CATEGORIE ══════════════
 
+        // ══════════════ REPARTI PER MODALITÀ (banco / tavoli e conti / asporto) ══════════════
+
+        /// <summary>Dove si sta vendendo adesso: decide quali reparti (e preferiti) si vedono.</summary>
+        private ModoVendita ModoAttuale => _sessione == null ? ModoVendita.Banco : _sessione.IsAsporto ? ModoVendita.Asporto : ModoVendita.Tavoli;
+        private ModoVendita? _modoCategorie;   // modalità per cui è costruita la colonna dei reparti
+
+        private List<Categoria> CategorieVisibili() =>
+            ContestoCassa.Catalogo.Categorie.Where(c => c.VisibileIn(ModoAttuale)).ToList();
+
+        /// <summary>Preferiti dei soli reparti visibili in questa modalità.</summary>
+        private List<Prodotto> PreferitiVisibili()
+        {
+            var visibili = new HashSet<int>(CategorieVisibili().Select(c => c.Id));
+            return ContestoCassa.Catalogo.Preferiti().Where(p => visibili.Contains(p.CategoriaId)).ToList();
+        }
+
         private void CaricaCategorie()
         {
-            var categorie = ContestoCassa.Catalogo.Categorie;
+            var categorie = CategorieVisibili();
+            _modoCategorie = ModoAttuale;
             if (_categoriaCorrente != IdPreferiti && !categorie.Any(c => c.Id == _categoriaCorrente))
                 _categoriaCorrente = IdPreferiti;
-            if (_categoriaCorrente == IdPreferiti && !ContestoCassa.Catalogo.Preferiti().Any() && categorie.Count > 0)
+            if (_categoriaCorrente == IdPreferiti && !PreferitiVisibili().Any() && categorie.Count > 0)
                 _categoriaCorrente = categorie[0].Id;
 
             ListaCategorie.BatchBegin();
@@ -40,8 +57,16 @@ namespace PosTouch.App.Pagine
         private void TornaAllaHome()
         {
             if (_combinazione != null) return;   // durante una combinazione restano i gusti
-            var catalogo = ContestoCassa.Catalogo;
-            int home = catalogo.Preferiti().Any() || catalogo.Categorie.Count == 0 ? IdPreferiti : catalogo.Categorie[0].Id;
+            var categorie = CategorieVisibili();
+            int home = PreferitiVisibili().Any() || categorie.Count == 0 ? IdPreferiti : categorie[0].Id;
+            // reparti in cima a ogni ripartenza (prima la colonna restava scorsa in giù da banco a tavoli/asporto)
+            try { _ = ScrollCategorie.ScrollToAsync(0, 0, false); } catch { }
+            if (_modoCategorie != ModoAttuale)
+            {
+                _categoriaCorrente = home;
+                CaricaCategorie();   // un'altra modalità: altri reparti
+                return;
+            }
             if (_categoriaCorrente == home) return;
             _categoriaCorrente = home;
             MostraArticoli();
@@ -141,7 +166,7 @@ namespace PosTouch.App.Pagine
             var catalogo = ContestoCassa.Catalogo;
             var articoli = _combinazione != null ? _combinazione.Gusti.ToList()     // durante la combinazione: solo i gusti
                 : _categoriaCorrente == IdPreferiti
-                ? catalogo.Preferiti().ToList()
+                ? PreferitiVisibili()
                 : catalogo.ProdottiDi(_categoriaCorrente).ToList();
 
             // tasti già pronti per questa categoria (prestazioni): si ricreano solo se cambiano catalogo,
@@ -149,7 +174,8 @@ namespace PosTouch.App.Pagine
             List<View> tasti;
             var chiave = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, _latoTasto);
             if (chiave != _chiaveCacheTasti) { _cacheTasti.Clear(); _chiaveCacheTasti = chiave; }
-            var chiaveCategoria = (_categoriaCorrente, Carrello.Listino);   // prezzi sui tasti del listino del conto: una cache per listino
+            // prezzi sui tasti del listino del conto: una cache per listino; i preferiti cambiano anche con la modalità
+            var chiaveCategoria = (_categoriaCorrente == IdPreferiti ? IdPreferiti - 100 * ((int)ModoAttuale + 1) : _categoriaCorrente, Carrello.Listino);
             if (_combinazione != null) tasti = articoli.Select(CreaTastoArticolo).ToList();
             else if (!_cacheTasti.TryGetValue(chiaveCategoria, out tasti))
                 _cacheTasti[chiaveCategoria] = tasti = articoli.Select(CreaTastoArticolo).ToList();
@@ -165,6 +191,8 @@ namespace PosTouch.App.Pagine
             MessaggioVuoto.IsVisible = articoli.Count == 0;
             MessaggioVuoto.Text = catalogo.Categorie.Count == 0
                 ? "Nessuna categoria.\n\nCrea categorie e articoli da 🔧 → BACK OFFICE,\noppure importa il pos.db del PC da 🔧 → IMPOSTAZIONI → AVANZATE."
+                : CategorieVisibili().Count == 0
+                ? "Nessun reparto è attivo qui.\n\nIn 🔧 → BACK OFFICE → categorie scegli dove usarli (banco, tavoli, asporto)."
                 : _categoriaCorrente == IdPreferiti ? "Nessun preferito.\nScegli una categoria a sinistra."
                 : "Nessun articolo in questa categoria.";
         }

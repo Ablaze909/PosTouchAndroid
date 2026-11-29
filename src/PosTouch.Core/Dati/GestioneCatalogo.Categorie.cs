@@ -37,14 +37,15 @@ namespace PosTouch.Core.Dati
                 {
                     // Id esplicito sotto 8000: nel pos.db del PC 8000-8999 sono Gratta e Vinci e 9000+ tabacchi;
                     // l'autoincremento darebbe Id riservati (categoria nuova invisibile nella vendita)
-                    cmd.CommandText = @"INSERT INTO Categorie (Id, Nome, RepartoFiscale, AliquotaIVA, Colore, ColoreTestoCategoria, Icona, Ordine, Attiva, CentroProduzioneId, EscludiComandaBanco, Subito, FinePasto)
+                    cmd.CommandText = @"INSERT INTO Categorie (Id, Nome, RepartoFiscale, AliquotaIVA, Colore, ColoreTestoCategoria, Icona, Ordine, Attiva, CentroProduzioneId, EscludiComandaBanco, Subito, FinePasto, UsaBanco, UsaTavoli, UsaAsporto, UsaPalmare)
                                         VALUES ((SELECT IFNULL(MAX(Id),0)+1 FROM Categorie WHERE Id < 8000), $n, $rep, $iva, $col, $colT, $ico,
-                                                (SELECT IFNULL(MAX(Ordine),0)+1 FROM Categorie WHERE Id < 8000), $att, $centro, $escBanco, $subito, $fine)";
+                                                (SELECT IFNULL(MAX(Ordine),0)+1 FROM Categorie WHERE Id < 8000), $att, $centro, $escBanco, $subito, $fine, $uB, $uT, $uA, $uP)";
                 }
                 else
                 {
                     cmd.CommandText = @"UPDATE Categorie SET Nome=$n, RepartoFiscale=$rep, AliquotaIVA=$iva, Colore=$col,
-                                        ColoreTestoCategoria=$colT, Icona=$ico, Attiva=$att, CentroProduzioneId=$centro, EscludiComandaBanco=$escBanco, Subito=$subito, FinePasto=$fine WHERE Id=$id";
+                                        ColoreTestoCategoria=$colT, Icona=$ico, Attiva=$att, CentroProduzioneId=$centro, EscludiComandaBanco=$escBanco, Subito=$subito, FinePasto=$fine,
+                                        UsaBanco=$uB, UsaTavoli=$uT, UsaAsporto=$uA, UsaPalmare=$uP WHERE Id=$id";
                     cmd.Parameters.AddWithValue("$id", c.Id);
                 }
                 cmd.Parameters.AddWithValue("$n", c.Nome.Trim());
@@ -58,6 +59,10 @@ namespace PosTouch.Core.Dati
                 cmd.Parameters.AddWithValue("$escBanco", c.EscludiComandaBanco ? 1 : 0);
                 cmd.Parameters.AddWithValue("$subito", c.Subito ? 1 : 0);
                 cmd.Parameters.AddWithValue("$fine", c.FinePasto ? 1 : 0);
+                cmd.Parameters.AddWithValue("$uB", c.UsaBanco ? 1 : 0);
+                cmd.Parameters.AddWithValue("$uT", c.UsaTavoli ? 1 : 0);
+                cmd.Parameters.AddWithValue("$uA", c.UsaAsporto ? 1 : 0);
+                cmd.Parameters.AddWithValue("$uP", c.UsaPalmare ? 1 : 0);
                 cmd.ExecuteNonQuery();
             });
             LogManager.Info($"Categoria salvata: {c.Nome} (reparto {c.RepartoFiscale}, IVA {c.AliquotaIVA}%)");

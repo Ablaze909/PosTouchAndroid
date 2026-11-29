@@ -191,7 +191,11 @@ namespace PosTouch.Core.Dati
                         CentroProduzioneId = l.Int("CentroProduzioneId"),
                         EscludiComandaBanco = l.Bool("EscludiComandaBanco"),
                         Subito = l.Bool("Subito"),
-                        FinePasto = l.Bool("FinePasto")
+                        FinePasto = l.Bool("FinePasto"),
+                        UsaBanco = l.Bool("UsaBanco", true),
+                        UsaTavoli = l.Bool("UsaTavoli", true),
+                        UsaAsporto = l.Bool("UsaAsporto", true),
+                        UsaPalmare = l.Bool("UsaPalmare", true)
                     });
                 }
             }
@@ -332,6 +336,7 @@ namespace PosTouch.Core.Dati
                     var integrita = cmd.ExecuteScalar() as string;
                     if (!string.Equals(integrita, "ok", StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"Database danneggiato ({integrita}).");
+                    ConservaModalita(conn);
                 }
             }
             catch (Exception ex)
@@ -370,6 +375,41 @@ namespace PosTouch.Core.Dati
                 try { Carica(); } catch (Exception ex2) { LogManager.Error($"Ripristino catalogo dopo import fallito: {ex2.Message}"); }
                 throw;
             }
+        }
+
+        private static readonly string[] ColonneModalita = { "UsaBanco", "UsaTavoli", "UsaAsporto", "UsaPalmare" };
+
+        /// <summary>
+        /// Il pos.db del PC non ha le spunte "usa in banco/tavoli/asporto/palmare": si riportano quelle del catalogo
+        /// attuale, categoria per categoria (stesso Id). Le categorie nuove arrivano visibili ovunque.
+        /// </summary>
+        private void ConservaModalita(SqliteConnection conn)
+        {
+            try
+            {
+                var da = _categorie.Where(c => !c.UsaBanco || !c.UsaTavoli || !c.UsaAsporto || !c.UsaPalmare).ToList();
+                if (da.Count == 0 || HaColonna(conn, "Categorie", "UsaBanco")) return;   // il file le ha già: valgono quelle
+                foreach (var col in ColonneModalita)
+                    if (!HaColonna(conn, "Categorie", col))
+                    {
+                        using var alt = conn.CreateCommand();
+                        alt.CommandText = $"ALTER TABLE Categorie ADD COLUMN {col} INTEGER NOT NULL DEFAULT 1";
+                        alt.ExecuteNonQuery();
+                    }
+                foreach (var c in da)
+                {
+                    using var up = conn.CreateCommand();
+                    up.CommandText = "UPDATE Categorie SET UsaBanco=$b, UsaTavoli=$t, UsaAsporto=$a, UsaPalmare=$p WHERE Id=$id";
+                    up.Parameters.AddWithValue("$b", c.UsaBanco ? 1 : 0);
+                    up.Parameters.AddWithValue("$t", c.UsaTavoli ? 1 : 0);
+                    up.Parameters.AddWithValue("$a", c.UsaAsporto ? 1 : 0);
+                    up.Parameters.AddWithValue("$p", c.UsaPalmare ? 1 : 0);
+                    up.Parameters.AddWithValue("$id", c.Id);
+                    up.ExecuteNonQuery();
+                }
+                LogManager.Info($"Import catalogo: riportate le modalità di {da.Count} categorie");
+            }
+            catch (Exception ex) { LogManager.Warning($"Import catalogo: modalità delle categorie non riportate: {ex.Message}"); }
         }
 
         /// <summary>Rimette il catalogo com'era prima dell'ultimo import (copia .bak).</summary>

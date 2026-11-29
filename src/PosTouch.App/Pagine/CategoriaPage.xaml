@@ -80,6 +80,29 @@
                             </HorizontalStackLayout>
                         </VerticalStackLayout>
                     </Border>
+
+                    <!-- dove si vede il reparto nella vendita (i suoi articoli si vendono comunque col barcode) -->
+                    <Label Text="🧭 Usa in" Style="{StaticResource Etichetta}" />
+                    <Border Style="{StaticResource Campo}" HeightRequest="-1" Padding="10,10">
+                        <VerticalStackLayout>
+                            <HorizontalStackLayout>
+                                <CheckBox x:Name="ChkUsaBanco" Color="#1565C0" />
+                                <Label Text="Banco" FontSize="14" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <HorizontalStackLayout>
+                                <CheckBox x:Name="ChkUsaTavoli" Color="#1565C0" />
+                                <Label Text="Tavoli e conti" FontSize="14" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <HorizontalStackLayout x:Name="RigaUsaAsporto">
+                                <CheckBox x:Name="ChkUsaAsporto" Color="#1565C0" />
+                                <Label Text="Asporto" FontSize="14" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <HorizontalStackLayout>
+                                <CheckBox x:Name="ChkUsaPalmare" Color="#90A4AE" />
+                                <Label Text="Palmare (prossimamente)" FontSize="14" TextColor="#78909C" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
                 </VerticalStackLayout>
 
                 <!-- destra -->
