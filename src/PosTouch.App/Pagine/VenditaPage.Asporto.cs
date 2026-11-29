@@ -87,11 +87,11 @@ namespace PosTouch.App.Pagine
 
         /// <summary>
         /// Prima di chiudere un ordine da asporto (scontrino o conto). Regole decise il 29/11:
-        /// • 💵 PAGAMENTO IN ANTICIPO: nessuna domanda, resta in elenco come PAGATO (poi 🛵 AFFIDA o ✅ RITIRATO).
-        /// • RITIRO: si chiude e basta.
-        /// • CONSEGNA già 🛵 AFFIDATA (scontrino al rientro): il fattorino è noto, nessuna domanda, nessun secondo sospeso.
-        /// • CONSEGNA con i fattorini: chi la porta ADESSO (sospeso in contanti / carta / conto), oppure
-        ///   ⏳ NON PARTE ANCORA (pagata qui: resta in elenco come PAGATO, poi 🛵 AFFIDA, nessun sospeso).
+        /// • pagato mentre lo si CREA (＋ NUOVO, stessa apertura) = pagamento in anticipo: nessuna domanda, resta in elenco
+        ///   come PAGATO (consegna: poi 🛵 AFFIDA con foglio "GIA' PAGATO"; ritiro: poi ✅ RITIRATO);
+        /// • RITIRO riaperto dall'elenco: il cliente è qui, si chiude;
+        /// • CONSEGNA riaperta dall'elenco: sta partendo, si sceglie il fattorino (sospeso in contanti / carta / conto);
+        ///   già 🛵 AFFIDATA (scontrino al rientro): nessuna domanda, nessun secondo sospeso.
         /// Annullato = niente documento.
         /// </summary>
         private async Task<bool> FattorinoProntoAsync()
@@ -101,25 +101,19 @@ namespace PosTouch.App.Pagine
             // si sceglie ogni volta: un fattorino rimasto da un tentativo annullato non deve finire su un ritiro
             t.FattorinoId = 0; t.FattorinoNome = ""; t.EvasoOra = true;
             if (!_sessione.IsAsporto || t.Asporto == null) return true;
-            if (_inAnticipo) { t.EvasoOra = false; return true; }
             var a = t.Asporto;
+            if (_sessione.CreatoOra && a.AggiuntaDi == 0) { t.EvasoOra = false; return true; }   // pagamento in anticipo
             if (!a.Consegna || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
             if (a.AffidatoId > 0) return true;   // rientrata: i soldi sono qui, chiusa e tolta dai suoi "da incassare"
-            var f = await ScegliFattorinoAsync($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{a.Nome}", conNonParte: true);
+            var f = await ScegliFattorinoAsync($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{a.Nome}", chiusura: true);
             if (f == null) return false;
-            if (f.Id == NonParte) { t.EvasoOra = false; return true; }   // pagata qui, parte dopo
-            if (f.Id == 0) return true;                                  // nessun fattorino in elenco
-            (t.FattorinoId, t.FattorinoNome) = (f.Id, f.Nome);
+            if (f.Id > 0) (t.FattorinoId, t.FattorinoNome) = (f.Id, f.Nome);   // Id 0 = nessun fattorino in elenco: si chiude normalmente
             return true;
         }
 
-        private const int NonParte = -1;
-        /// <summary>Pagamento partito dal tasto 💵 PAGAMENTO IN ANTICIPO.</summary>
-        private bool _inAnticipo;
-
         /// <summary>Scelta del fattorino (null = annullato o nessun fattorino, con avviso).</summary>
-        /// <param name="conNonParte">voce ⏳ NON PARTE ANCORA (restituisce un operatore con Id <see cref="NonParte"/>)</param>
-        internal static async Task<PosTouch.Core.Modelli.Operatore> ScegliFattorinoAsync(string titolo, bool conNonParte = false)
+        /// <param name="chiusura">alla chiusura: senza fattorini in elenco restituisce un operatore con Id 0 (si chiude normalmente)</param>
+        internal static async Task<PosTouch.Core.Modelli.Operatore> ScegliFattorinoAsync(string titolo, bool chiusura = false)
         {
             List<PosTouch.Core.Modelli.Operatore> fattorini;
             try { fattorini = ContestoCassa.Operatori.Archivio.Operatori().Where(o => o.IsFattorino).ToList(); }
@@ -128,43 +122,10 @@ namespace PosTouch.App.Pagine
             {
                 await MessaggioBox.Avviso("🛵 FATTORINI", "Non c'è nessun fattorino: in Back office → OPERATORI metti la spunta \"Fattorino\".");
                 // nessun fattorino in elenco: alla chiusura si chiude normalmente (uscita, senza sospeso)
-                return conNonParte ? new PosTouch.Core.Modelli.Operatore { Id = 0, Nome = "" } : null;
+                return chiusura ? new PosTouch.Core.Modelli.Operatore { Id = 0, Nome = "" } : null;
             }
-            var voci = fattorini.Select(o => "🛵 " + o.Nome).ToList();
-            // cassiere che incassa al banco una consegna che parte più tardi: niente sospeso falso
-            if (conNonParte) voci.Add("⏳ NON PARTE ANCORA\n(pagata qui: poi 🛵 AFFIDA)");
-            int i = await SceltaBox.Testi(titolo, voci, voci.Count > 4 ? 3 : 2);
-            if (i < 0) return null;
-            return i < fattorini.Count ? fattorini[i] : new PosTouch.Core.Modelli.Operatore { Id = NonParte };
-        }
-
-        /// <summary>
-        /// 💵 PAGAMENTO IN ANTICIPO (solo asporto): il cliente paga ora e l'ordine resta in elenco come PAGATO
-        /// (consegna: poi 🛵 AFFIDA, foglio "GIA' PAGATO", nessun sospeso; ritiro: poi ✅ RITIRATO).
-        /// </summary>
-        private async void OnPagamentoAnticipo(object sender, EventArgs e) => await UnoAllaVoltaAsync(PagamentoAnticipoAsync);
-
-        private async Task PagamentoAnticipoAsync()
-        {
-            if (CombinazioneAperta() || _sessione?.IsAsporto != true) return;
-            if (Carrello.Vuoto) { await MessaggioBox.Avviso("ATTENZIONE", "Lo scontrino è vuoto!"); return; }
-            if (Carrello.TotaleCent <= 0) { await MessaggioBox.Avviso("TOTALE NON VALIDO", $"Il totale è € {Carrello.TotaleCent / 100m:N2}: controlla prezzi e sconti."); return; }
-            if (!await TurnoValidoAsync()) return;
-            var voci = new List<string> { "💶 CONTANTI", "💳 CARTA" };
-            bool conConto = Cfg.AbilitaStampanteTermica;
-            if (conConto) voci.Add("📄 CONTO");
-            var a = _sessione.Tavolo.Asporto;
-            int k = await SceltaBox.Testi($"💵 PAGAMENTO IN ANTICIPO · {(a?.Consegna == true ? "CONSEGNA" : "RITIRO")} N° {_sessione.Tavolo.Numero}\n" +
-                                          "L'ordine resta in elenco come PAGATO finché non esce.", voci, voci.Count);
-            if (k < 0) return;
-            _inAnticipo = true;
-            try
-            {
-                if (k == 2) { await ContoAsync(); return; }
-                if (!await AsportoProntoAsync() || !await PortatePronteAsync() || !await DocumentoNonGiaEmessoAsync()) return;
-                await EseguiVenditaAsync(k == 0 ? Pagamento.Contanti() : Pagamento.Carta(), 0);
-            }
-            finally { _inAnticipo = false; }
+            int i = await SceltaBox.Testi(titolo, fattorini.Select(o => "🛵 " + o.Nome).ToList(), fattorini.Count > 4 ? 3 : 2);
+            return i < 0 ? null : fattorini[i];
         }
 
         /// <summary>Importo che il fattorino deve saldare: contanti (anche conto) e carta. pagamento null = conto.</summary>

@@ -326,6 +326,14 @@ namespace PosTouch.App.Pagine
             // già pagata in cassa e partita: al rientro il barcode la segna consegnata
             var pagata = ContestoCassa.Tavoli.OrdiniDaEvadere().FirstOrDefault(o => id > 0 ? o.TavoloId == id : int.TryParse(testo, out var n3) && o.Numero == n3);
             if (pagata != null) { await ConsegnataAsync(pagata.TavoloId, pagata.Numero, pagata.Nome); return; }
+            // già pagata in cassa e già affidata/uscita: il fattorino non porta soldi
+            var uscita = id > 0 ? ContestoCassa.Tavoli.OrdineRegistro(id) : null;
+            if (uscita != null && uscita.Pagato && uscita.Evaso && !uscita.DaFattorino)
+            {
+                await MessaggioBox.Info($"🛵 CONSEGNA N° {uscita.Numero}", $"{(uscita.Nome ?? "").ToUpperInvariant()}\n\nGià pagata e già uscita: niente da fare.");
+                RimettiFuoco();
+                return;
+            }
             var saldato = id > 0 ? ContestoCassa.Tavoli.SospesoDiOrdine(id) : null;
             await MessaggioBox.Avviso("CODICE " + testo.ToUpperInvariant(), saldato?.Saldato == true
                 ? $"La consegna N° {saldato.Numero} è già stata saldata alle {saldato.DataSaldo:HH:mm}."

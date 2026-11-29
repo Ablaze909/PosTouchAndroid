@@ -163,6 +163,9 @@ namespace PosTouch.Tests
                 Ok(r4.FattorinoId == 9 && r4.Fattorino == "LUCA" && !r4.DaFattorino && r4.DaEvadere, "affidata già pagata: col fattorino, senza soldi");
                 a.SegnaEvaso(t4.Id);
                 Ok(!a.OrdiniDaEvadere().Any(o => o.TavoloId == t4.Id), "consegnata: esce dall'elenco");
+                a.SegnaEvaso(t4.Id, false);
+                Ok(a.OrdiniDaEvadere().Any(o => o.TavoloId == t4.Id), "↩ NON CONSEGNATA: torna da far uscire");
+                a.SegnaEvaso(t4.Id);
 
                 // affidata SENZA incassare (scontrino al rientro): resta aperta, col fattorino
                 var t5 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());

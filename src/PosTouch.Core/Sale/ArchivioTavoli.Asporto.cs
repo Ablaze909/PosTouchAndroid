@@ -292,13 +292,13 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        /// <summary>Ordine pagato ora uscito (✅ RITIRATO / CONSEGNATA, o barcode letto al rientro).</summary>
-        public void SegnaEvaso(long tavoloId)
+        /// <summary>Ordine pagato ora uscito (✅ RITIRATO / CONSEGNATA, AFFIDA di una già pagata); false = ↩ NON RITIRATO / NON CONSEGNATA.</summary>
+        public void SegnaEvaso(long tavoloId, bool evaso = true)
         {
             lock (_lock)
             {
                 using var c = Apri();
-                Esegui(c, null, "UPDATE AsportoOrdini SET Evaso=1 WHERE TavoloId=$t AND Pagato=1", ("$t", tavoloId));
+                Esegui(c, null, "UPDATE AsportoOrdini SET Evaso=$e WHERE TavoloId=$t AND Pagato=1", ("$e", evaso ? 1 : 0), ("$t", tavoloId));
             }
         }
 

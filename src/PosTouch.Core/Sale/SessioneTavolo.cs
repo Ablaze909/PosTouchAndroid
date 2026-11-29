@@ -59,6 +59,11 @@ namespace PosTouch.Core.Sale
         }
 
         public bool Nuovo => !Carrello.HaArticoli;
+        /// <summary>
+        /// Ordine da asporto creato in questa apertura (＋ NUOVO): pagarlo adesso = PAGAMENTO IN ANTICIPO (resta in elenco come PAGATO).
+        /// Riaperto dall'elenco = il cliente ritira / la consegna parte.
+        /// </summary>
+        public bool CreatoOra { get; set; }
 
         /// <summary>
         /// Cliente e orario dell'ordine da asporto confermati (maschera): salvati subito e conteggiati nella fascia.

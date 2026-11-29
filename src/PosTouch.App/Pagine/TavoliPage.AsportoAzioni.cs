@@ -211,12 +211,29 @@ namespace PosTouch.App.Pagine
             finally { _apertura = false; }
         }
 
+        /// <summary>Ordine evaso (vista ✓ EVASI): vedi ordine, oppure ↩ rimettilo tra quelli da fare (cliente non passato, fattorino tornato indietro).</summary>
+        private async Task MenuEvasoAsync(VoceAsporto v)
+        {
+            // con i soldi in mano al fattorino (sospeso) non si torna indietro da qui: si gestisce in SOSPESI
+            bool puoTornare = v.Registro != null && !v.Registro.DaFattorino;
+            var voci = new List<string> { "📋 VEDI ORDINE" };
+            if (puoTornare) voci.Add(v.Consegna ? "↩ NON CONSEGNATA (torna da fare)" : "↩ NON RITIRATO (torna da fare)");
+            int k = await SceltaBox.Testi($"{(v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO")} N° {v.Numero}  ·  ✓ EVASO\n{v.Nome.ToUpperInvariant()}", voci, 1);
+            if (k == 0) { await AnteprimaAsportoAsync(v); return; }
+            if (k != 1) return;
+            if (!await MessaggioBox.Domanda("↩ TORNA DA FARE", $"L'ordine N° {v.Numero} torna nell'elenco come PAGATO da far uscire.\n\nContinuare?")) return;
+            try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId, false); }
+            catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", ex.Message); return; }
+            RinfrescaAsporto();
+        }
+
         /// <summary>Consegna già pagata in cassa che parte: nessun sospeso, foglio con "GIA' PAGATO" (dal riepilogo dell'ordine).</summary>
         private async Task AffidaPagatoAsync(VoceAsporto v)
         {
             var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(già pagata: il fattorino NON chiede soldi)");
             if (f == null) return;
-            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); }
+            // già pagata: il fattorino non porta soldi → niente sospesi, e la consegna è uscita (va tra gli ✓ EVASI)
+            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId); }
             catch (Exception ex) { await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}"); return; }
             string errore = null;
             var o = v.Registro;
@@ -242,6 +259,8 @@ namespace PosTouch.App.Pagine
             }
             PosTouch.Core.Diagnostica.LogManager.Info($"Consegna N° {v.Numero} (già pagata) affidata a {f.Nome}");
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore + "\n\nDì al fattorino che è GIÀ PAGATA.");
+            await MessaggioBox.Info("🛵 IN CONSEGNA", $"Consegna N° {v.Numero} affidata a {f.Nome.ToUpperInvariant()}.\n\n" +
+                "Già pagata: il fattorino NON deve incassare nulla.\nTolta dall'elenco: la trovi in ✓ EVASI.");
             RinfrescaAsporto();
         }
 
@@ -277,6 +296,7 @@ namespace PosTouch.App.Pagine
                 {
                     s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, numero, dati.Nome);
                     s.ImpostaAsporto(dati);
+                    s.CreatoOra = true;   // pagato adesso = pagamento in anticipo
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", $"Impossibile aprire l'ordine:\n{ex.Message}"); return; }
                 await ContestoCassa.PaginaVendita.ApriTavoloAsync(s);

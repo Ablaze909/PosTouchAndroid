@@ -57,7 +57,6 @@ namespace PosTouch.App.Pagine
             AggiornaPosto();
             TitoloScontrino.Text = "📋 SCONTRINO";   // il posto lo dicono già la banda in alto e il totale
             BtnContoTavolo.IsVisible = BtnPreconto.IsVisible = Cfg.AbilitaStampanteTermica;
-            BtnAnticipo.IsVisible = tavolo && _sessione?.IsAsporto == true;
             BtnAvanza.IsVisible = tavolo && !_sessione.IsAsporto && sale.AbilitaPortate && sale.AbilitaComande;   // asporto: tutto subito, niente portate
             AggiornaBarraPortate();
             bool inSala = tavolo && !_sessione.IsContoCliente && !_sessione.IsAsporto;   // come il PC: sposta/unisci solo per i tavoli delle sale
@@ -204,6 +203,10 @@ namespace PosTouch.App.Pagine
         {
             if (_sessione == null) return;
             if (restoCent > 0) await MessaggioBox.Info("💶 RESTO", $"Resto da dare:\n\n€ {restoCent / 100m:N2}");
+            var t = _sessione.Tavolo;
+            if (_sessione.IsAsporto && t.Asporto != null && !t.EvasoOra && !_chiusuraFallita)
+                await MessaggioBox.Info("✓ PAGATO IN ANTICIPO", $"L'ordine N° {t.Numero} resta in elenco come PAGATO.\n\n" +
+                    (t.Asporto.Consegna ? "Quando parte: tocca la scheda → 🛵 AFFIDA." : "Quando il cliente lo ritira: tocca la scheda → ✅ RITIRATO."));
             if (esito != null) await MostraAvvisiAsync(esito);
             await TornaAllaSalaAsync();
         }
