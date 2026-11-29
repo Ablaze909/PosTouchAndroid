@@ -226,15 +226,7 @@ namespace PosTouch.Core.Sale
             var stampe = new List<JobStampa>();
             var registro = new List<StornoRegistrato>();
             if (_storniPendenti.Count == 0) return (stampe, registro);
-            if (!Cfg.AbilitaComande)
-            {
-                // comande spente: di solito il reparto non ha mai ricevuto quegli articoli; ma se erano partiti quando le
-                // comande erano accese, la cucina li prepara lo stesso → lo si dice
-                stampaStorni = false;
-                var partiti = _storniPendenti.Where(r => r.Tipo == TipoRiga.Prodotto && r.CentroProduzioneId > 0).ToList();
-                if (partiti.Count > 0)
-                    esito.Avvisi.Add($"Comande spente: STORNO NON stampato ({string.Join(", ", partiti.Select(r => r.Descrizione).Distinct())}). Se erano già in cucina, avvisa a voce.");
-            }
+            if (!Cfg.AbilitaComande) stampaStorni = false;   // comande spente: niente fogli (l'avviso si dà una volta, quando si spengono)
 
             foreach (var g in _storniPendenti.Where(r => r.Tipo == TipoRiga.Prodotto).GroupBy(r => r.CentroProduzioneId))
             {

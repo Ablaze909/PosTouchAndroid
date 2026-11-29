@@ -215,6 +215,19 @@ namespace PosTouch.App.Pagine
                 return;
             }
 
+            // comande spente con tavoli già comandati: da ora togliere un piatto NON stampa lo STORNO in cucina.
+            // Lo si dice una volta qui (prima l'avviso a ogni storno usciva anche con le comande sempre spente)
+            if ((ContestoCassa.Impostazioni.Sale?.AbilitaComande ?? false) && !_c.AbilitaComande)
+            {
+                List<string> comandati;
+                try { comandati = ContestoCassa.Tavoli.Aperti().Where(t => t.Occupato).Select(NomeAperto).Take(10).ToList(); }
+                catch { comandati = new List<string>(); }
+                if (comandati.Count > 0 && !await MessaggioBox.Conferma("SPEGNI COMANDE",
+                        "Ci sono tavoli aperti con piatti già mandati in cucina:\n" + string.Join("\n", comandati) +
+                        "\n\nCon le comande spente, se togli uno di quei piatti lo STORNO NON viene stampato: va detto a voce.\n\nSalvare comunque?"))
+                    return;
+            }
+
             var n = ContestoCassa.Impostazioni.Copia();
             n.Sale = _c.Copia();
             try
