@@ -27,7 +27,7 @@ namespace PosTouch.App.Dialoghi
             _display = new Label { LineBreakMode = LineBreakMode.NoWrap };
             var nota = string.IsNullOrEmpty(valoreAttuale) ? null : new Label { Text = $"attuale: {valoreAttuale}" };
 
-            // in basso a sinistra: "00" per i codici, la virgola per importi e quantità; a destra cancella l'ultima cifra
+            // in basso: 0 a sinistra, cancella in mezzo, a destra "00" per i codici o la virgola per importi e quantità
             // numeri interi (coperti): niente virgola, al suo posto C per ricominciare
             string speciale = modo == ModoTastierino.Codice ? "00" : interi ? "C" : ",";
             var sinistra = StileFinestre.TastoCifra(speciale, (s, e) =>

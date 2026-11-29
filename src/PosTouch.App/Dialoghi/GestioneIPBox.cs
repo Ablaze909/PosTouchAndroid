@@ -50,9 +50,10 @@ namespace PosTouch.App.Dialoghi
             var tasti = Ui.Griglia(4, 4, 4);
             string[] cifre = { "7", "8", "9", "4", "5", "6", "1", "2", "3" };
             for (int i = 0; i < 9; i++) { string c = cifre[i]; tasti.Add(Tasto(c, () => Scrivi(c)), i % 3, i / 3); }
-            tasti.Add(Tasto(".", () => Scrivi(".")), 0, 3);
+            // come gli altri tastierini: 0 in basso a sinistra, il separatore a destra
             var zero = Tasto("0", () => Scrivi("0"));
-            tasti.Add(zero, 1, 3); Grid.SetColumnSpan(zero, 2);
+            tasti.Add(zero, 0, 3); Grid.SetColumnSpan(zero, 2);
+            tasti.Add(Tasto(".", () => Scrivi(".")), 2, 3);
             var canc = Ui.Tasto("C", "#5D4037", "#FF4081", 26, 4, (s, e) => { _ottetti[_attivo] = ""; _sovrascrivi = false; Aggiorna(); });
             tasti.Add(canc, 3, 0); Grid.SetRowSpan(canc, 4);
             var aggiungi = Ui.Tasto("➕ AGGIUNGI", "#37474F", "#FFFFFF", 16, 6, (s, e) => _ = AggiungiAsync(), 60);

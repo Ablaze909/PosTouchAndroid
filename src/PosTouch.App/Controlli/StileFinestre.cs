@@ -205,9 +205,11 @@ namespace PosTouch.App.Controlli
             }
             var zero = TastoCifra("0", (s, e) => cifra("0"));
             raccolta?.Add(zero);
-            g.Add(sinistraBasso, 0, 3);
-            g.Add(zero, 1, 3);
-            g.Add(destraBasso, 2, 3);
+            // ultima riga come la vendita (0 · 00 · ,): lo 0 sempre in basso a sinistra, la virgola (o il tasto speciale)
+            // a destra; in mezzo il tasto cancella. Prima lo 0 stava al centro e si scriveva 500 invece di 50.
+            g.Add(zero, 0, 3);
+            g.Add(destraBasso, 1, 3);
+            g.Add(sinistraBasso, 2, 3);
             if (sinistraBasso is Button bs) raccolta?.Add(bs);
             if (destraBasso is Button bd) raccolta?.Add(bd);
             return g;

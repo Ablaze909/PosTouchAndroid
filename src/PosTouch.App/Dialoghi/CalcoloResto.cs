@@ -120,7 +120,7 @@ namespace PosTouch.App.Dialoghi
 
             var tastiera = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star), new(new GridLength(80)) } };
             for (int i = 0; i < 4; i++) tastiera.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-            string[,] tasti = { { "7", "8", "9", "C" }, { "4", "5", "6", "" }, { "1", "2", "3", "✓" }, { ",", "0", "00", "⌫" } };
+            string[,] tasti = { { "7", "8", "9", "C" }, { "4", "5", "6", "" }, { "1", "2", "3", "✓" }, { "0", "00", ",", "⌫" } };   // ultima riga come la vendita: 0 · 00 · ,
             for (int r = 0; r < 4; r++)
                 for (int c = 0; c < 4; c++)
                 {
