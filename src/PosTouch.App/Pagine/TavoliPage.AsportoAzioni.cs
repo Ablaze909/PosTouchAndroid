@@ -32,6 +32,19 @@ namespace PosTouch.App.Pagine
             }
             if (righe.Count > 0) righe.Add("");
 
+            // aggiunta: prima quello che è già pagato, poi quello da pagare
+            if (v.Tavolo?.Asporto?.AggiuntaDi > 0)
+            {
+                OrdineAsporto orig = null;
+                try { orig = ContestoCassa.Tavoli.OrdineRegistro(v.Tavolo.Asporto.AggiuntaDi); } catch { }
+                if (orig != null)
+                {
+                    righe.Add($"✓ GIÀ PAGATO  € {orig.TotaleCent / 100m:N2}");
+                    righe.AddRange((orig.Riepilogo ?? "").Split('\n').Where(x => x.Trim().Length > 0).Select(x => "   " + x.Trim()));
+                    righe.Add("");
+                    righe.Add($"➕ DA PAGARE  € {v.TotaleCent / 100m:N2}");
+                }
+            }
             if (v.Tavolo != null)
             {
                 List<RigaScontrino> art;
@@ -41,7 +54,8 @@ namespace PosTouch.App.Pagine
             }
             else if (!string.IsNullOrWhiteSpace(v.Registro?.Riepilogo)) righe.AddRange(v.Registro.Riepilogo.Split('\n'));
             righe.Add("");
-            righe.Add($"TOTALE € {v.TotaleCent / 100m:N2}" + (v.Pagato ? "  ✓ PAGATO" : ""));
+            righe.Add(v.GiaPagatoCent > 0 ? $"TOTALE ORDINE € {(v.GiaPagatoCent + v.TotaleCent) / 100m:N2}  (da pagare € {v.TotaleCent / 100m:N2})"
+                                         : $"TOTALE € {v.TotaleCent / 100m:N2}" + (v.Pagato ? "  ✓ PAGATO" : ""));
             if (!string.IsNullOrWhiteSpace(v.Fattorino)) righe.Add($"🛵 Fattorino: {v.Fattorino.ToUpperInvariant()}" + (v.Registro?.DaFattorino == true ? " (porta i soldi)" : ""));
             if (v.Pagato) righe.Add(v.DaEvadere ? "⏳ Pagato, NON ancora uscito" : "✅ Uscito");
 
@@ -59,7 +73,7 @@ namespace PosTouch.App.Pagine
             if (a.ClienteId > 0) { try { c = ContestoCassa.Tavoli.LeggiCliente(a.ClienteId); } catch { c = null; } }
             var voci = new List<string> { "📋 VEDI ORDINE", c != null ? "✏️ SCHEDA CLIENTE" : "💾 SALVA COME CLIENTE", "🕒 CAMBIA CLIENTE O ORARIO" };
             // consegna da incassare al rientro: parte col fattorino senza scontrino
-            bool affida = v.Consegna && CfgAsporto.UsaFattorini && a.AggiuntaDi == 0;   // l'aggiunta segue l'ordine originale
+            bool affida = v.Consegna && CfgAsporto.UsaFattorini;   // anche un'aggiunta: il fattorino incassa la differenza
             if (affida) voci.Add(a.AffidatoId > 0 ? $"🛵 CAMBIA FATTORINO ({a.AffidatoNome.ToUpperInvariant()})" : "🛵 AFFIDA A… (incassa al rientro)");
             if (affida && a.AffidatoId > 0) voci.Add("↩ TOGLI AFFIDO (non è partita)");
             int scelta = await SceltaBox.Testi($"ORDINE N° {v.Numero}\n{v.Nome.ToUpperInvariant()}", voci, 1);
@@ -183,6 +197,12 @@ namespace PosTouch.App.Pagine
                         Consegna = o.Consegna, Orario = o.SenzaOrario ? null : o.Orario, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono,
                         Completo = true, AggiuntaDi = o.TavoloId
                     });
+                    // già affidata a un fattorino: l'aggiunta resta sua (porterà anche la differenza)
+                    if (o.Consegna && o.FattorinoId > 0 && !o.DaFattorino)
+                    {
+                        ContestoCassa.Tavoli.AffidaOrdine(s.Tavolo.Id, o.FattorinoId, o.Fattorino);
+                        s.Tavolo.Asporto.AffidatoId = o.FattorinoId; s.Tavolo.Asporto.AffidatoNome = o.Fattorino ?? "";
+                    }
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("AGGIUNTA", $"Impossibile aprire l'aggiunta:\n{ex.Message}"); return; }
                 PosTouch.Core.Diagnostica.LogManager.Info($"Aggiunta all'ordine pagato N° {o.Numero} (registro {o.TavoloId})");

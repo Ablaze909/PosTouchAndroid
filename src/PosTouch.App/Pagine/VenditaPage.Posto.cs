@@ -58,6 +58,7 @@ namespace PosTouch.App.Pagine
         /// </summary>
         private void AggiornaPosto()
         {
+            AggiornaGiaPagato();
             string colore, titolo, dettaglio;
             bool nuovo = Tema != Classico;   // temi Scuro/Chiaro: scritte senza emoji, "Tavolo 12" e la sala nel dettaglio
             if (_sessione == null)

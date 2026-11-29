@@ -34,6 +34,30 @@ namespace PosTouch.App.Pagine
             return titolo;
         }
 
+        private long _giaPagatoDi = -1;
+
+        /// <summary>
+        /// Aggiunta a un ordine pagato: in cima allo scontrino, in grigio e non modificabili, le righe già pagate;
+        /// sotto quelle nuove (le sole che si incassano). Ordine normale: niente.
+        /// </summary>
+        private void AggiornaGiaPagato()
+        {
+            long id = _sessione?.Tavolo?.Asporto?.AggiuntaDi ?? 0;
+            if (id == _giaPagatoDi) return;
+            _giaPagatoDi = id;
+            if (id <= 0) { ListaRighe.Header = null; return; }
+            OrdineAsporto o = null;
+            try { o = ContestoCassa.Tavoli.OrdineRegistro(id); }
+            catch (Exception ex) { LogManager.Warning($"Ordine pagato {id}: {ex.Message}"); }
+            if (o == null) { ListaRighe.Header = null; return; }
+            var v = new VerticalStackLayout { Spacing = 1, Padding = new Thickness(10, 6), BackgroundColor = Color.FromArgb("#ECEFF1") };
+            v.Add(new Label { Text = $"✓ GIÀ PAGATO   € {o.TotaleCent / 100m:N2}", FontSize = 14, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#2E7D32") });
+            foreach (var r in (o.Riepilogo ?? "").Split('\n').Where(x => x.Trim().Length > 0))
+                v.Add(new Label { Text = "   " + r.Trim(), FontSize = 13, TextColor = Color.FromArgb("#78909C") });
+            v.Add(new Label { Text = "➕ AGGIUNTA (da pagare):", FontSize = 13, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#E65100"), Margin = new Thickness(0, 4, 0, 0) });
+            ListaRighe.Header = v;
+        }
+
         private async void OnModificaAsporto(object sender, EventArgs e)
         {
             if (CombinazioneAperta() || _sessione?.IsAsporto != true || _venditaAvviata || _uscitaInCorso) return;

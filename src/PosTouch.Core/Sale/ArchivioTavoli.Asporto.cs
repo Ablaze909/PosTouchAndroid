@@ -137,6 +137,9 @@ namespace PosTouch.Core.Sale
         {
             if (!t.PagatoOra) return;
             bool daFattorino = t.FattorinoId > 0 && t.Asporto.Consegna;
+            // chi la porta: il fattorino dei soldi della differenza, o quello a cui l'aggiunta era affidata (incassata al rientro)
+            int fid = daFattorino ? t.FattorinoId : t.Asporto.AffidatoId;
+            string fnome = daFattorino ? t.FattorinoNome : t.Asporto.AffidatoNome;
             Esegui(c, tx, @"UPDATE AsportoOrdini SET TotaleCent = TotaleCent + $tot,
                                    Riepilogo = CASE WHEN Riepilogo = '' THEN $rie ELSE Riepilogo || char(10) || $rie END,
                                    Evaso = $ev,
@@ -145,7 +148,7 @@ namespace PosTouch.Core.Sale
                                    DaFattorino = CASE WHEN $df = 1 THEN 1 ELSE DaFattorino END
                             WHERE TavoloId = $o",
                    ("$tot", t.TotaleCent), ("$rie", "+ " + (t.RiepilogoPagato ?? "").Replace("\n", "\n+ ")), ("$ev", t.EvasoOra || daFattorino ? 1 : 0),
-                   ("$f", daFattorino ? t.FattorinoId : 0), ("$fn", t.FattorinoNome ?? ""), ("$df", daFattorino ? 1 : 0), ("$o", t.Asporto.AggiuntaDi));
+                   ("$f", fid), ("$fn", fnome ?? ""), ("$df", daFattorino ? 1 : 0), ("$o", t.Asporto.AggiuntaDi));
             RegistraSospeso(c, tx, t, OperatoreAdesso());
         }
 

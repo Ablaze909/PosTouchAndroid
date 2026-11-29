@@ -100,12 +100,21 @@ namespace PosTouch.Core.Sale
             get
             {
                 var a = Tavolo.Asporto;
-                if (!IsAsporto || a == null || !Cfg.Asporto.ClienteSuConto) return null;
+                if (!IsAsporto || a == null) return null;
+                // aggiunta: sul conto si dice che il resto dell'ordine è già pagato (anche senza cliente sul conto)
+                string giaPagato = null;
+                if (a.AggiuntaDi > 0)
+                {
+                    try { var o = _archivio.OrdineRegistro(a.AggiuntaDi); if (o != null) giaPagato = $"AGGIUNTA - GIA' PAGATO EURO {o.TotaleCent / 100m:F2}"; }
+                    catch { }
+                }
+                if (!Cfg.Asporto.ClienteSuConto) return giaPagato == null ? null : new List<string> { $"{a.Tipo} N. {Tavolo.Numero}", giaPagato };
                 var l = new List<string> { $"{a.Tipo} N. {Tavolo.Numero}" + (a.Orario.HasValue ? $" - ORE {a.Orario.Value:HH:mm}" + (ArchivioTavoli.GiornataLavorativa(a.Orario.Value) != ArchivioTavoli.GiornataLavorativa() ? $" DEL {a.Orario.Value:dd/MM}" : "") : "") };
                 if (!string.IsNullOrWhiteSpace(a.Nome)) l.Add(a.Nome.Trim().ToUpperInvariant());
                 if (a.Consegna && !string.IsNullOrWhiteSpace(a.Indirizzo)) l.Add(a.Indirizzo.Trim());
                 if (a.Consegna && !string.IsNullOrWhiteSpace(a.Dettagli)) l.Add(a.Dettagli.Trim());
                 if (!string.IsNullOrWhiteSpace(a.Telefono)) l.Add($"Tel. {a.Telefono.Trim()}");
+                if (giaPagato != null) l.Add(giaPagato);
                 return l;
             }
         }

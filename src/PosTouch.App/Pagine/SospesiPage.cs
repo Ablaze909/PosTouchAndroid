@@ -96,15 +96,18 @@ namespace PosTouch.App.Pagine
             try
             {
                 l = ContestoCassa.Tavoli.SospesiAperti();
+                var aperti = ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato).ToList();
+                // ordini pagati con un'aggiunta aperta: conta l'aggiunta (da incassare), non l'ordine "già pagato"
+                var conAggiunta = new HashSet<long>(aperti.Where(t => t.Asporto?.AggiuntaDi > 0).Select(t => t.Asporto.AggiuntaDi));
                 // affidate senza incassare: i soldi li porta il fattorino, lo scontrino si fa al rientro
-                foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AffidatoId > 0))
+                foreach (var t in aperti.Where(t => t.Asporto?.AffidatoId > 0))
                     giro.Add((t.Asporto.AffidatoId, t.Asporto.AffidatoNome, new InGiro
                     {
                         TavoloId = t.Id, Numero = t.Numero, Data = t.Asporto.Orario ?? t.Apertura, Cliente = t.Asporto.Nome ?? "", Indirizzo = t.Asporto.Indirizzo ?? "",
                         TotaleCent = t.TotaleCent
                     }));
                 // già pagate in cassa e affidate: il fattorino NON porta soldi, solo da segnare consegnate
-                foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere().Where(o => o.Consegna && o.FattorinoId > 0))
+                foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere().Where(o => o.Consegna && o.FattorinoId > 0 && !conAggiunta.Contains(o.TavoloId)))
                     giro.Add((o.FattorinoId, o.Fattorino, new InGiro
                     {
                         TavoloId = o.TavoloId, Numero = o.Numero, Data = o.Orario, Cliente = o.Nome ?? "", Indirizzo = o.Indirizzo ?? "",
@@ -317,6 +320,8 @@ namespace PosTouch.App.Pagine
             // non è tra i sospesi: ordine ancora da incassare (scontrino al rientro) o già saldato
             var ordine = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato
                          && (id > 0 ? t.Id == id : int.TryParse(testo, out var n2) && t.Numero == n2));
+            // foglio dell'ordine già pagato ma con un'aggiunta ancora da incassare: si apre l'aggiunta
+            ordine ??= id > 0 ? ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AggiuntaDi == id) : null;
             if (ordine != null) { await ApriPerIncassoAsync(ordine.Numero, ordine.NomeCliente); return; }
             // già pagata in cassa e partita: al rientro il barcode la segna consegnata
             var pagata = ContestoCassa.Tavoli.OrdiniDaEvadere().FirstOrDefault(o => id > 0 ? o.TavoloId == id : int.TryParse(testo, out var n3) && o.Numero == n3);

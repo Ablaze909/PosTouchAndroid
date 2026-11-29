@@ -205,6 +205,24 @@ namespace PosTouch.Tests
                 Ok(a.OrdineRegistro(ag.Id) == null, "aggiunta: nessuna riga sua nel registro");
                 Ok(a.SospesiAperti().Any(x => x.TavoloId == ag.Id && x.ContantiCent == 400), "sospeso solo della differenza");
 
+                // aggiunta affidata (differenza incassata al rientro): confluisce col suo fattorino, nessun sospeso
+                var t8 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t8.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "VIOLA", Completo = true };
+                a.SalvaAsporto(t8);
+                t8.PagatoOra = true; t8.TotaleCent = 2000; t8.EvasoOra = false; t8.RiepilogoPagato = "1 x Pizza";
+                a.Salva(t8, new List<RigaScontrino>(), liberaSeVuoto: true);
+                int sospPrima = a.SospesiAperti().Count;
+                var ag8 = a.ApriTavolo(ConfigSale.SalaAsporto, t8.Numero);
+                ag8.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "VIOLA", Completo = true, AggiuntaDi = t8.Id };
+                a.SalvaAsporto(ag8);
+                a.AffidaOrdine(ag8.Id, 9, "LUCA");
+                var ag8b = a.Aperti().First(x => x.Id == ag8.Id);
+                ag8b.PagatoOra = true; ag8b.TotaleCent = 500; ag8b.RiepilogoPagato = "1 x Birra";
+                a.Salva(ag8b, new List<RigaScontrino>(), liberaSeVuoto: true);
+                var r8 = a.OrdineRegistro(t8.Id);
+                Ok(r8.TotaleCent == 2500 && r8.Evaso && r8.Fattorino == "LUCA" && !r8.DaFattorino && a.SospesiAperti().Count == sospPrima,
+                   "aggiunta affidata incassata al rientro: uscita col fattorino, nessun sospeso");
+
                 // clienti
                 var k = new Cliente { Nome = "Esposito Mario", Telefono = "333 123 4567", Via = "Via Roma 12", Comune = "Sant'Antonio Abate", Citofono = "Esposito" };
                 a.SalvaCliente(k);
