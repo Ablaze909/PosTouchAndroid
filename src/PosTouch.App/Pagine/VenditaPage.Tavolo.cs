@@ -57,6 +57,7 @@ namespace PosTouch.App.Pagine
             AggiornaPosto();
             TitoloScontrino.Text = "📋 SCONTRINO";   // il posto lo dicono già la banda in alto e il totale
             BtnContoTavolo.IsVisible = BtnPreconto.IsVisible = Cfg.AbilitaStampanteTermica;
+            BtnAnticipo.IsVisible = tavolo && _sessione?.IsAsporto == true;
             BtnAvanza.IsVisible = tavolo && !_sessione.IsAsporto && sale.AbilitaPortate && sale.AbilitaComande;   // asporto: tutto subito, niente portate
             AggiornaBarraPortate();
             bool inSala = tavolo && !_sessione.IsContoCliente && !_sessione.IsAsporto;   // come il PC: sposta/unisci solo per i tavoli delle sale

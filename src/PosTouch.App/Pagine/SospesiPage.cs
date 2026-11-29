@@ -262,10 +262,10 @@ namespace PosTouch.App.Pagine
             RimettiFuoco();
         }
 
-        /// <summary>Consegna non ancora incassata: si apre l'ordine per fare lo scontrino (alla domanda: PAGATO QUI).</summary>
+        /// <summary>Consegna non ancora incassata: si apre l'ordine per fare lo scontrino (se affidata: nessuna domanda, nessun sospeso).</summary>
         private async Task ApriPerIncassoAsync(int numero, string cliente)
         {
-            if (await MessaggioBox.Domanda($"🛵 ORDINE N° {numero}", $"{(cliente ?? "").ToUpperInvariant()}\n\nNon è ancora incassato.\nAprirlo per fare lo scontrino?\n\nAlla domanda \"CHI HA I SOLDI?\" scegli 💶 PAGATO QUI.\n(Se lo scontrino è già uscito, NON rifarlo: controlla prima.)"))
+            if (await MessaggioBox.Domanda($"🛵 ORDINE N° {numero}", $"{(cliente ?? "").ToUpperInvariant()}\n\nNon è ancora incassato.\nAprirlo per fare lo scontrino?\n\nSe è affidata a un fattorino, si chiude senza richiederlo e senza sospeso.\n(Se lo scontrino è già uscito, NON rifarlo: controlla prima.)"))
             {
                 if (await Navigazione.Chiudi(this) && _apriOrdine != null) await _apriOrdine(numero);
                 return;
