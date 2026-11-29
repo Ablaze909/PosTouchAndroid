@@ -161,6 +161,7 @@ namespace PosTouch.Tests
                 a.AffidaOrdine(t4.Id, 9, "LUCA");
                 var r4 = a.OrdineRegistro(t4.Id);
                 Ok(r4.FattorinoId == 9 && r4.Fattorino == "LUCA" && !r4.DaFattorino && r4.DaEvadere, "affidata già pagata: col fattorino, senza soldi");
+                Ok(r4.Anticipo, "pagata prima di uscire: PAGATA IN ANTICIPO");
                 a.SegnaEvaso(t4.Id);
                 Ok(!a.OrdiniDaEvadere().Any(o => o.TavoloId == t4.Id), "consegnata: esce dall'elenco");
                 a.SegnaEvaso(t4.Id, false);
@@ -181,6 +182,7 @@ namespace PosTouch.Tests
                 a.Salva(ap5, new List<RigaScontrino>(), liberaSeVuoto: true);
                 var r5 = a.OrdineRegistro(t5.Id);
                 Ok(r5.Evaso && r5.Fattorino == "LUCA" && !r5.DaFattorino && a.SospesiAperti().Count == 0, "incassata al rientro: uscita, nessun sospeso");
+                Ok(!r5.Anticipo, "incassata al rientro: non in anticipo (INCASSATA)");
 
                 // conto o scontrino nei sospesi
                 var t6 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());

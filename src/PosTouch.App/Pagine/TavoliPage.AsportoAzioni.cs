@@ -144,6 +144,8 @@ namespace PosTouch.App.Pagine
             }
             PosTouch.Core.Diagnostica.LogManager.Info($"Consegna N° {v.Numero} affidata a {f.Nome} (da incassare al rientro)");
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore + "\n\nLa consegna è comunque affidata: nel foglio va scritto INCASSARE a mano.");
+            if (!_soloEvasi)
+                await MessaggioBox.Info("🛵 IN CONSEGNA", $"Consegna N° {v.Numero} affidata a {f.Nome.ToUpperInvariant()}: da incassare al rientro.\n\nTolta dall'elenco: la trovi in ✓ EVASI.");
             RinfrescaAsporto();
         }
 
@@ -214,6 +216,7 @@ namespace PosTouch.App.Pagine
         /// <summary>Ordine evaso (vista ✓ EVASI): vedi ordine, oppure ↩ rimettilo tra quelli da fare (cliente non passato, fattorino tornato indietro).</summary>
         private async Task MenuEvasoAsync(VoceAsporto v)
         {
+            if (!v.Pagato && v.Tavolo != null) { await MenuAffidataAsync(v); return; }
             // con i soldi in mano al fattorino (sospeso) non si torna indietro da qui: si gestisce in SOSPESI
             bool puoTornare = v.Registro != null && !v.Registro.DaFattorino;
             var voci = new List<string> { "📋 VEDI ORDINE" };
@@ -224,6 +227,20 @@ namespace PosTouch.App.Pagine
             if (!await MessaggioBox.Domanda("↩ TORNA DA FARE", $"L'ordine N° {v.Numero} torna nell'elenco come PAGATO da far uscire.\n\nContinuare?")) return;
             try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId, false); }
             catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", ex.Message); return; }
+            RinfrescaAsporto();
+        }
+
+        /// <summary>Consegna affidata da incassare (vista ✓ EVASI): vedi, 💶 INCASSA al rientro, ↩ NON PARTITA (torna tra quelle da fare).</summary>
+        private async Task MenuAffidataAsync(VoceAsporto v)
+        {
+            var voci = new List<string> { "📋 VEDI ORDINE", "💶 INCASSA (è rientrato)", "↩ NON PARTITA (torna da fare)" };
+            int k = await SceltaBox.Testi($"🛵 CONSEGNA N° {v.Numero}  ·  {v.Fattorino.ToUpperInvariant()} · DA INCASSARE\n{v.Nome.ToUpperInvariant()}", voci, 1);
+            if (k == 0) { await AnteprimaAsportoAsync(v); return; }
+            if (k == 1) { await ApriAsportoAsync(v.Numero); return; }
+            if (k != 2) return;
+            if (!await MessaggioBox.Domanda("↩ NON PARTITA", $"La consegna N° {v.Numero} non è più affidata a {v.Fattorino.ToUpperInvariant()} e torna tra quelle da fare.\n\nContinuare?")) return;
+            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, ""); }
+            catch (Exception ex) { await MessaggioBox.Errore("AFFIDO", ex.Message); return; }
             RinfrescaAsporto();
         }
 

@@ -141,6 +141,8 @@ namespace PosTouch.App.Pagine
             public bool DaFare => !Pagato || DaEvadere;
             public TavoloAperto Tavolo;
             public OrdineAsporto Registro;
+            /// <summary>Partita col fattorino coi soldi del cliente: il suo sospeso non è ancora saldato.</summary>
+            public bool DaSaldare;
         }
 
         private List<VoceAsporto> VociAsporto()
@@ -152,20 +154,6 @@ namespace PosTouch.App.Pagine
             var errori = ContestoCassa.Tavoli.TavoliConErroreStampa();
             var l = new List<VoceAsporto>();
             // ordini pagati con un'aggiunta aperta: si vede UNA sola scheda (l'aggiunta), con già pagato e da pagare
-            if (_soloEvasi)
-            {
-                // solo consultazione: ordini pagati e già usciti della giornata scelta
-                var da0 = giorno ?? oggi.AddDays(-1);
-                var a0 = giorno?.AddDays(1) ?? oggi.AddDays(7);
-                return ContestoCassa.Tavoli.OrdiniAsporto(da0.AddMinutes(Cfg.MinutiFineGiornata), a0.AddMinutes(Cfg.MinutiFineGiornata))
-                    .Where(o => o.Pagato && o.Evaso)
-                    .Select(o => new VoceAsporto
-                    {
-                        TavoloId = o.TavoloId, Numero = o.Numero, Consegna = o.Consegna, Orario = o.Orario, Nome = o.Nome,
-                        Sotto = o.Consegna ? o.Indirizzo : o.Telefono, TotaleCent = o.TotaleCent, Pagato = true, Fattorino = o.Fattorino ?? "", Registro = o
-                    })
-                    .OrderBy(v => _ordine == 1 ? v.Nome : "").ThenBy(v => _ordine == 2 ? v.Numero : 0).ThenBy(v => v.Orario).ToList();
-            }
             var conAggiunta = new Dictionary<long, OrdineAsporto>();
             foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AggiuntaDi > 0))
             {
@@ -178,6 +166,8 @@ namespace PosTouch.App.Pagine
                 // OGGI comprende anche gli ordini ancora aperti dei giorni prima (rimasti indietro: vanno visti e chiusi)
                 bool arretrato = _giorno == 0 && FasceAsporto.Giornata(Cfg, a.Orario ?? t.Apertura) < oggi;
                 if (!arretrato && !NelGiorno(a.Orario, t.Apertura)) continue;
+                // affidata al fattorino (da incassare al rientro): è già uscita, si vede tra gli ✓ EVASI
+                if ((a.Consegna && a.AffidatoId > 0) != _soloEvasi) continue;
                 l.Add(new VoceAsporto
                 {
                     TavoloId = t.Id, Numero = t.Numero, Consegna = a.Consegna, Orario = a.Orario,
@@ -194,8 +184,22 @@ namespace PosTouch.App.Pagine
                 Sotto = o.Consegna ? o.Indirizzo : o.Telefono, TotaleCent = o.TotaleCent, Pagato = true, DaEvadere = o.DaEvadere,
                 Fattorino = o.Fattorino ?? "", Registro = o
             };
+            if (_soloEvasi)
+            {
+                // pagati e già usciti della giornata scelta (quello con un'aggiunta aperta si vede come aggiunta)
+                var daSaldare = ContestoCassa.Tavoli.SospesiAperti().Select(x => x.TavoloId).ToHashSet();
+                var da0 = giorno ?? oggi.AddDays(-1);
+                var a0 = giorno?.AddDays(1) ?? oggi.AddDays(7);
+                foreach (var o in ContestoCassa.Tavoli.OrdiniAsporto(da0.AddMinutes(Cfg.MinutiFineGiornata), a0.AddMinutes(Cfg.MinutiFineGiornata)))
+                {
+                    if (!o.Pagato || !o.Evaso || conAggiunta.ContainsKey(o.TavoloId)) continue;
+                    var v = DaRegistro(o);
+                    v.DaSaldare = o.DaFattorino && daSaldare.Contains(o.TavoloId);
+                    l.Add(v);
+                }
+            }
             // pagati e non ancora usciti: sempre (come gli aperti, anche quelli rimasti indietro dei giorni prima)
-            foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere())
+            else foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere())
             {
                 if (conAggiunta.ContainsKey(o.TavoloId)) continue;
                 bool arretrato = _giorno == 0 && FasceAsporto.Giornata(Cfg, o.Orario) < oggi;
@@ -239,7 +243,7 @@ namespace PosTouch.App.Pagine
             bool consegne = CfgAsporto.AbilitaConsegna || voci.Any(v => v.Consegna);
             // ogni 10 s: si ridisegna solo se cambia qualcosa
             string firma = $"{consegne}|{_ordine}|{_giorno}|{_soloEvasi}|" + string.Join(";", voci.Select(v =>
-                $"{v.TavoloId}:{v.Consegna}:{v.Orario:yyyyMMddHHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.GiaPagatoCent}:{v.Pagato}:{v.DaEvadere}:{v.Fattorino}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
+                $"{v.TavoloId}:{v.Consegna}:{v.Orario:yyyyMMddHHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.GiaPagatoCent}:{v.Pagato}:{v.DaEvadere}:{v.Fattorino}:{v.DaSaldare}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
             int ritiri = voci.Count(v => !v.Consegna && v.DaFare), cons = voci.Count(v => v.Consegna && v.DaFare);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
             _info.Text = _soloEvasi ? $"Asporto ({giorno}) — ✓ EVASI: {voci.Count(v => !v.Consegna)} ritiri · {voci.Count(v => v.Consegna)} consegne"
@@ -251,7 +255,7 @@ namespace PosTouch.App.Pagine
             _colonnaConsegne.IsVisible = consegne;
             Grid.SetColumnSpan(_vistaAsporto.Children[0] as View, consegne ? 1 : 2);
             _titoloRitiri.Text = _soloEvasi ? $"✓ RITIRATI   {voci.Count(v => !v.Consegna)}" : $"🚶  RITIRI   {ritiri}";
-            _titoloConsegne.Text = _soloEvasi ? $"✓ CONSEGNATE   {voci.Count(v => v.Consegna)}" : $"🛵  CONSEGNE   {cons}";
+            _titoloConsegne.Text = _soloEvasi ? $"🛵 CONSEGNE USCITE   {voci.Count(v => v.Consegna)}" : $"🛵  CONSEGNE   {cons}";
             // vista EVASI: solo consultazione (niente nuovi ordini da lì) e scritta chiara se è vuota
             foreach (var b in _tastiNuovo) b.IsVisible = !_soloEvasi;
             ((Label)_listaRitiri.EmptyView).Text = _soloEvasi ? "Nessun ritiro evaso" : "Nessun ritiro";
@@ -318,7 +322,7 @@ namespace PosTouch.App.Pagine
                 {
                     if (Ui.ToccoDaIgnorare() || _v == null) return;
                     if (_v.DaEvadere) await _p.MenuPagatoAsync(_v);   // pagato, da ritirare / far partire: RITIRATO, AFFIDA…
-                    else if (_v.Pagato) await _p.MenuEvasoAsync(_v);  // evaso: vedi, o ↩ torna da fare
+                    else if (_v.Pagato || _soloEvasi) await _p.MenuEvasoAsync(_v);  // evaso / affidata: vedi, incassa, ↩ torna da fare
                     else await _p.ApriAsportoAsync(_v.Numero);
                 });
                 Ui.TenutoPremuto(_riquadro, () => { if (_v != null) _ = _p.MenuAsportoAsync(_v); });
@@ -346,9 +350,10 @@ namespace PosTouch.App.Pagine
                     : v.GiaPagatoCent > 0 ? ($"✓ PAGATO {Importi.Euro(v.GiaPagatoCent)} · DA PAGARE {Importi.Euro(v.TotaleCent)}" + (string.IsNullOrWhiteSpace(v.Fattorino) ? "" : $" · 🛵 {v.Fattorino.ToUpperInvariant()}"), "#FFF8E1", "#E65100")
                     : v.DaEvadere && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"✓ PAGATO · 🛵 {v.Fattorino.ToUpperInvariant()}", "#E8F5E9", "#2E7D32")
                     : v.DaEvadere ? ("✓ PAGATO", "#C8E6C9", "#1B5E20")
-                    : v.Pagato && v.Consegna && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · " + (v.Registro?.DaFattorino == true ? "COI SOLDI" : "GIÀ PAGATA"), "#E3F2FD", "#0D47A1")
+                    : v.DaSaldare ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA SALDARE", "#FFF3E0", "#E65100")
+                    : v.Pagato && v.Consegna && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · " + (v.Registro?.Anticipo == true ? "PAGATA IN ANTICIPO" : "INCASSATA"), "#E3F2FD", "#0D47A1")
                     : v.Pagato ? (v.Consegna ? "✓ CONSEGNATA" : "✓ RITIRATO", "#E8F5E9", "#2E7D32")
-                    : !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA INCASSARE", "#E3F2FD", "#0D47A1")
+                    : !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA INCASSARE", "#FFF3E0", "#E65100")
                     : v.DaComandare ? ("DA INVIARE", "#FFF3E0", "#E65100")
                     : v.Preconto ? ("PRECONTO", "#FFF9C4", "#795548")
                     : (null, null, null);
