@@ -16,7 +16,9 @@ namespace PosTouch.Core.Modelli
         Impostazioni,
         ChiusuraFiscale,
         /// <summary>Ruolo più che permesso: compare nella scelta del fattorino per le consegne a domicilio.</summary>
-        Fattorino
+        Fattorino,
+        /// <summary>Chiudere con il CONTO (non fiscale). Dato a tutti gli operatori già esistenti all'aggiornamento.</summary>
+        ChiudiConto
     }
 
     public static class Permessi
@@ -35,6 +37,7 @@ namespace PosTouch.Core.Modelli
             Permesso.Impostazioni => "Impostazioni",
             Permesso.ChiusuraFiscale => "Chiusura fiscale (Z)",
             Permesso.Fattorino => "🛵 Fattorino (consegne a domicilio)",
+            Permesso.ChiudiConto => "Chiudere con il CONTO (non fiscale)",
             _ => p.ToString()
         };
     }
@@ -100,6 +103,9 @@ namespace PosTouch.Core.Modelli
         public int ContantiCent { get; set; }
         public int CartaCent { get; set; }
         public int Conti { get; set; }
+        /// <summary>Di cui vendite salvate senza scontrino fiscale (da regolarizzare).</summary>
+        public int SenzaScontrino { get; set; }
+        public int SenzaScontrinoCent { get; set; }
         public int TotaleContiCent { get; set; }
         public List<MovimentoCassa> Movimenti { get; set; } = new List<MovimentoCassa>();
         /// <summary>Sospesi dei fattorini ancora da saldare (righe già pronte per la stampa), vuoto = niente.</summary>

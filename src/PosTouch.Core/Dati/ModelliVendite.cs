@@ -32,5 +32,8 @@ namespace PosTouch.Core.Dati
         public int TotaleCent { get; set; }
         public int ContantiCent { get; set; }
         public int CartaCent { get; set; }
+        /// <summary>Di cui salvate senza scontrino fiscale (da regolarizzare).</summary>
+        public int SenzaScontrino { get; set; }
+        public int SenzaScontrinoCent { get; set; }
     }
 }

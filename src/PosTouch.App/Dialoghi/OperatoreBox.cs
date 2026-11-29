@@ -36,7 +36,8 @@ namespace PosTouch.App.Dialoghi
             _admin.CheckedChanged += (s, e) => _boxPermessi.IsEnabled = !_admin.IsChecked;
             foreach (var p in Permessi.Tutti)
             {
-                var chk = new CheckBox { IsChecked = _o.Permessi.Contains(p), Color = Ui.C("#00897B") };
+                // operatore nuovo: il CONTO già spuntato (come prima, quando era libero per tutti)
+                var chk = new CheckBox { IsChecked = _o.Permessi.Contains(p) || (_o.Id == 0 && p == Permesso.ChiudiConto), Color = Ui.C("#00897B") };
                 _permessi[p] = chk;
                 _boxPermessi.Add(Spunta(chk, Permessi.Nome(p), null, () => !_admin.IsChecked));
             }

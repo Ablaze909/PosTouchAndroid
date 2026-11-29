@@ -29,6 +29,8 @@ namespace PosTouch.Core.Conti
         public string Titolo { get; set; } = "";
         public string Messaggio { get; set; } = "";
         public int Numero { get; set; }
+        /// <summary>Conto CERTAMENTE non stampato (stampante irraggiungibile o non pronta): si può riprovare o salvarlo senza stampa.</summary>
+        public bool SenzaStampaPossibile { get; set; }
         internal List<RigaScontrino> Righe { get; set; }
         internal DateTime Quando { get; set; }
 
@@ -83,10 +85,10 @@ namespace PosTouch.Core.Conti
 
                 using var st = new StampanteTermica(pre.IP, pre.Porta);
                 if (!await st.ConnettiAsync())
-                    return EsitoConto.Errore("STAMPANTE NON RAGGIUNGIBILE",
-                        $"{st.UltimoErrore}\n\nIl conto NON è stato stampato.\nLo scontrino resta a video: verifica che la stampante sia accesa e in rete, poi riprova.");
+                    return NonStampabile(EsitoConto.Errore("STAMPANTE NON RAGGIUNGIBILE",
+                        $"{st.UltimoErrore}\n\nIl conto NON è stato stampato."));
                 if (pre.ControlloStato && await st.ControllaStatoAsync() is string problema)
-                    return EsitoConto.Errore("STAMPANTE NON PRONTA", $"{problema}\n\nIl conto NON è stato stampato.\nLo scontrino resta a video: sistema la stampante e riprova.");
+                    return NonStampabile(EsitoConto.Errore("STAMPANTE NON PRONTA", $"{problema}\n\nIl conto NON è stato stampato."));
 
                 // Numero preso solo a stampante collegata: se non si collega il numero non va perso
                 int numero = _archivio.ProssimoNumeroConto();
@@ -116,13 +118,26 @@ namespace PosTouch.Core.Conti
             catch (Exception ex)
             {
                 LogManager.Error($"Conto: errore imprevisto: {ex}");
-                return EsitoConto.Errore("ERRORE STAMPA CONTO", PosTouch.Core.Diagnostica.ErroriRete.Testo(ex));
+                // l'invio ha un suo catch (Incerto): qui si arriva solo prima di mandare il conto alla stampante
+                return NonStampabile(EsitoConto.Errore("ERRORE STAMPA CONTO", PosTouch.Core.Diagnostica.ErroriRete.Testo(ex)));
             }
             finally
             {
                 if (preso) AccessoStampanti.Rilascia(ipPreso, portaPresa);
                 Interlocked.Exchange(ref _inCorso, 0);
             }
+        }
+
+        private static EsitoConto NonStampabile(EsitoConto e) { e.SenzaStampaPossibile = true; return e; }
+
+        /// <summary>SALVA SENZA STAMPA (come il PC): il conto prende il suo numero e si registra come non stampato.</summary>
+        public EsitoConto SalvaNonStampato(List<RigaScontrino> righe)
+        {
+            int numero = _archivio.ProssimoNumeroConto();
+            LogManager.Warning($"Conto N. {numero} salvato SENZA STAMPA: €{righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) / 100m:F2}");
+            var e = Registra(righe, numero, DateTime.Now, false);
+            if (e.Stato == StatoConto.Stampato) { e.Titolo = "CONTO SALVATO"; e.Messaggio = $"Conto N. {numero} salvato, NON stampato."; }
+            return e;
         }
 
         /// <summary>Stato Incerto: l'operatore conferma che il conto è uscito → si salva con lo stesso numero.</summary>

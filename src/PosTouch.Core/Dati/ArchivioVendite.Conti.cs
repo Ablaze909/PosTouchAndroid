@@ -100,7 +100,8 @@ namespace PosTouch.Core.Dati
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = @"
-                    SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0), IFNULL(SUM(ContantiCent),0), IFNULL(SUM(CartaCent),0)
+                    SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0), IFNULL(SUM(ContantiCent),0), IFNULL(SUM(CartaCent),0),
+                           IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN 1 ELSE 0 END),0), IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN TotaleCentesimi ELSE 0 END),0)
                     FROM Vendite WHERE Annullato = 0 AND DataOra >= $da AND DataOra < $a";
                 cmd.Parameters.AddWithValue("$da", giorno.Date.ToString("yyyy-MM-dd"));
                 cmd.Parameters.AddWithValue("$a", giorno.Date.AddDays(1).ToString("yyyy-MM-dd"));
@@ -111,7 +112,9 @@ namespace PosTouch.Core.Dati
                     NumeroScontrini = r.GetInt32(0),
                     TotaleCent = Convert.ToInt32(r.GetInt64(1)),
                     ContantiCent = Convert.ToInt32(r.GetInt64(2)),
-                    CartaCent = Convert.ToInt32(r.GetInt64(3))
+                    CartaCent = Convert.ToInt32(r.GetInt64(3)),
+                    SenzaScontrino = Convert.ToInt32(r.GetInt64(4)),
+                    SenzaScontrinoCent = Convert.ToInt32(r.GetInt64(5))
                 };
             }
         }
@@ -127,7 +130,8 @@ namespace PosTouch.Core.Dati
                 using var c = Apri();
                 using (var cmd = c.CreateCommand())
                 {
-                    cmd.CommandText = @"SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0), IFNULL(SUM(ContantiCent),0), IFNULL(SUM(CartaCent),0)
+                    cmd.CommandText = @"SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0), IFNULL(SUM(ContantiCent),0), IFNULL(SUM(CartaCent),0),
+                                               IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN 1 ELSE 0 END),0), IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN TotaleCentesimi ELSE 0 END),0)
                                         FROM Vendite WHERE Annullato = 0 AND OperatoreId = $op AND DataOra >= $da AND DataOra <= $a";
                     cmd.Parameters.AddWithValue("$op", t.OperatoreId);
                     cmd.Parameters.AddWithValue("$da", da);
@@ -139,6 +143,8 @@ namespace PosTouch.Core.Dati
                         ris.TotaleScontriniCent = Convert.ToInt32(r.GetInt64(1));
                         ris.ContantiCent = Convert.ToInt32(r.GetInt64(2));
                         ris.CartaCent = Convert.ToInt32(r.GetInt64(3));
+                        ris.SenzaScontrino = r.GetInt32(4);
+                        ris.SenzaScontrinoCent = Convert.ToInt32(r.GetInt64(5));
                     }
                 }
                 using (var cmd = c.CreateCommand())

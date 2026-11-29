@@ -83,6 +83,17 @@ namespace PosTouch.Core.Dati
                 // colonne aggiunte dopo (database creati con la versione precedente)
                 AggiungiColonna(c, "Turni", "FondoInizialeCent", "INTEGER");
                 AggiungiColonna(c, "Turni", "FondoLasciatoCent", "INTEGER");
+                // versione 1: nuovo permesso "Chiudere con il CONTO": chi c'era già lo riceve (prima il CONTO era libero per tutti)
+                using var ver = c.CreateCommand();
+                ver.CommandText = "PRAGMA user_version";
+                if (Convert.ToInt32(ver.ExecuteScalar()) < 1)
+                {
+                    using var mig = c.CreateCommand();
+                    mig.CommandText = @"UPDATE Operatori SET Permessi = CASE WHEN Permessi = '' THEN 'ChiudiConto' ELSE Permessi || ',ChiudiConto' END
+                                        WHERE (',' || Permessi || ',') NOT LIKE '%,ChiudiConto,%';
+                                        PRAGMA user_version = 1;";
+                    mig.ExecuteNonQuery();
+                }
             }
         }
 

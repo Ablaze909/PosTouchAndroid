@@ -54,6 +54,12 @@ namespace PosTouch.Core.Vendita
         /// <summary>Dati della vendita da registrare se l'operatore conferma che lo scontrino è uscito (stato Incerto).</summary>
         public VenditaRegistrata DaRegistrare { get; set; }
 
+        /// <summary>Scontrino CERTAMENTE non emesso (RT irraggiungibile, rifiuto con scontrino annullato): si può riprovare
+        /// o salvare la vendita senza scontrino (da regolarizzare), come sul PC.</summary>
+        public bool SenzaScontrinoPossibile { get; set; }
+        /// <summary>Vendita salvata senza scontrino fiscale (StampatoSuRT = false).</summary>
+        public bool SenzaScontrino { get; set; }
+
         public static EsitoVendita Errore(string titolo, string messaggio) =>
             new EsitoVendita { Stato = StatoEsito.Fallito, Titolo = titolo, Messaggio = messaggio };
     }

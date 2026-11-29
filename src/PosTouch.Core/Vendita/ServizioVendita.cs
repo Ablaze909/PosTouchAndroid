@@ -54,7 +54,7 @@ namespace PosTouch.Core.Vendita
             {
                 rtPreso = await AccessoRT.PrendiAsync(TimeSpan.FromSeconds(10));
                 if (!rtPreso) return EsitoVendita.Errore("REGISTRATORE OCCUPATO", AccessoRT.MessaggioOccupato);
-                return await EmettiInternoAsync(righe, pagamento, eliminacode);
+                return Segna(await EmettiInternoAsync(righe, pagamento, eliminacode));
             }
             catch (Exception ex)
             {
@@ -78,15 +78,47 @@ namespace PosTouch.Core.Vendita
                         DaRegistrare = _ultimoDaRegistrare
                     };
                 }
-                return EsitoVendita.Errore("ERRORE DI COMUNICAZIONE",
+                return Segna(EsitoVendita.Errore("ERRORE DI COMUNICAZIONE",
                     $"Comunicazione con il registratore interrotta:\n{ex.Message}\n\n" +
-                    "Lo scontrino NON è stato chiuso. Alla prossima vendita verrà eseguito un controllo automatico del registratore.");
+                    "Lo scontrino NON è stato chiuso. Alla prossima vendita verrà eseguito un controllo automatico del registratore."));
             }
             finally
             {
                 if (rtPreso) AccessoRT.Rilascia();
                 Interlocked.Exchange(ref _inCorso, 0);
             }
+        }
+
+        /// <summary>
+        /// Fallito dopo la preparazione della vendita (RT irraggiungibile, rifiuti, errori prima della chiusura):
+        /// lo scontrino non è uscito di sicuro, quindi si può offrire RIPROVA o SALVA SENZA SCONTRINO.
+        /// </summary>
+        private EsitoVendita Segna(EsitoVendita esito)
+        {
+            if (esito != null && esito.Stato == StatoEsito.Fallito && _ultimoDaRegistrare != null && _fase < 3)
+            {
+                esito.SenzaScontrinoPossibile = true;
+                esito.DaRegistrare = _ultimoDaRegistrare;
+                esito.RestoCent = _ultimoResto;
+            }
+            return esito;
+        }
+
+        /// <summary>
+        /// SALVA SENZA SCONTRINO: la vendita si registra segnata "non stampata su RT" (in rosso, come sul PC),
+        /// da regolarizzare. Conta negli incassi ma a parte nei totali e nel riepilogo turno.
+        /// </summary>
+        public EsitoVendita RegistraSenzaScontrino(EsitoVendita fallito)
+        {
+            var v = fallito?.DaRegistrare ?? throw new InvalidOperationException("Nessuna vendita da salvare.");
+            v.StampatoSuRT = false;
+            v.NumeroScontrino = 0;
+            LogManager.Warning($"VENDITA SALVATA SENZA SCONTRINO: €{v.TotaleCentesimi / 100m:F2} {v.MetodoPagamento}");
+            var esito = RegistraEsito(v, null, StatoEsito.Riuscito);
+            esito.Titolo = "VENDITA SALVATA SENZA SCONTRINO";
+            esito.SenzaScontrino = true;
+            esito.RestoCent = fallito.RestoCent;
+            return esito;
         }
 
         private VenditaRegistrata _ultimoDaRegistrare;

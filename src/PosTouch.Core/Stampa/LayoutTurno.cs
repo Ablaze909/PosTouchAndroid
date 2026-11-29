@@ -23,6 +23,8 @@ namespace PosTouch.Core.Stampa
             p.Testo(EscPos.DueColonne($"Scontrini ({r.Scontrini})", E(r.TotaleScontriniCent)));
             p.Testo(EscPos.DueColonne("  di cui contanti", E(r.ContantiCent)));
             p.Testo(EscPos.DueColonne("  di cui carta", E(r.CartaCent)));
+            if (r.SenzaScontrino > 0)
+                p.Grassetto(true).Testo(EscPos.DueColonne($"  SENZA SCONTRINO ({r.SenzaScontrino}) da regolarizz.", E(r.SenzaScontrinoCent))).Grassetto(false);
             if (r.Conti > 0) p.Testo(EscPos.DueColonne($"Conti non fiscali ({r.Conti}) contanti", E(r.TotaleContiCent)));
             p.Linea('-');
             // cassetto: fondo + incassi in contanti (scontrini e conti) + versamenti − prelievi

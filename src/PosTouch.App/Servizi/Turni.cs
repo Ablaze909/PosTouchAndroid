@@ -187,6 +187,7 @@ namespace PosTouch.App.Servizi
             string s = $"Operatore: {t.OperatoreNome}\nDalle {t.Apertura:dd/MM HH:mm}" + (t.Chiusura is DateTime ch ? $" alle {ch:HH:mm}" : "") + "\n\n" +
                        $"Scontrini: {r.Scontrini}   {E(r.TotaleScontriniCent)}\n" +
                        $"  contanti {E(r.ContantiCent)}   carta {E(r.CartaCent)}";
+            if (r.SenzaScontrino > 0) s += $"\n⚠️ Di cui SENZA SCONTRINO (da regolarizzare): {r.SenzaScontrino}   {E(r.SenzaScontrinoCent)}";
             if (r.Conti > 0) s += $"\nConti non fiscali (contanti): {r.Conti}   {E(r.TotaleContiCent)}";
             if (r.SospesiContantiCent != 0)
                 s += r.SospesiContantiCent > 0 ? $"\nContanti ancora dai fattorini (non in cassa): − {E(r.SospesiContantiCent)}"

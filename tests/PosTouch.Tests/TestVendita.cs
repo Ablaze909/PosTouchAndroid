@@ -44,8 +44,25 @@ namespace PosTouch.Tests
                 Ok(rifiuto.Stato == StatoEsito.Fallito && f2.Comandi.Contains("RecuperaScontrinoApertoAsync"), "riga rifiutata: scontrino annullato, vendita a video");
                 Ok(!f2.Comandi.Any(c => c.StartsWith("Chiudi")), "riga rifiutata: nessuna chiusura inviata");
 
+                // non emesso con certezza: RIPROVA o SALVA SENZA SCONTRINO (come il PC)
+                var spento = Emetti(dir, TipoCassaFiscale.RT3i, f => f.Rifiuta.Add("ConnectAsync"), out _);
+                Ok(spento.Stato == StatoEsito.Fallito && spento.SenzaScontrinoPossibile && spento.DaRegistrare != null, "RT irraggiungibile: si può salvare senza scontrino");
+                Ok(rifiuto.SenzaScontrinoPossibile, "riga rifiutata e annullata: si può salvare senza scontrino");
+                {
+                    var (rtS, _) = RegistratoreFinto.Crea();
+                    var arch = new ArchivioVendite(dir);
+                    var srv = new ServizioVendita(() => new Impostazioni { TipoCassa = TipoCassaFiscale.RT3i }, arch, _ => rtS);
+                    ((RegistratoreFinto)(object)rtS).Rifiuta.Add("ConnectAsync");
+                    var e1 = srv.EmettiAsync(Righe(), Pagamento.Contanti()).GetAwaiter().GetResult();
+                    var prima = arch.TotaliDi(DateTime.Today);
+                    var salvata = srv.RegistraSenzaScontrino(e1);
+                    var dopo = arch.TotaliDi(DateTime.Today);
+                    Ok(salvata.Emesso && salvata.SenzaScontrino, "salvata senza scontrino: chiude la vendita");
+                    Ok(dopo.SenzaScontrino == prima.SenzaScontrino + 1 && dopo.NumeroScontrini == prima.NumeroScontrini + 1, "nei totali: una vendita in più, segnata senza scontrino");
+                }
+
                 var chiusura = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = null; }, out _);
-                Ok(chiusura.Stato == StatoEsito.Incerto && chiusura.DaRegistrare != null, "chiusura senza risposta e stato non leggibile: decide l'operatore (niente doppio scontrino)");
+                Ok(chiusura.Stato == StatoEsito.Incerto && chiusura.DaRegistrare != null && !chiusura.SenzaScontrinoPossibile, "chiusura senza risposta e stato non leggibile: decide l'operatore (niente doppio scontrino)");
                 var aperta = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = true; }, out var fA);
                 Ok(aperta.Stato == StatoEsito.Fallito && fA.Comandi.Contains("RecuperaScontrinoApertoAsync"), "chiusura rifiutata e scontrino ancora aperto: annullato, vendita a video");
                 var chiusa = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = false; }, out _);
