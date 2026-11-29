@@ -20,12 +20,13 @@ namespace PosTouch.Core.Stampa
             p.Testo(EscPos.DueColonne("Apertura", t.Apertura.ToString("dd/MM/yyyy HH:mm", It)));
             p.Testo(EscPos.DueColonne("Chiusura", (t.Chiusura ?? DateTime.Now).ToString("dd/MM/yyyy HH:mm", It)));
             p.Linea('-');
-            p.Testo(EscPos.DueColonne($"Scontrini ({r.Scontrini})", E(r.TotaleScontriniCent)));
+            p.Testo(EscPos.DueColonne(r.SenzaScontrino > 0 ? $"Vendite ({r.Scontrini})" : $"Scontrini ({r.Scontrini})", E(r.TotaleScontriniCent)));
             p.Testo(EscPos.DueColonne("  di cui contanti", E(r.ContantiCent)));
             p.Testo(EscPos.DueColonne("  di cui carta", E(r.CartaCent)));
             if (r.SenzaScontrino > 0)
                 p.Grassetto(true).Testo(EscPos.DueColonne($"  SENZA SCONTRINO ({r.SenzaScontrino}) da regolarizz.", E(r.SenzaScontrinoCent))).Grassetto(false);
             if (r.Conti > 0) p.Testo(EscPos.DueColonne($"Conti non fiscali ({r.Conti}) contanti", E(r.TotaleContiCent)));
+            if (r.ContiNonStampati > 0) p.Testo(EscPos.DueColonne($"  di cui NON stampati ({r.ContiNonStampati})", E(r.ContiNonStampatiCent)));
             p.Linea('-');
             // cassetto: fondo + incassi in contanti (scontrini e conti) + versamenti − prelievi
             if (t.FondoInizialeCent is int fondo) p.Testo(EscPos.DueColonne("Fondo cassa iniziale", E(fondo)));

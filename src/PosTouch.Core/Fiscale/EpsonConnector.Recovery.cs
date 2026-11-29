@@ -51,8 +51,11 @@ namespace PosTouch.Core.Fiscale
             catch (Exception ex) { LogManager.Debug($"EpsonConnector stato: {ex.Message}"); return "Impossibile leggere lo stato della stampante"; }
         }
 
+        public EsitoRecupero UltimoRecupero { get; private set; }
+
         public async Task<bool> RecuperaScontrinoApertoAsync()
         {
+            UltimoRecupero = EsitoRecupero.Fallito;
             LogManager.Info("=== EPSON RECOVERY ===");
 
             // FASE 0: Controlla se c'è un errore hardware (coperchio, carta)
@@ -76,6 +79,7 @@ namespace PosTouch.Core.Fiscale
                     if (rVoid.Success || rVoid.ErrorCode == 2) // OK o warning carta
                     {
                         LogManager.Info("1-028 (VOID) OK — documento annullato");
+                        UltimoRecupero = EsitoRecupero.Annullato;
                         await Task.Delay(2000); // Attesa stampa scontrino annullato
                         return true;
                     }
@@ -85,6 +89,7 @@ namespace PosTouch.Core.Fiscale
                     if (rVoid.ErrorCode == 11)
                     {
                         LogManager.Info("1-028 → Error 11 = nessun documento aperto → ✅ stampante già pulita");
+                        UltimoRecupero = EsitoRecupero.GiaPulito;
                         return true;
                     }
 

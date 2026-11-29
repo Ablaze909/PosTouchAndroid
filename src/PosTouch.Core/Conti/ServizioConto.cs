@@ -137,6 +137,8 @@ namespace PosTouch.Core.Conti
             LogManager.Warning($"Conto N. {numero} salvato SENZA STAMPA: €{righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) / 100m:F2}");
             var e = Registra(righe, numero, DateTime.Now, false);
             if (e.Stato == StatoConto.Stampato) { e.Titolo = "CONTO SALVATO"; e.Messaggio = $"Conto N. {numero} salvato, NON stampato."; }
+            else   // né stampato né salvato: resta a video (prima diceva "stampato" e chiudeva)
+                e = EsitoConto.Errore("CONTO NON SALVATO", "Non è stato possibile salvare il conto (archivio non disponibile).\n\nLo scontrino resta a video: riprova tra poco.");
             return e;
         }
 

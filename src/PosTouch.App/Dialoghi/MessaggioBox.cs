@@ -10,6 +10,9 @@ namespace PosTouch.App.Dialoghi
     public class MessaggioBox : DialogoBase<bool>
     {
         private readonly bool _bloccaIndietro;
+        // un avviso che compare da solo (stampa in errore…) sotto un dito che stava già toccando: i primi istanti non contano
+        private readonly long _apertoIl = Environment.TickCount64;
+        private bool Presto => Environment.TickCount64 - _apertoIl < 400;
         public override bool UnicoPerTipo => false;
         /// <summary>Domande fiscali: il tasto indietro non deve valere "NO" (rischio doppio scontrino).</summary>
         public override void Indietro() { if (!_bloccaIndietro) base.Indietro(); }
@@ -50,10 +53,10 @@ namespace PosTouch.App.Dialoghi
 
             View tasti;
             // il tasto principale ha il colore del messaggio (rosso per le conferme critiche, verde per SÌ…)
-            var principale = StileFinestre.TastoPrincipale(tastoDestro, (s, e) => Chiudi(true),
+            var principale = StileFinestre.TastoPrincipale(tastoDestro, (s, e) => { if (!Presto) Chiudi(true); },
                                                            tastoSinistro == null && coloreDestro == "#2196F3" ? Ui.C("#1565C0") : Ui.C(coloreDestro));
             if (tastoSinistro != null)
-                tasti = StileFinestre.Azioni(StileFinestre.TastoSecondario(tastoSinistro, (s, e) => Chiudi(false)), principale);
+                tasti = StileFinestre.Azioni(StileFinestre.TastoSecondario(tastoSinistro, (s, e) => { if (!Presto) Chiudi(false); }), principale);
             else tasti = principale;
             tasti.Margin = new Thickness(0, 8, 0, 0);
             corpo.Add(tasti);

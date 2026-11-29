@@ -314,7 +314,8 @@ namespace PosTouch.Core.Dati
         /// Importa un pos.db copiato dal PC. Verifica che contenga le tabelle giuste
         /// prima di sostituire il catalogo attuale.
         /// </summary>
-        public int Importa(Stream sorgente)
+        /// <param name="conservaModalita">false per i dati di prova: le spunte "usa in" del catalogo vero non c'entrano</param>
+        public int Importa(Stream sorgente, bool conservaModalita = true)
         {
             string tmp = _percorso + ".import";
             using (var f = File.Create(tmp)) sorgente.CopyTo(f);
@@ -336,7 +337,7 @@ namespace PosTouch.Core.Dati
                     var integrita = cmd.ExecuteScalar() as string;
                     if (!string.Equals(integrita, "ok", StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"Database danneggiato ({integrita}).");
-                    ConservaModalita(conn);
+                    if (conservaModalita) ConservaModalita(conn);
                 }
             }
             catch (Exception ex)
@@ -399,12 +400,13 @@ namespace PosTouch.Core.Dati
                 foreach (var c in da)
                 {
                     using var up = conn.CreateCommand();
-                    up.CommandText = "UPDATE Categorie SET UsaBanco=$b, UsaTavoli=$t, UsaAsporto=$a, UsaPalmare=$p WHERE Id=$id";
+                    up.CommandText = "UPDATE Categorie SET UsaBanco=$b, UsaTavoli=$t, UsaAsporto=$a, UsaPalmare=$p WHERE Id=$id AND Nome=$n";   // stesso Id ma altro nome = altra categoria: resta visibile
                     up.Parameters.AddWithValue("$b", c.UsaBanco ? 1 : 0);
                     up.Parameters.AddWithValue("$t", c.UsaTavoli ? 1 : 0);
                     up.Parameters.AddWithValue("$a", c.UsaAsporto ? 1 : 0);
                     up.Parameters.AddWithValue("$p", c.UsaPalmare ? 1 : 0);
                     up.Parameters.AddWithValue("$id", c.Id);
+                    up.Parameters.AddWithValue("$n", c.Nome ?? "");
                     up.ExecuteNonQuery();
                 }
                 LogManager.Info($"Import catalogo: riportate le modalità di {da.Count} categorie");

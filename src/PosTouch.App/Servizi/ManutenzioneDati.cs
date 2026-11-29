@@ -11,7 +11,7 @@ namespace PosTouch.App.Servizi
     public static class ManutenzioneDati
     {
         /// <summary>Importa un pos.db (catalogo): restituisce il numero di articoli.</summary>
-        public static Task<int> ImportaCatalogoAsync(Stream sorgente) => Task.Run(() => ContestoCassa.Catalogo.Importa(sorgente));
+        public static Task<int> ImportaCatalogoAsync(Stream sorgente, bool conservaModalita = true) => Task.Run(() => ContestoCassa.Catalogo.Importa(sorgente, conservaModalita));
 
         /// <summary>Motivo per cui ora non si possono caricare i dati di prova (null = si può).</summary>
         /// <summary>
@@ -45,7 +45,7 @@ namespace PosTouch.App.Servizi
             {
                 await s.CopyToAsync(copia);
                 copia.Position = 0;
-                n = await ImportaCatalogoAsync(copia);
+                n = await ImportaCatalogoAsync(copia, false);
             }
             var imp = ContestoCassa.Impostazioni.Copia();
             ConfiguraProva(imp, ContestoCassa.Catalogo);

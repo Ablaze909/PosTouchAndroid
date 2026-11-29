@@ -197,7 +197,7 @@ namespace PosTouch.App.Pagine
                          && (id > 0 ? t.Id == id : int.TryParse(testo, out var n2) && t.Numero == n2));
             if (ordine != null)
             {
-                if (await MessaggioBox.Domanda($"🛵 ORDINE N° {ordine.Numero}", $"{(ordine.NomeCliente ?? "").ToUpperInvariant()}\n\nNon è ancora stato incassato.\nAprirlo per fare lo scontrino?"))
+                if (await MessaggioBox.Domanda($"🛵 ORDINE N° {ordine.Numero}", $"{(ordine.NomeCliente ?? "").ToUpperInvariant()}\n\nNon risulta ancora incassato.\nAprirlo per fare lo scontrino?\n\n(Se lo scontrino è già uscito, NON rifarlo: controlla prima.)"))
                 {
                     if (await Navigazione.Chiudi(this) && _apriOrdine != null) await _apriOrdine(ordine.Numero);
                     return;

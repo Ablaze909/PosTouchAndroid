@@ -38,8 +38,9 @@ namespace PosTouch.App.Servizi
             get
             {
                 try { return !ContestoCassa.Operatori.Archivio.CeAmministratore(); }
-                // errore di lettura: NON si apre la strada di emergenza (prima chiunque entrava); resta il PIN o la password assistenza
-                catch (Exception ex) { LogManager.Error($"Lettura operatori: {ex.Message}"); return false; }
+                // errore di lettura (archivio rovinato): si passa alla password amministratore, altrimenti la cassa
+                // resterebbe bloccata con il solo aiuto dell'assistenza
+                catch (Exception ex) { LogManager.Error($"Lettura operatori: {ex.Message} → password amministratore"); return true; }
             }
         }
 
@@ -59,9 +60,9 @@ namespace PosTouch.App.Servizi
             try { chi = await Task.Run(() => ContestoCassa.Operatori.Archivio.TrovaPerPin(pin)); }   // hash del PIN fuori dal thread grafico
             catch (Exception ex)
             {
-                LogManager.Error($"Verifica PIN: {ex.Message}");
-                await MessaggioBox.Errore(titolo, "Archivio operatori non leggibile in questo momento.\nRiprova tra poco (o usa la password assistenza).");
-                return false;
+                LogManager.Error($"Verifica PIN: {ex.Message} → password amministratore");
+                await MessaggioBox.Avviso(titolo, "Archivio operatori non leggibile in questo momento.\nSi usa la password amministratore.");
+                return await PasswordAmministratoreAsync(titolo);
             }
             if (chi?.Puo(permesso) == true)
             {
@@ -85,7 +86,14 @@ namespace PosTouch.App.Servizi
             string pin = await TastierinoPrezzo.ChiediCodice($"🔑 {titolo}\nPIN amministratore", nascondi: true);
             if (pin == null) return null;
             if (await Task.Run(() => EAssistenza(pin, titolo))) return Assistenza;
-            var op = await Task.Run(() => ContestoCassa.Operatori.Archivio.TrovaPerPin(pin));
+            Operatore op;
+            try { op = await Task.Run(() => ContestoCassa.Operatori.Archivio.TrovaPerPin(pin)); }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Verifica amministratore: {ex.Message}");
+                await MessaggioBox.Errore(titolo, "Archivio operatori non leggibile.\nRiprova tra poco (o usa la password assistenza).");
+                return null;
+            }
             if (op?.Amministratore == true) return op;
             await MessaggioBox.Errore("NON AUTORIZZATO", "PIN errato o operatore non amministratore.");
             return null;
@@ -94,7 +102,7 @@ namespace PosTouch.App.Servizi
         private static async Task<bool> PasswordAmministratoreAsync(string titolo)
         {
             string pin = ContestoCassa.Impostazioni.PinImpostazioni;
-            if (string.IsNullOrEmpty(pin)) return true;
+            if (string.IsNullOrEmpty(pin)) { if (OperatoriAccesi) LogManager.Warning($"{titolo?.Replace('\n', ' ')}: entrata senza password (nessuna password amministratore impostata)"); return true; }
 
             string inserito = await TastierinoPrezzo.ChiediCodice($"🔑 {titolo}\nPassword amministratore", nascondi: true);
             if (inserito == null) return false;

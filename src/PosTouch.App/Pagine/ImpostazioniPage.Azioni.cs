@@ -6,6 +6,7 @@ using PosTouch.Core.Cassa;
 using PosTouch.Core.Configurazione;
 using PosTouch.Core.Diagnostica;
 using PosTouch.Core.Fiscale;
+using PosTouch.Core.Modelli;
 
 namespace PosTouch.App.Pagine
 {
@@ -132,6 +133,8 @@ namespace PosTouch.App.Pagine
         private async void OnImportaCatalogo(object sender, EventArgs e)
         {
             // con tavoli o scontrino aperti gli articoli cambierebbero sotto le righe già battute
+            // cambia tutto il catalogo: serve anche il permesso del Back office (operatori accesi)
+            if (!await Accesso.VerificaAsync(Permesso.BackOffice, "IMPORTA CATALOGO")) return;
             var blocco = ManutenzioneDati.BloccoDatiProva();
             if (blocco != null) { await MessaggioBox.Avviso("IMPORTA CATALOGO", blocco.Replace("caricare i dati di prova", "importare il catalogo")); return; }
             if (ContestoCassa.Catalogo.TuttiProdotti.Count > 0 &&
@@ -159,6 +162,7 @@ namespace PosTouch.App.Pagine
         /// <summary>🧪 Dati di prova (vedi <see cref="ManutenzioneDati.CaricaDatiProvaAsync"/>).</summary>
         private async void OnDatiProva(object sender, EventArgs e)
         {
+            if (!await Accesso.VerificaAsync(Permesso.BackOffice, "DATI DI PROVA")) return;
             var blocco = ManutenzioneDati.BloccoDatiProva();
             if (blocco != null) { await MessaggioBox.Avviso("DATI DI PROVA", blocco); return; }
             if (!await MessaggioBox.Conferma("🧪 DATI DI PROVA",

@@ -115,6 +115,13 @@ namespace PosTouch.Core.Vendita
             v.NumeroScontrino = 0;
             LogManager.Warning($"VENDITA SALVATA SENZA SCONTRINO: €{v.TotaleCentesimi / 100m:F2} {v.MetodoPagamento}");
             var esito = RegistraEsito(v, null, StatoEsito.Riuscito);
+            if (esito.Stato == StatoEsito.RiuscitoSenzaArchivio)
+            {
+                // niente scontrino E niente archivio: la vendita non esisterebbe da nessuna parte → resta a video
+                v.StampatoSuRT = true;
+                return EsitoVendita.Errore("VENDITA NON SALVATA",
+                    "Non è stato possibile salvare la vendita (archivio non disponibile).\n\nLo scontrino resta a video: riprova tra poco.");
+            }
             esito.Titolo = "VENDITA SALVATA SENZA SCONTRINO";
             esito.SenzaScontrino = true;
             esito.RestoCent = fallito.RestoCent;
@@ -213,14 +220,30 @@ namespace PosTouch.Core.Vendita
             string errore = rt.UltimoErrore;
             bool recuperato = await rt.RecuperaScontrinoApertoAsync();
             _ultimaVenditaFallita = !recuperato;
+            var come = rt.UltimoRecupero;
             rt.Disconnect();
+
+            // chiusura già inviata e l'RT dice "nessuno scontrino aperto": può essersi chiuso DA SOLO (emesso, risposta in ritardo).
+            // Non è un annullo certo: decide l'operatore (prima si offriva RIPROVA → doppio scontrino)
+            if (_fase >= 2 && come == EsitoRecupero.GiaPulito)
+            {
+                LogManager.Warning("RT: dopo la chiusura lo scontrino risulta già chiuso (non annullato): esito da verificare");
+                _ultimaVenditaFallita = true;
+                return new EsitoVendita
+                {
+                    Stato = StatoEsito.Incerto,
+                    Titolo = "VERIFICARE LO SCONTRINO",
+                    Messaggio = messaggio + "\n\nIl registratore però risulta senza scontrini aperti: lo scontrino potrebbe essere USCITO.\nControllare la stampante.",
+                    DaRegistrare = _ultimoDaRegistrare
+                };
+            }
 
             return EsitoVendita.Errore(titolo,
                 messaggio + "\n\n" +
                 (string.IsNullOrEmpty(errore) ? "" : $"⚠️ {errore}\n\n") +
                 (recuperato
                     ? "Lo scontrino è stato annullato sull'RT."
-                    : "⚠️ NON È STATO POSSIBILE ANNULLARE LO SCONTRINO SULL'RT.\nUsare 'FUNZIONI CASSA → RESET RT' o riavviare il registratore."));
+                    : "⚠️ NON È STATO POSSIBILE ANNULLARE LO SCONTRINO SULL'RT.\nControlla carta e coperchio: alla prossima vendita la cassa riprova ad annullarlo.\nSe non riesce, spegni e riaccendi il registratore."));
         }
 
         private static string DataEmissione(RisultatoChiusuraRT f)

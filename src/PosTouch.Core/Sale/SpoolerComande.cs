@@ -83,6 +83,7 @@ namespace PosTouch.Core.Sale
             {
                 try
                 {
+                    if (Volatile.Read(ref _inPausa)) { await Task.Delay(500); continue; }   // uscita dall'app: niente stampe nuove
                     long ora = Environment.TickCount64;
                     bool anche = ora - Interlocked.Read(ref _ultimoGiroErrori) >= (long)IntervalloErrori.TotalMilliseconds;
                     if (anche) Interlocked.Exchange(ref _ultimoGiroErrori, ora);
@@ -112,6 +113,10 @@ namespace PosTouch.Core.Sale
 
         /// <summary>true mentre una stampa è in invio (all'uscita si aspetta: chiusa a metà ripartirebbe alla riapertura).</summary>
         public bool InVolo { get { lock (_statoBlocco) return _inVolo.Count > 0; } }
+
+        private bool _inPausa;
+        /// <summary>Ferma i giri (all'uscita, prima di riordinare gli archivi): una stampa partita a metà ripartirebbe alla riapertura.</summary>
+        public void Pausa() => Volatile.Write(ref _inPausa, true);
         private readonly Dictionary<string, long> _nonPrimaDi = new Dictionary<string, long>();   // TickCount64
         private bool _controlloAvvioFatto;
 
@@ -142,7 +147,7 @@ namespace PosTouch.Core.Sale
                 bool stessaInVolo;
                 lock (_statoBlocco) { giaUscita = _giaStampate.Contains(job.Id); occupata = _inVolo.Contains(chiave); stessaInVolo = _idInVolo.Contains(job.Id); }
                 if (occupata) { bloccate.Add(chiave); continue; }
-                if (stessaInVolo) continue;   // deviata durante un tentativo: ripartirà a tentativo finito
+                if (stessaInVolo) { bloccate.Add(chiave); continue; }   // deviata durante un tentativo: ripartirà a tentativo finito, e le successive restano dietro
                 if (giaUscita) { TogliDallaCoda(job); continue; }
                 bool vecchia = adesso - job.Creato > ScadenzaRiprovaAutomatica;
                 if (primoGiro && job.Stato != StatoJob.Errore && vecchia)

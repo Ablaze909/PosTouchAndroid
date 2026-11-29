@@ -92,7 +92,7 @@ namespace PosTouch.App.Pagine
                 stack.Add(Testo(stato, 12, t.Preconto ? "#BF360C" : "#FFFFFF", t.Preconto || t.PortataMassima > 0));
             }
             else stack.Add(Testo("libero", 12, "#607D8B", false, 2));
-            if (!occupato) return Slot(stack, sfondo, t, () => ApriAsync(sala, numero));
+            if (!occupato) { var libero = Slot(stack, sfondo, t, () => ApriAsync(sala, numero)); Ui.SegnaDito(libero); return libero; }   // anche i liberi: niente ridisegno sotto il dito
 
             // ⏱ striscia dei tempi: da quanto è aperto · ultimo ordine o VAI (arancione se fermo da troppo)
             string tempi = StrisciaTempi(t);

@@ -235,7 +235,8 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("FUNZIONE DISABILITATA", "Funzione disabilitata dall'amministratore.");
                 return;
             }
-            if (!_modalitaModifica && !await Accesso.VerificaAsync(Permesso.ModalitaModifica, "MODALITÀ MODIFICA")) return;
+            // operatori spenti: password amministratore (se c'è), come Strumenti; prima chiunque cambiava prezzi
+            if (!_modalitaModifica && !await Accesso.VerificaPinAsync("✏️ MODALITÀ MODIFICA", Permesso.ModalitaModifica)) return;
             ImpostaModalitaModifica(!_modalitaModifica);
         }
 

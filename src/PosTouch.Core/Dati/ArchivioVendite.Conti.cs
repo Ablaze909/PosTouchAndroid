@@ -149,12 +149,18 @@ namespace PosTouch.Core.Dati
                 }
                 using (var cmd = c.CreateCommand())
                 {
-                    cmd.CommandText = "SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0) FROM Conti WHERE OperatoreId = $op AND DataOra >= $da AND DataOra <= $a";
+                    cmd.CommandText = @"SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0),
+                                               IFNULL(SUM(CASE WHEN Stampato = 0 THEN 1 ELSE 0 END),0), IFNULL(SUM(CASE WHEN Stampato = 0 THEN TotaleCentesimi ELSE 0 END),0)
+                                        FROM Conti WHERE OperatoreId = $op AND DataOra >= $da AND DataOra <= $a";
                     cmd.Parameters.AddWithValue("$op", t.OperatoreId);
                     cmd.Parameters.AddWithValue("$da", da);
                     cmd.Parameters.AddWithValue("$a", a);
                     using var r = cmd.ExecuteReader();
-                    if (r.Read()) { ris.Conti = r.GetInt32(0); ris.TotaleContiCent = Convert.ToInt32(r.GetInt64(1)); }
+                    if (r.Read())
+                    {
+                        ris.Conti = r.GetInt32(0); ris.TotaleContiCent = Convert.ToInt32(r.GetInt64(1));
+                        ris.ContiNonStampati = r.GetInt32(2); ris.ContiNonStampatiCent = Convert.ToInt32(r.GetInt64(3));
+                    }
                 }
             }
             return ris;

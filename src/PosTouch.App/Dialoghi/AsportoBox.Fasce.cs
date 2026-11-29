@@ -41,6 +41,7 @@ namespace PosTouch.App.Dialoghi
         private int _giorno;                    // 0 = oggi (giornata lavorativa), fino a 6 giorni avanti
         private bool _orarioToccato;            // fascia o giorno cambiati a mano
         private DateTime? _pienaConfermata;     // fascia piena già accettata con la domanda
+        private DateTime? _passataConfermata;   // fascia già iniziata accettata con la domanda
         private int _caricamento;               // giro di caricamento in corso (i risultati vecchi si scartano)
         private bool _inCaricamento;            // mentre arrivano le fasce del giorno nuovo i tocchi si ignorano
 
@@ -198,7 +199,7 @@ namespace PosTouch.App.Dialoghi
             {
                 // la scelta segue il giorno mostrato (prima restava quella di oggi e la consegna finiva nel giorno sbagliato)
                 var stessaOra = orarioPrima.HasValue ? fasce.FirstOrDefault(f => f.Inizio.TimeOfDay == orarioPrima.Value.TimeOfDay && !f.Piena) : null;
-                _orario = (stessaOra ?? FasceAsporto.Proposta(fasce, adesso) ?? fasce.FirstOrDefault())?.Inizio;
+                _orario = (stessaOra ?? FasceAsporto.Proposta(fasce, adesso) ?? fasce.FirstOrDefault(f => !f.Passata) ?? fasce.FirstOrDefault())?.Inizio;
             }
             int scala = Math.Max(Cfg.MaxOrdiniFascia, Math.Max(5, fasce.Count == 0 ? 0 : fasce.Max(f => f.Ordini)));
             _vociFasce = fasce.Select(f => new VoceFascia { F = f, Quota = Math.Clamp(f.Ordini / (double)Math.Max(1, scala), 0, 1) }).ToList();
@@ -324,6 +325,7 @@ namespace PosTouch.App.Dialoghi
             if (_inCaricamento || _orario == f.Inizio) return;
             if (f.Piena && !await MessaggioBox.Domanda("FASCIA PIENA", $"Alle {f.Inizio:HH:mm} ci sono già {f.Ordini} ordini (massimo {f.Massimo}).\n\nInserire comunque?")) return;
             if (f.Passata && !await MessaggioBox.Domanda("ORARIO GIÀ INIZIATO", $"La fascia delle {f.Inizio:HH:mm} è già iniziata.\n\nSceglierla comunque?")) return;
+            if (f.Passata) _passataConfermata = f.Inizio;
             if (f.Piena) _pienaConfermata = f.Inizio;
             _orarioToccato = true;
             var prima = _vociFasce.FirstOrDefault(v => v.F.Inizio == _orario);
@@ -352,6 +354,9 @@ namespace PosTouch.App.Dialoghi
             }
             // fascia piena proposta da sola (es. l'unica rimasta): si chiede anche qui
             var f = _vociFasce.FirstOrDefault(v => v.F.Inizio == _orario)?.F;
+            // proposta da sola ma già iniziata (es. alle 04:50 l'unica rimasta): si chiede anche qui
+            if (f != null && f.Passata && _passataConfermata != f.Inizio && _orario != _d.Orario
+                && !await MessaggioBox.Domanda("ORARIO GIÀ INIZIATO", $"La fascia delle {f.Inizio:HH:mm} è già iniziata.\n\nInserire comunque?")) return;
             if (f != null && f.Piena && _pienaConfermata != f.Inizio && _orario != _d.Orario
                 && !await MessaggioBox.Domanda("FASCIA PIENA", $"Alle {f.Inizio:HH:mm} ci sono già {f.Ordini} ordini (massimo {f.Massimo}).\n\nInserire comunque?")) return;
             Concludi(_orario, _nota.Text ?? "");

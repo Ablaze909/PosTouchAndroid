@@ -129,7 +129,9 @@ namespace PosTouch.App.Pagine
             var r = new List<string>();
             var prima = ContestoCassa.Impostazioni.Sale?.SeparatoriPortate ?? new List<string>();
             // portate spente con tavoli in attesa di VAI: sparirebbe AVANZA e la cucina aspetterebbe per sempre
-            bool spente = (ContestoCassa.Impostazioni.Sale?.AbilitaPortate ?? false) && !_c.AbilitaPortate;
+            // (anche spegnendo le comande: senza comande AVANZA non stampa più il VAI)
+            var vecchie = ContestoCassa.Impostazioni.Sale;
+            bool spente = (vecchie?.AbilitaPortate ?? false) && (vecchie?.AbilitaComande ?? false) && (!_c.AbilitaPortate || !_c.AbilitaComande);
             if (!spente && prima.SequenceEqual(_c.SeparatoriPortate)) return r;
             foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.Occupato))
             {

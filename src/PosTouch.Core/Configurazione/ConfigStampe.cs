@@ -134,7 +134,9 @@ namespace PosTouch.Core.Configurazione
         /// <summary>Pagina da modificare per una sala (creata copiando la base la prima volta).</summary>
         public StampeSala PaginaDi(int salaId)
         {
-            if (!PerSala.TryGetValue(salaId, out var s) || s == null) PerSala[salaId] = s = Base.Copia();
+            // si parte da quello che la sala usa adesso (la pagina del banco), non dalla vecchia "Base":
+            // aprire e salvare la pagina non deve rimandare le comande alla stampante di prima
+            if (!PerSala.TryGetValue(salaId, out var s) || s == null) PerSala[salaId] = s = Di(salaId).Copia();
             return s;
         }
 

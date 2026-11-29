@@ -315,7 +315,7 @@ namespace PosTouch.App.Dialoghi
         private (string nome, string telefono) Scritto()
         {
             string s = (_campo?.Text ?? "").Trim();
-            bool numero = s.Length > 0 && s.All(ch => char.IsDigit(ch) || ch == ' ' || ch == '+' || ch == '/');
+            bool numero = s.Length > 0 && s.All(ch => char.IsDigit(ch) || ch == ' ' || ch == '+' || ch == '/' || ch == '-' || ch == '.');   // anche 333-1234567
             return numero ? ("", s) : (s, "");
         }
 
@@ -338,6 +338,16 @@ namespace PosTouch.App.Dialoghi
                     {
                         _trovati = l;
                         await ScegliTrovatoAsync(l.IndexOf(esatti[0]));
+                        return;
+                    }
+                    if (esatti.Count > 1)
+                    {
+                        // omonimi (o stesso telefono): si sceglie quale, invece di crearne un altro uguale
+                        var voci = esatti.Select(c => $"{c.Nome}\n{string.Join(" · ", new[] { c.Telefono, c.IndirizzoCompleto }.Where(x => !string.IsNullOrWhiteSpace(x)))}").ToList();
+                        int k = await SceltaBox.Testi("QUALE CLIENTE?", voci, 1);
+                        if (k < 0) return;
+                        _trovati = l;
+                        await ScegliTrovatoAsync(l.IndexOf(esatti[k]));
                         return;
                     }
                 }

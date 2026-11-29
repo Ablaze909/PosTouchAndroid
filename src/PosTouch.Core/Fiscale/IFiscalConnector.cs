@@ -63,6 +63,10 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         bool ChiusuraRifiutata => false;
 
+        /// <summary>Come è finito l'ultimo RecuperaScontrinoApertoAsync: "già pulito" dopo una chiusura inviata
+        /// può voler dire che lo scontrino si è chiuso DA SOLO (quindi emesso): non è un annullo.</summary>
+        EsitoRecupero UltimoRecupero => EsitoRecupero.Nessuno;
+
         // ========== CASSETTO ==========
         
         Task<bool> ApriCassettoAsync();
@@ -168,4 +172,7 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         Task<bool> StampaAppendiceTestoLiberoAsync(string[] righe);
     }
+
+    /// <summary>Esito del recupero dello scontrino aperto.</summary>
+    public enum EsitoRecupero { Nessuno, GiaPulito, Annullato, Fallito }
 }

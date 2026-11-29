@@ -41,7 +41,7 @@ namespace PosTouch.Tests
                 Ok(f1.Comandi.Contains("ChiudiContantiAutoAsync"), "contanti esatti: chiusura a saldo");
 
                 var rifiuto = Emetti(dir, TipoCassaFiscale.RT3i, f => f.Rifiuta.Add("VendiRepartoAsync"), out var f2);
-                Ok(rifiuto.Stato == StatoEsito.Fallito && f2.Comandi.Contains("RecuperaScontrinoApertoAsync"), "riga rifiutata: scontrino annullato, vendita a video");
+                Ok(rifiuto.Stato == StatoEsito.Fallito && f2.Comandi.Count(c => c == "RecuperaScontrinoApertoAsync") >= 2, "riga rifiutata: scontrino annullato, vendita a video");
                 Ok(!f2.Comandi.Any(c => c.StartsWith("Chiudi")), "riga rifiutata: nessuna chiusura inviata");
 
                 // non emesso con certezza: RIPROVA o SALVA SENZA SCONTRINO (come il PC)
@@ -64,7 +64,7 @@ namespace PosTouch.Tests
                 var chiusura = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = null; }, out _);
                 Ok(chiusura.Stato == StatoEsito.Incerto && chiusura.DaRegistrare != null && !chiusura.SenzaScontrinoPossibile, "chiusura senza risposta e stato non leggibile: decide l'operatore (niente doppio scontrino)");
                 var aperta = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = true; }, out var fA);
-                Ok(aperta.Stato == StatoEsito.Fallito && fA.Comandi.Contains("RecuperaScontrinoApertoAsync"), "chiusura rifiutata e scontrino ancora aperto: annullato, vendita a video");
+                Ok(aperta.Stato == StatoEsito.Fallito && fA.Comandi.Count(c => c == "RecuperaScontrinoApertoAsync") >= 2, "chiusura rifiutata e scontrino ancora aperto: annullato, vendita a video");
                 var chiusa = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = false; }, out _);
                 Ok(chiusa.Stato != StatoEsito.Incerto && chiusa.Stato != StatoEsito.Fallito, "chiusura senza risposta ma RT dice CHIUSO: emesso");
 

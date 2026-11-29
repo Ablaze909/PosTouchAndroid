@@ -69,8 +69,11 @@ namespace PosTouch.Core.Fiscale
             catch (Exception ex) { LogManager.Warning($"89F dopo chiusura: {ex.Message}"); return null; }
         }
 
+        public EsitoRecupero UltimoRecupero { get; private set; }
+
         public async Task<bool> RecuperaScontrinoApertoAsync()
         {
+            UltimoRecupero = EsitoRecupero.Fallito;
             LogManager.Info("=== INIZIO RECOVERY SCONTRINO 3i ===");
             
             // Reset flag per poter comunicare
@@ -102,6 +105,7 @@ namespace PosTouch.Core.Fiscale
             if (!aperto)
             {
                 LogManager.Info("✅ Nessuno scontrino aperto — stampante già pulita");
+                UltimoRecupero = EsitoRecupero.GiaPulito;
                 // Torna in modalità vendita per sicurezza
                 await SendCommandAsync(ComandiRT.ModoVendita);
                 return true;
@@ -133,6 +137,7 @@ namespace PosTouch.Core.Fiscale
                     if (statoDopo == false)
                     {
                         LogManager.Info($"✅ Recovery RIUSCITO al tentativo {tentativo}");
+                        UltimoRecupero = EsitoRecupero.Annullato;
                         await SendCommandAsync(ComandiRT.ModoVendita);
                         return true;
                     }

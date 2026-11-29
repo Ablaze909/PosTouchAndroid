@@ -65,7 +65,7 @@ namespace PosTouch.Core.Stampa
             decimal totale = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) / 100m;
             p.Linea().Vuota();
             p.DoppiaAltezza().Grassetto(true)
-             .Testo(EscPos.DueColonne("TOTALE EURO", E(totale)))
+             .Testo(EscPos.DueColonne("TOTALE EURO", E(totale), 24))
              .Grassetto(false).Normale();
 
             // MEDIA PER COPERTO (opzione "Totale a persona", come il PC): solo con i coperti

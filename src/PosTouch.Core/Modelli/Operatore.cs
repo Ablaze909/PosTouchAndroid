@@ -106,6 +106,9 @@ namespace PosTouch.Core.Modelli
         /// <summary>Di cui vendite salvate senza scontrino fiscale (da regolarizzare).</summary>
         public int SenzaScontrino { get; set; }
         public int SenzaScontrinoCent { get; set; }
+        /// <summary>Conti salvati senza stampa (stampante del conto non disponibile).</summary>
+        public int ContiNonStampati { get; set; }
+        public int ContiNonStampatiCent { get; set; }
         public int TotaleContiCent { get; set; }
         public List<MovimentoCassa> Movimenti { get; set; } = new List<MovimentoCassa>();
         /// <summary>Sospesi dei fattorini ancora da saldare (righe già pronte per la stampa), vuoto = niente.</summary>

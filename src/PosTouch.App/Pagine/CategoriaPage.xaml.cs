@@ -190,7 +190,11 @@ namespace PosTouch.App.Pagine
             _cat.UsaTavoli = ChkUsaTavoli.IsChecked;
             _cat.UsaAsporto = ChkUsaAsporto.IsChecked;
             _cat.UsaPalmare = ChkUsaPalmare.IsChecked;
-            if (!_cat.UsaBanco && !_cat.UsaTavoli && !_cat.UsaAsporto
+            // conta solo dove la cassa lavora davvero (sale/conti e asporto possono essere spenti)
+            var sale = ContestoCassa.Impostazioni.Sale;
+            bool tavoliAccesi = sale != null && ((sale.AbilitaSale && sale.Sale.Count > 0) || sale.AbilitaContiClienti);
+            bool asportoAcceso = sale?.Asporto?.Abilita == true;
+            if (!_cat.UsaBanco && !(_cat.UsaTavoli && tavoliAccesi) && !(_cat.UsaAsporto && asportoAcceso)
                 && !await MessaggioBox.Domanda("REPARTO NASCOSTO", "Questo reparto non comparirà né al banco, né ai tavoli, né all'asporto.\n(I suoi articoli si vendono solo col barcode.)\n\nSalvare così?")) return;
             _cat.Attiva = SwAttiva.IsToggled || _cat.Id == 0;
             try

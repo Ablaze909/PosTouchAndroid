@@ -114,6 +114,16 @@ namespace PosTouch.App.Controlli
         /// Dito tenuto premuto (~0,6 s) sulla vista: azione separata dal tocco normale.
         /// Il tocco che arriva alzando il dito va ignorato: chi usa anche Tocco controlla <see cref="ToccoDaIgnorare"/>.
         /// </summary>
+        /// <summary>Solo "dito giù / su" (senza pressione lunga): la mappa non si ridisegna sotto il dito che sta per toccare.</summary>
+        public static void SegnaDito(View vista)
+        {
+            var p = new PointerGestureRecognizer();
+            p.PointerPressed += (s, e) => { DitoGiu = true; UltimoContatto = Environment.TickCount64; };
+            p.PointerReleased += (s, e) => { DitoGiu = false; UltimoContatto = Environment.TickCount64; };
+            p.PointerExited += (s, e) => DitoGiu = false;
+            vista.GestureRecognizers.Add(p);
+        }
+
         public static void TenutoPremuto(View vista, Action azione)
         {
             // La pressione lunga di Android non arriva: il tocco normale (TapGestureRecognizer) si prende l'evento.

@@ -139,12 +139,13 @@ namespace PosTouch.App.Pagine
 
         /// <summary>
         /// Prima di incassare o stampare il conto: se ci sono portate non ancora avanzate lo si chiede
-        /// (SÌ = partono tutte ora; NO = si prosegue così). Sempre true: la domanda non blocca il pagamento.
+        /// (SÌ = partono tutte ora; NO = niente pagamento: chiuso il tavolo, quel VAI non potrebbe più partire).
         /// </summary>
         private async Task<bool> PortatePronteAsync()
         {
             if (_sessione == null || !_sessione.PortateDaAvanzare) return true;
-            if (!await MessaggioBox.Domanda("PORTATE NON AVANZATE", "Ci sono portate non avanzate.\n\nMandarle ora?")) return true;
+            if (!await MessaggioBox.Domanda("PORTATE NON AVANZATE", "Ci sono portate non ancora mandate in cucina.\n\nMandarle ora?\n(Con NO il pagamento si ferma: chiuso il tavolo, non partirebbero più.)"))
+                return false;
             try
             {
                 var esito = _sessione.AvanzaTutte();
@@ -152,7 +153,12 @@ namespace PosTouch.App.Pagine
                 AggiornaPosto();
                 await MostraAvvisiAsync(esito);
             }
-            catch (Exception ex) { await MessaggioBox.Errore("AVANZA", ex.Message); }
+            catch (Exception ex) { await MessaggioBox.Errore("AVANZA", ex.Message); return false; }
+            if (_sessione.PortateDaAvanzare)
+            {
+                await MessaggioBox.Avviso("PORTATE NON AVANZATE", "Non tutte le portate sono partite: controlla la coda di stampa e riprova.");
+                return false;
+            }
             return true;
         }
 

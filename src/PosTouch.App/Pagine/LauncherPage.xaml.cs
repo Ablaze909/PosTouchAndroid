@@ -92,7 +92,7 @@ namespace PosTouch.App.Pagine
         }
 
         private async void OnStatistiche(object sender, TappedEventArgs e)
-            => await MessaggioBox.Info("📊 STATISTICHE", "Le statistiche arriveranno nella prossima versione.\n\nGli incassi del giorno sono in FUNZIONI CASSA.");
+            => await MessaggioBox.Info("📊 STATISTICHE", "Le statistiche arriveranno nella prossima versione.\n\nGli incassi del giorno sono in 💰 FUNZIONI → INCASSI DI OGGI IN CASSA.");
 
         private async void OnDocumenti(object sender, TappedEventArgs e)
             => await MessaggioBox.Info("📄 DOCUMENTI", "L'elenco documenti (ristampe, annulli, resi) arriverà nella prossima versione.");
@@ -120,6 +120,7 @@ namespace PosTouch.App.Pagine
                 await AttesaBox.Durante("OTTIMIZZAZIONE ARCHIVI", "Un momento, l'app si chiude da sola…", async () =>
                 {
                     // prima le stampe in invio: chiusa a metà, una comanda già uscita ripartirebbe alla riapertura
+                    ContestoCassa.Spooler?.Pausa();   // nessun giro nuovo mentre si riordinano gli archivi
                     for (int i = 0; i < 50 && ContestoCassa.Spooler?.InVolo == true; i++) await Task.Delay(200);
                     var lavoro = Task.Run(() =>
                     {

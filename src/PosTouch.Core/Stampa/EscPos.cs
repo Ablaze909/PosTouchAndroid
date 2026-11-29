@@ -12,8 +12,8 @@ namespace PosTouch.Core.Stampa
     {
         public const int Colonne = 48; // carta 80 mm
 
-        // ESC @ + ESC t 19 (tabella PC858): senza, molte stampanti restano su PC437 e "CAFFÈ" usciva "CAFF╘"
-        private static readonly byte[] INIT = { 0x1B, 0x40, 0x1B, 0x74, 19 };
+        // ESC @ + ESC t 2 (tabella PC850, la più diffusa sulle compatibili): senza, molte stampanti restano su PC437 e "CAFFÈ" usciva "CAFF╘"
+        private static readonly byte[] INIT = { 0x1B, 0x40, 0x1B, 0x74, 2 };
         private static readonly byte[] CENTER = { 0x1B, 0x61, 0x01 };
         private static readonly byte[] LEFT = { 0x1B, 0x61, 0x00 };
         private static readonly byte[] BOLD_ON = { 0x1B, 0x45, 0x01 };

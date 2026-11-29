@@ -161,8 +161,11 @@ namespace PosTouch.App.Controlli
             {
                 var velo = new BoxView { Color = Colors.Transparent };
                 velo.GestureRecognizers.Add(new TapGestureRecognizer());
-                _ospite.Add(velo);
+                // prima si programma la rimozione, poi si mette: se la programmazione fallisse il velo non resterebbe per sempre
                 Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(millisecondi), () => { try { _ospite.Remove(velo); } catch { } });
+                _ospite.Add(velo);
+                // rete di sicurezza: un velo rimasto per qualsiasi motivo sparisce comunque
+                Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(3), () => { try { if (_ospite.Contains(velo)) _ospite.Remove(velo); } catch { } });
             }
             catch { }
         }

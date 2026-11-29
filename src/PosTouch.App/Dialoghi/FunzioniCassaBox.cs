@@ -28,6 +28,22 @@ namespace PosTouch.App.Dialoghi
                         catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Azzera eliminacode: {ex.Message}"); }
                     });
             }));
+            // incassi registrati in cassa oggi: si vedono anche le vendite SENZA SCONTRINO, pure senza gestione turni
+            lista.Add(Voce(StileFinestre.IcoContanti, null, "INCASSI DI OGGI IN CASSA", "Vendite registrate e quelle senza scontrino", async () =>
+            {
+                try
+                {
+                    var tot = await Task.Run(() => ContestoCassa.Vendite.TotaliDi(DateTime.Today));
+                    string E(int c) => Importi.Euro(c);
+                    await MessaggioBox.Info("INCASSI DI OGGI",
+                        $"Vendite: {tot.NumeroScontrini}   {E(tot.TotaleCent)}\n  di cui contanti {E(tot.ContantiCent)}\n  di cui carta {E(tot.CartaCent)}" +
+                        (tot.SenzaScontrino > 0
+                            ? $"\n\n⚠️ SENZA SCONTRINO (da regolarizzare): {tot.SenzaScontrino}   {E(tot.SenzaScontrinoCent)}"
+                            : "\n\nNessuna vendita senza scontrino.") +
+                        "\n\n(Conti non fiscali esclusi. Il totale fiscale è quello della LETTURA X.)");
+                }
+                catch (Exception ex) { await MessaggioBox.Errore("INCASSI DI OGGI", ex.Message); }
+            }));
             lista.Add(Sezione("RISTAMPE"));
             lista.Add(Voce(StileFinestre.IcoScontrino, null, "ULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaUltimoAsync)));
             lista.Add(Voce(StileFinestre.IcoScontrino, null, "PENULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaPenultimoAsync)));

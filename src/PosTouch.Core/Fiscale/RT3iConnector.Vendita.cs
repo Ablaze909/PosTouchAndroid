@@ -127,10 +127,18 @@ namespace PosTouch.Core.Fiscale
 
         // ========== COMANDI VENDITA ==========
 
+        /// <summary>
+        /// Rifiuto (XOFF o NAK) visto in QUALSIASI momento dopo l'inizio dello scontrino, anche se poi è arrivato XON
+        /// o un messaggio non critico ha azzerato i flag: prima della chiusura si annulla (manuale 3i: XOFF = comando errato).
+        /// </summary>
+        private bool _rifiutoVisto;
+
         public async Task<bool> SelezionaOperatoreAsync(int numero)
         {
             // Manuale pag 3: <numero>O
-            return await NonCriticoAsync($"{numero}O");
+            bool ok = await NonCriticoAsync($"{numero}O");
+            _rifiutoVisto = false;   // da qui inizia lo scontrino: contano solo i rifiuti delle sue righe
+            return ok;
         }
 
         public async Task<bool> VendiRepartoAsync(int reparto, string descrizione, int prezzoCent, decimal qta = 1)
@@ -200,7 +208,9 @@ namespace PosTouch.Core.Fiscale
             await Task.Delay(350);
             for (int i = 0; i < 8 && _stream.DataAvailable; i++)
                 await ControllaXoffAsync();
-            if (!_xoffRicevuto && !_nakRicevuto) return true;
+            if (!_xoffRicevuto && !_nakRicevuto && !_rifiutoVisto) return true;
+            if (!_xoffRicevuto && !_nakRicevuto)
+                LogManager.Warning("RT3i: rifiuto arrivato in ritardo durante lo scontrino (poi XON o messaggio non critico): scontrino annullato per sicurezza");
             UltimoErrore = _nakRicevuto ? "COPERCHIO APERTO o CARTA ESAURITA — il registratore ha rifiutato un comando"
                                         : "Il registratore ha rifiutato una riga (risposta arrivata in ritardo)";
             LogManager.Error($"RT3i: rifiuto arrivato prima della chiusura ({UltimoErrore}): scontrino NON chiuso");

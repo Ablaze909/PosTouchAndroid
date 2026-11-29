@@ -185,10 +185,11 @@ namespace PosTouch.App.Servizi
             static string E(int c) => Importi.Euro(c);
             var t = r.Turno;
             string s = $"Operatore: {t.OperatoreNome}\nDalle {t.Apertura:dd/MM HH:mm}" + (t.Chiusura is DateTime ch ? $" alle {ch:HH:mm}" : "") + "\n\n" +
-                       $"Scontrini: {r.Scontrini}   {E(r.TotaleScontriniCent)}\n" +
+                       $"{(r.SenzaScontrino > 0 ? "Vendite" : "Scontrini")}: {r.Scontrini}   {E(r.TotaleScontriniCent)}\n" +
                        $"  contanti {E(r.ContantiCent)}   carta {E(r.CartaCent)}";
             if (r.SenzaScontrino > 0) s += $"\n⚠️ Di cui SENZA SCONTRINO (da regolarizzare): {r.SenzaScontrino}   {E(r.SenzaScontrinoCent)}";
             if (r.Conti > 0) s += $"\nConti non fiscali (contanti): {r.Conti}   {E(r.TotaleContiCent)}";
+            if (r.ContiNonStampati > 0) s += $"\n  di cui NON stampati: {r.ContiNonStampati}   {E(r.ContiNonStampatiCent)}";
             if (r.SospesiContantiCent != 0)
                 s += r.SospesiContantiCent > 0 ? $"\nContanti ancora dai fattorini (non in cassa): − {E(r.SospesiContantiCent)}"
                                                : $"\nContanti saldati dai fattorini (consegne di prima): + {E(-r.SospesiContantiCent)}";
@@ -228,7 +229,8 @@ namespace PosTouch.App.Servizi
         {
             try
             {
-                var par = ContestoCassa.Impostazioni.Stampe?.Base?.Riepiloghi;
+                // la pagina in uso alla cassa (banco), non la "Base" che con le stampe per sala non si modifica più
+                var par = ContestoCassa.Impostazioni.Stampe?.Di(PosTouch.Core.Configurazione.ConfigStampe.SalaBanco)?.Riepiloghi;
                 if (par == null || !par.Assegnata) return Task.CompletedTask;
                 var cfg = ContestoCassa.Impostazioni;
                 r.SospesiFattorini = RigheSospesi();

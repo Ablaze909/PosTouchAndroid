@@ -110,6 +110,7 @@ namespace PosTouch.Core.Fiscale
                     {
                         _xoffRicevuto = true;
                         xoffTrovato = true;
+                        _rifiutoVisto = true;
                         LogManager.Warning($"<< XOFF ricevuto (byte {i}/{bytesLetti})");
                     }
                     else if (buffer[i] == XON)
@@ -122,6 +123,7 @@ namespace PosTouch.Core.Fiscale
                         // NAK (0x15) = il registratore ha RIFIUTATO il comando
                         // Cause: coperchio aperto, carta esaurita, testa alzata, errore stampante
                         _nakRicevuto = true;
+                        _rifiutoVisto = true;
                         xoffTrovato = true; // Trattato come errore (blocca invio comandi successivi)
                         LogManager.Error("<< NAK ricevuto — registratore in errore (coperchio/carta/stampante)");
                     }

@@ -25,7 +25,7 @@ namespace PosTouch.App.Pagine
             }
             if (!await TurnoValidoAsync()) return;   // turno chiuso: lo si dice prima di scegliere il pagamento
             if (!await AsportoProntoAsync()) return;
-            await PortatePronteAsync();
+            if (!await PortatePronteAsync()) return;
             _cassaApertaIl = Environment.TickCount64;
             OverlayPagamento.IsVisible = true;
         }
@@ -37,6 +37,7 @@ namespace PosTouch.App.Pagine
             // doppio tocco su CASSA: il secondo tocco cade sullo sfondo e lo richiudeva subito
             if (sender is BoxView && Environment.TickCount64 - _cassaApertaIl < 500) return;
             OverlayPagamento.IsVisible = false;
+            BloccaTocchi(300);   // il secondo tocco su ANNULLA o sullo sfondo non batte un articolo sotto
         }
 
         /// <summary>📄 CONTO (btnConto_Click del PC): conto non fiscale sulla stampante termica.</summary>
@@ -70,7 +71,7 @@ namespace PosTouch.App.Pagine
             }
             if (!await Accesso.VerificaAsync(Permesso.ChiudiConto, "CONTO")) return;   // chiudere con il conto non fiscale
             if (!await AsportoProntoAsync()) return;
-            await PortatePronteAsync();
+            if (!await PortatePronteAsync()) return;
             if (!await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try
@@ -98,6 +99,11 @@ namespace PosTouch.App.Pagine
                     if (scelta == SceltaNonEmesso.Riprova) continue;
                     if (scelta != SceltaNonEmesso.SalvaSenza) return; // scontrino intatto
                     esito = await Task.Run(() => ContestoCassa.ServizioConto.SalvaNonStampato(righe));
+                    if (esito.Stato == PosTouch.Core.Conti.StatoConto.NonStampato)
+                    {
+                        await MessaggioBox.Errore(esito.Titolo, esito.Messaggio);
+                        return; // non salvato: resta a video
+                    }
                     break;
                 }
                 if (esito.Stato == PosTouch.Core.Conti.StatoConto.Incerto)
@@ -187,7 +193,7 @@ namespace PosTouch.App.Pagine
             if (Carrello.TotaleCent <= 0) { await MessaggioBox.Avviso("TOTALE NON VALIDO", $"Il totale è € {Carrello.TotaleCent / 100m:N2}: controlla prezzi e sconti."); return; }
             if (_venditaAvviata || !await TurnoValidoAsync()) return;   // turno chiuso: lo si dice subito, non dopo aver battuto i contanti
             if (!await AsportoProntoAsync()) return;
-            await PortatePronteAsync();
+            if (!await PortatePronteAsync()) return;
             if (!await FattorinoProntoAsync()) return;   // fattorino chiesto prima di battere i contanti
             var esito = await CalcoloResto.Mostra(Carrello.TotaleEuro);
             if (esito == null) return;
@@ -255,15 +261,22 @@ namespace PosTouch.App.Pagine
                 if (scelta != SceltaNonEmesso.SalvaSenza
                     || !await MessaggioBox.Conferma("SALVA SENZA SCONTRINO",
                         $"La vendita di {Importi.Euro(esito.DaRegistrare?.TotaleCentesimi ?? 0)} viene registrata SENZA scontrino fiscale.\n\n" +
-                        "Resta segnata nel riepilogo e nei totali come \"senza scontrino\": va regolarizzata (registro di emergenza o scontrino successivo)."))
+                        "Resta segnata come \"senza scontrino\" (in 💰 FUNZIONI → INCASSI DI OGGI e nel riepilogo del turno): va regolarizzata (registro di emergenza o scontrino successivo)."))
                     return; // scontrino intatto
                 esito = ContestoCassa.ServizioVendita.RegistraSenzaScontrino(esito);
+                if (esito.Stato == StatoEsito.Fallito)
+                {
+                    await MessaggioBox.Errore(esito.Titolo, esito.Messaggio);
+                    return; // non salvata: resta a video
+                }
+                // il cassetto si apre tramite il registratore, che di solito qui non risponde: se non si apre lo si dice
                 if (Cfg.ApriCassetto && pagamento.Metodo != PosTouch.Core.Modelli.MetodiPagamento.Carta)
-                    _ = Task.Run(async () =>
-                    {
-                        try { await ContestoCassa.FunzioniCassa.ApriCassettoAsync(); }
-                        catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto (senza scontrino): {ex.Message}"); }
-                    });
+                {
+                    bool aperto = false;
+                    try { aperto = (await Task.Run(() => ContestoCassa.FunzioniCassa.ApriCassettoAsync())).Ok; }
+                    catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto (senza scontrino): {ex.Message}"); }
+                    if (!aperto) await MessaggioBox.Avviso("CASSETTO", "Il cassetto non si è aperto (registratore non raggiungibile): aprilo con la chiave.");
+                }
             }
             if (esito.Stato == StatoEsito.Incerto)
             {
@@ -298,7 +311,7 @@ namespace PosTouch.App.Pagine
             if (esito.Stato == StatoEsito.RiuscitoSenzaArchivio)
                 await MessaggioBox.Avviso("ATTENZIONE", esito.Messaggio);
             else if (esito.SenzaScontrino)
-                await MessaggioBox.Avviso("VENDITA SALVATA SENZA SCONTRINO", "Vendita registrata senza scontrino fiscale: da regolarizzare.\nLa trovi a parte nel riepilogo del turno.");
+                await MessaggioBox.Avviso("VENDITA SALVATA SENZA SCONTRINO", "Vendita registrata senza scontrino fiscale: da regolarizzare.\nLa trovi in 💰 FUNZIONI → INCASSI DI OGGI IN CASSA (e nel riepilogo del turno).");
             await DopoPagamentoAsync(esitoTavolo, restoCent);
         }
 

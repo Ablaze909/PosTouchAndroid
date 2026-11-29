@@ -60,7 +60,7 @@ namespace PosTouch.Core.Sale
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine), ("$n", d.NomeOrigine),
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", d.NomeDestinazione), ("$data", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")));
                 // tentativi da capo: sulla stampante nuova ha diritto ai suoi 4 tentativi (prima: errore al primo intoppo)
-                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0 WHERE IP=$ip AND Porta=$p AND Stato IN (0, 1)",
+                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", $"{d.NomeDestinazione} (deviata da {d.NomeOrigine})"),
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine));
                 tx.Commit();
@@ -139,7 +139,7 @@ namespace PosTouch.Core.Sale
         public void RiprovaTutto()
         {
             // tentativi da capo: dopo RIPROVA ogni stampa ha di nuovo i suoi 4 tentativi prima dell'avviso
-            lock (_lock) { using var c = Apri(); Esegui(c, null, "UPDATE CodaStampa SET Stato = 0, Tentativi = 0 WHERE Stato = 1"); }
+            lock (_lock) { using var c = Apri(); Esegui(c, null, "UPDATE CodaStampa SET Stato = 0, Tentativi = 0 WHERE Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')"); }   // le vecchie (ieri) NON ripartono: la cucina preparerebbe piatti di ieri
         }
 
         /// <summary>
@@ -153,7 +153,7 @@ namespace PosTouch.Core.Sale
                 using var c = Apri();
                 Esegui(c, null, @"UPDATE CodaStampa SET Stato = 0, Tentativi = 0
                                   WHERE Id = $id
-                                     OR (Stato = 1 AND Id < $id AND EXISTS (SELECT 1 FROM CodaStampa j WHERE j.Id = $id AND j.IP = CodaStampa.IP AND j.Porta = CodaStampa.Porta))",
+                                     OR (Stato = 1 AND Id < $id AND DataCreazione >= datetime('now','localtime','-6 hours') AND EXISTS (SELECT 1 FROM CodaStampa j WHERE j.Id = $id AND j.IP = CodaStampa.IP AND j.Porta = CodaStampa.Porta))",
                        ("$id", id));
             }
         }

@@ -144,10 +144,18 @@ namespace PosTouch.App.Dialoghi
                 // ripristina il tasto indietro solo se questo era il dialogo in cima
                 if (pagina.IndietroDialogo == indietroQuesto) pagina.IndietroDialogo = indietroPrecedente;
             };
-            pagina.AggiungiLivello(dialogo);
             try
             {
+                pagina.AggiungiLivello(dialogo);
                 return await dialogo.Risultato;
+            }
+            catch (Exception ex)
+            {
+                // il dialogo non si è potuto mostrare: niente tipo "bloccato" per tutta la sessione né attesa infinita
+                PosTouch.Core.Diagnostica.LogManager.Error($"Dialogo {tipo.Name}: {ex}");
+                if (pagina.IndietroDialogo == indietroQuesto) pagina.IndietroDialogo = indietroPrecedente;
+                try { pagina.RimuoviLivello(dialogo); } catch { }
+                return dialogo.ValoreAnnullato;
             }
             finally
             {

@@ -37,13 +37,24 @@ namespace PosTouch.App.Dialoghi
             timer.Tick += (s, e) =>
             {
                 if (Risultato.IsCompleted) { timer.Stop(); return; }   // finestra chiusa
-                try { Carica(); } catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Coda stampa: {ex.Message}"); }
+                if (!Ui.SiPuoRidisegnare) return;   // non sotto il dito
+                try { if (Firma() != _firma) Carica(); }   // si ridisegna solo se qualcosa è cambiato (prima ogni 3 s: tocchi persi)
+                catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Coda stampa: {ex.Message}"); }
             };
             Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), timer.Start);
         }
 
+        private string _firma;
+
+        private static string Firma()
+        {
+            var coda = ContestoCassa.Tavoli.CodaDaStampare(true);
+            return string.Join(";", coda.Select(j => $"{j.Id}/{(int)j.Stato}/{j.Tentativi}/{j.IP}")) + "|" + ContestoCassa.Spooler.Deviazioni().Count;
+        }
+
         private void Carica()
         {
+            _firma = Firma();
             _lista.Children.Clear();
             // deviazioni attive (restano fino a quando non le togli)
             var deviazioni = ContestoCassa.Spooler.Deviazioni();
@@ -79,7 +90,10 @@ namespace PosTouch.App.Dialoghi
                 if (errore && j.Creato >= DateTime.Now.AddHours(-6)) stampantiFerme.Add(chiaveSt);   // le più vecchie non fermano più la stampante
                 var testo = new VerticalStackLayout { Spacing = 2 };
                 testo.Add(Ui.Testo(j.Descrizione, 15, "#111111", true));
-                testo.Add(Ui.Testo($"{j.Creato:HH:mm}  •  {j.Stampante} ({j.IP}:{j.Porta})  •  tentativi {j.Tentativi}", 12, "#607D8B"));
+                // di un altro giorno: anche la data (prima sembravano di oggi e con RIPROVA la cucina rifaceva piatti di ieri)
+                testo.Add(Ui.Testo($"{(j.Creato.Date == DateTime.Today ? j.Creato.ToString("HH:mm") : j.Creato.ToString("dd/MM HH:mm"))}  •  {j.Stampante} ({j.IP}:{j.Porta})  •  tentativi {j.Tentativi}", 12, "#607D8B"));
+                if (errore && j.Creato < DateTime.Now.AddHours(-6))
+                    testo.Add(Ui.Testo("🕓 Vecchia (oltre 6 ore): RIPROVA TUTTE non la rimanda. 🗑️ per toglierla, 🔁 solo se serve davvero.", 12, "#6D4C41"));
                 if (!string.IsNullOrEmpty(j.UltimoErrore)) testo.Add(Ui.Testo($"⚠️ {PosTouch.Core.Diagnostica.ErroriRete.Traduci(j.UltimoErrore)}", 12, "#C62828"));   // anche le stampe in coda da versioni vecchie
                 if (dietro) testo.Add(Ui.Testo("⏸ In attesa: prima deve uscire la stampa in errore di questa stampante (🔁 le riprova insieme)", 12, "#E65100"));
                 var elimina = Ui.Tasto("🗑️", "#F44336", fontSize: 18, altezza: 48);

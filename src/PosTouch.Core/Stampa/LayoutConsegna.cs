@@ -52,7 +52,7 @@ namespace PosTouch.Core.Stampa
                 p.Testo(EscPos.DueColonne(s.Descrizione.Replace("€", "euro"), E(s.ImportoCentesimi)));
             int totale = (righe ?? new List<RigaScontrino>()).Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
             p.Testo(new string('-', L));
-            p.Grassetto(true).DoppiaAltezza().Testo(EscPos.DueColonne("TOTALE EURO", E(totale))).Normale().Grassetto(false);
+            p.Grassetto(true).DoppiaAltezza().Testo(EscPos.DueColonne("TOTALE EURO", E(totale), 24)).Normale().Grassetto(false);
             if (!string.IsNullOrWhiteSpace(fattorino)) p.Testo(new string('-', L)).Grassetto(true).Testo($"Fattorino: {fattorino.Trim().ToUpperInvariant()}").Grassetto(false);
             p.Vuota().Centro().Barcode128(SospesoFattorino.CodiceConsegna(tavoloId));
             p.Testo(quando.ToString("dd/MM/yyyy HH:mm", It)).Sinistra();
