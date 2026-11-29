@@ -33,16 +33,22 @@ namespace PosTouch.App.Dialoghi
             {
                 try
                 {
-                    var tot = await Task.Run(() => ContestoCassa.Vendite.TotaliDi(DateTime.Today));
+                    var tot = await Task.Run(() => ContestoCassa.Vendite.TotaliGiornataLavorativa(PosTouch.Core.Sale.ArchivioTavoli.MinutiFineGiornata));
                     string E(int c) => Importi.Euro(c);
                     await MessaggioBox.Info("INCASSI DI OGGI",
                         $"Vendite: {tot.NumeroScontrini}   {E(tot.TotaleCent)}\n  di cui contanti {E(tot.ContantiCent)}\n  di cui carta {E(tot.CartaCent)}" +
                         (tot.SenzaScontrino > 0
                             ? $"\n\n⚠️ SENZA SCONTRINO (da regolarizzare): {tot.SenzaScontrino}   {E(tot.SenzaScontrinoCent)}"
                             : "\n\nNessuna vendita senza scontrino.") +
-                        "\n\n(Conti non fiscali esclusi. Il totale fiscale è quello della LETTURA X.)");
+                        $"\n\n(Dalle {TimeSpan.FromMinutes(PosTouch.Core.Sale.ArchivioTavoli.MinutiFineGiornata):hh\\:mm}, fine giornata. Conti non fiscali esclusi; contanti dei fattorini compresi. Il totale fiscale è quello della LETTURA X.)");
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("INCASSI DI OGGI", ex.Message); }
+            }));
+            // anche senza sale (comande da banco, riepiloghi): gli avvisi di stampa rimandano qui
+            lista.Add(Voce(StileFinestre.IcoStampante, null, "CODA STAMPE", "Comande e stampe in attesa o in errore: riprova, devia, elimina", async () =>
+            {
+                try { await CodaStampaBox.Mostra(); }
+                catch (Exception ex) { await MessaggioBox.Errore("CODA STAMPE", ex.Message); }
             }));
             lista.Add(Sezione("RISTAMPE"));
             lista.Add(Voce(StileFinestre.IcoScontrino, null, "ULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaUltimoAsync)));

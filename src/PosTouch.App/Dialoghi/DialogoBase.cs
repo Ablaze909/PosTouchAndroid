@@ -37,6 +37,9 @@ namespace PosTouch.App.Dialoghi
         /// <summary>Quanto aspettare che ci sia una pagina su cui mostrarsi (cambio pagina in corso).</summary>
         protected internal virtual int AttesaPaginaMs => 2000;
 
+        /// <summary>Chiusura come ANNULLA decisa da fuori (pagina sotto sparita).</summary>
+        internal void AnnullaDaFuori() => Chiudi(ValoreAnnullato);
+
         protected void Chiudi(T valore)
         {
             if (_chiuso) return;
@@ -144,8 +147,27 @@ namespace PosTouch.App.Dialoghi
                 // ripristina il tasto indietro solo se questo era il dialogo in cima
                 if (pagina.IndietroDialogo == indietroQuesto) pagina.IndietroDialogo = indietroPrecedente;
             };
+            // pagina chiusa sotto il dialogo (es. avviso arrivato mentre si apriva un tavolo): il dialogo non si vedrebbe
+            // più e non finirebbe mai (e quell'avviso non tornava fino al riavvio) → si chiude come "annullato"
+            EventHandler sparita = null;
+            sparita = (s, e) => pagina.Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(600), () =>
+            {
+                try
+                {
+                    if (dialogo.Risultato.IsCompleted) return;
+                    var stack = pagina.Navigation?.NavigationStack;
+                    bool ancoraLi = stack != null && stack.Contains(pagina) || pagina.Navigation?.ModalStack?.Contains(pagina) == true;
+                    if (!ancoraLi || pagina.Parent == null)
+                    {
+                        PosTouch.Core.Diagnostica.LogManager.Warning($"Dialogo {tipo.Name}: pagina chiusa, dialogo annullato");
+                        dialogo.AnnullaDaFuori();
+                    }
+                }
+                catch { }
+            });
             try
             {
+                pagina.Disappearing += sparita;
                 pagina.AggiungiLivello(dialogo);
                 return await dialogo.Risultato;
             }
@@ -159,6 +181,7 @@ namespace PosTouch.App.Dialoghi
             }
             finally
             {
+                pagina.Disappearing -= sparita;
                 _aperti.Remove(tipo);
             }
         }

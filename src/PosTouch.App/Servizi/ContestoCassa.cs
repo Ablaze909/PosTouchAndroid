@@ -55,7 +55,14 @@ namespace PosTouch.App.Servizi
         {
             for (int tentativo = 1; ; tentativo++)
             {
-                try { return new ArchivioOperatori(cartella); }
+                try
+                {
+                    var a = new ArchivioOperatori(cartella);
+                    // si apriva anche con la tabella Turni rovinata: poi nessuno poteva aprire un turno (né spegnere la gestione)
+                    string problema = a.Problema();
+                    if (problema != null) return MettiDaParte(cartella, new InvalidDataException($"controllo archivio: {problema}"));
+                    return a;
+                }
                 catch (Exception ex) when (!Rovinato(ex) && tentativo < 3)
                 {
                     LogManager.Warning($"operatori.db non aperto (tentativo {tentativo}): {ex.Message}");
@@ -119,6 +126,8 @@ namespace PosTouch.App.Servizi
 
             Tavoli = new ArchivioTavoli(cartellaDati);
             Operatori.RettificaSospesi = (da, a) => Tavoli.RettificaSospesi(da, a);
+            Operatori.RettificaSospesiOperatore = (da, a, op) => Tavoli.RettificaSospesi(da, a, op);
+            ArchivioTavoli.OperatoreCorrente = () => Operatori.Abilitata ? Operatori.Corrente?.Id ?? 0 : 0;
             try { Tavoli.PulisciTavoliVuoti(); } catch (Exception ex) { LogManager.Error($"Pulizia tavoli vuoti: {ex.Message}"); }
             Spooler = new SpoolerComande(Tavoli);
             Spooler.StampaInErrore += job => MainThread.BeginInvokeOnMainThread(() => _ = AvvisoStampaAsync(job));
@@ -140,7 +149,7 @@ namespace PosTouch.App.Servizi
                 string altre = ferme > 1 ? $"\nIn coda per questa stampante: {ferme} stampe (escono in ordine appena torna).\n" : "\n";
                 await PosTouch.App.Dialoghi.MessaggioBox.Avviso("🖨️ STAMPA NON RIUSCITA",
                     $"{job.Descrizione}\n\nStampante {job.Stampante} ({job.IP}:{job.Porta}) non raggiungibile:\n{PosTouch.Core.Diagnostica.ErroriRete.Traduci(job.UltimoErrore)}\n" + altre +
-                    "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi.\nControlla la stampante o apri 🖨️ CODA (RIPROVA o DEVIA).");
+                    "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi.\nControlla la stampante o apri 💰 FUNZIONI → CODA STAMPE (o 🖨️ CODA in Sale): RIPROVA o DEVIA.");
             }
             finally { _avvisiStampa.Remove(chiave); }
         }

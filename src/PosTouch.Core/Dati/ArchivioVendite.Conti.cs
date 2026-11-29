@@ -93,7 +93,17 @@ namespace PosTouch.Core.Dati
             }
         }
 
-        public TotaliGiorno TotaliDi(DateTime giorno)
+        public TotaliGiorno TotaliDi(DateTime giorno) => TotaliTra(giorno.Date, giorno.Date.AddDays(1));
+
+        /// <summary>Giornata lavorativa in corso (dalle 05:00 o dall'ora di fine giornata impostata): a mezzanotte non si azzera.</summary>
+        public TotaliGiorno TotaliGiornataLavorativa(int minutiFineGiornata, DateTime? adesso = null)
+        {
+            var ora = adesso ?? DateTime.Now;
+            var inizio = ora.AddMinutes(-minutiFineGiornata).Date.AddMinutes(minutiFineGiornata);
+            return TotaliTra(inizio, inizio.AddDays(1));
+        }
+
+        public TotaliGiorno TotaliTra(DateTime da, DateTime a)
         {
             lock (_lock)
             {
@@ -103,8 +113,8 @@ namespace PosTouch.Core.Dati
                     SELECT COUNT(*), IFNULL(SUM(TotaleCentesimi),0), IFNULL(SUM(ContantiCent),0), IFNULL(SUM(CartaCent),0),
                            IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN 1 ELSE 0 END),0), IFNULL(SUM(CASE WHEN StampatoSuRT = 0 THEN TotaleCentesimi ELSE 0 END),0)
                     FROM Vendite WHERE Annullato = 0 AND DataOra >= $da AND DataOra < $a";
-                cmd.Parameters.AddWithValue("$da", giorno.Date.ToString("yyyy-MM-dd"));
-                cmd.Parameters.AddWithValue("$a", giorno.Date.AddDays(1).ToString("yyyy-MM-dd"));
+                cmd.Parameters.AddWithValue("$da", da.ToString("yyyy-MM-dd HH:mm:ss"));
+                cmd.Parameters.AddWithValue("$a", a.ToString("yyyy-MM-dd HH:mm:ss"));
                 using var r = cmd.ExecuteReader();
                 r.Read();
                 return new TotaliGiorno

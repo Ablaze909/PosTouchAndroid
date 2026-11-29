@@ -149,7 +149,8 @@ namespace PosTouch.App.Pagine
                 using var stream = await file.OpenReadAsync();
                 int n = await ManutenzioneDati.ImportaCatalogoAsync(stream);
                 MostraInfoCatalogo();
-                await MessaggioBox.Successo("CATALOGO IMPORTATO", $"Importati {n} prodotti in {ContestoCassa.Catalogo.TutteCategorie.Count} categorie.");
+                await MessaggioBox.Successo("CATALOGO IMPORTATO", $"Importati {n} prodotti in {ContestoCassa.Catalogo.TutteCategorie.Count} categorie." +
+                    (ContestoCassa.Catalogo.ModalitaRiportate > 0 ? $"\n\nRiportate le spunte \"usa in\" di {ContestoCassa.Catalogo.ModalitaRiportate} reparti." : ""));
                 await AvvisaUsciteMancantiAsync();
             }
             catch (Exception ex)

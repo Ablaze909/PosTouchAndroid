@@ -384,10 +384,14 @@ namespace PosTouch.Core.Dati
         /// Il pos.db del PC non ha le spunte "usa in banco/tavoli/asporto/palmare": si riportano quelle del catalogo
         /// attuale, categoria per categoria (stesso Id). Le categorie nuove arrivano visibili ovunque.
         /// </summary>
+        /// <summary>Categorie a cui l'ultimo import ha riportato le spunte "usa in".</summary>
+        public int ModalitaRiportate { get; private set; }
+
         private void ConservaModalita(SqliteConnection conn)
         {
             try
             {
+                ModalitaRiportate = 0;
                 var da = _categorie.Where(c => !c.UsaBanco || !c.UsaTavoli || !c.UsaAsporto || !c.UsaPalmare).ToList();
                 if (da.Count == 0 || HaColonna(conn, "Categorie", "UsaBanco")) return;   // il file le ha già: valgono quelle
                 foreach (var col in ColonneModalita)
@@ -397,19 +401,31 @@ namespace PosTouch.Core.Dati
                         alt.CommandText = $"ALTER TABLE Categorie ADD COLUMN {col} INTEGER NOT NULL DEFAULT 1";
                         alt.ExecuteNonQuery();
                     }
+                // nomi del file importato, confrontati senza badare a maiuscole (il tablet salva "PIZZE", il PC "Pizze"):
+                // stesso Id ma altro nome = altra categoria, resta visibile ovunque
+                var nomiFile = new Dictionary<int, string>();
+                using (var sel = conn.CreateCommand())
+                {
+                    sel.CommandText = "SELECT Id, Nome FROM Categorie";
+                    using var r = sel.ExecuteReader();
+                    while (r.Read()) nomiFile[r.GetInt32(0)] = r.IsDBNull(1) ? "" : r.GetString(1);
+                }
+                int riportate = 0;
                 foreach (var c in da)
                 {
+                    if (!nomiFile.TryGetValue(c.Id, out var nf) || !string.Equals((nf ?? "").Trim(), (c.Nome ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) continue;
                     using var up = conn.CreateCommand();
-                    up.CommandText = "UPDATE Categorie SET UsaBanco=$b, UsaTavoli=$t, UsaAsporto=$a, UsaPalmare=$p WHERE Id=$id AND Nome=$n";   // stesso Id ma altro nome = altra categoria: resta visibile
+                    up.CommandText = "UPDATE Categorie SET UsaBanco=$b, UsaTavoli=$t, UsaAsporto=$a, UsaPalmare=$p WHERE Id=$id";
                     up.Parameters.AddWithValue("$b", c.UsaBanco ? 1 : 0);
                     up.Parameters.AddWithValue("$t", c.UsaTavoli ? 1 : 0);
                     up.Parameters.AddWithValue("$a", c.UsaAsporto ? 1 : 0);
                     up.Parameters.AddWithValue("$p", c.UsaPalmare ? 1 : 0);
                     up.Parameters.AddWithValue("$id", c.Id);
-                    up.Parameters.AddWithValue("$n", c.Nome ?? "");
                     up.ExecuteNonQuery();
+                    riportate++;
                 }
-                LogManager.Info($"Import catalogo: riportate le modalità di {da.Count} categorie");
+                ModalitaRiportate = riportate;
+                LogManager.Info($"Import catalogo: riportate le modalità di {riportate} categorie su {da.Count}");
             }
             catch (Exception ex) { LogManager.Warning($"Import catalogo: modalità delle categorie non riportate: {ex.Message}"); }
         }

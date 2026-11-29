@@ -47,16 +47,51 @@ namespace PosTouch.Core.Sale
                                 Indirizzo TEXT NOT NULL DEFAULT '', ContantiCent INTEGER NOT NULL DEFAULT 0, CartaCent INTEGER NOT NULL DEFAULT 0,
                                 Saldato INTEGER NOT NULL DEFAULT 0, DataSaldo TEXT NOT NULL DEFAULT '')");
             Esegui(c, null, "CREATE INDEX IF NOT EXISTS IX_Sospesi_Saldato ON SospesiFattorini(Saldato)");
+            // chi ha incassato e chi ha saldato: con più operatori la stessa consegna contava in due turni (0 = versione vecchia)
+            AggiungiColonna(c, "SospesiFattorini", "OperatoreId", "INTEGER NOT NULL DEFAULT 0");
+            AggiungiColonna(c, "SospesiFattorini", "OperatoreSaldoId", "INTEGER NOT NULL DEFAULT 0");
         }
 
+        /// <summary>Operatore del turno in corso (0 = gestione operatori spenta): lo imposta l'app.</summary>
+        public static Func<int> OperatoreCorrente { get; set; } = () => 0;
+
+        private static int OperatoreAdesso() { try { return OperatoreCorrente?.Invoke() ?? 0; } catch { return 0; } }
+
         /// <summary>Consegna pagata e affidata a un fattorino: nella stessa transazione della chiusura dell'ordine.</summary>
-        private static void RegistraSospeso(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
+        private static void RegistraSospeso(SqliteConnection c, SqliteTransaction tx, TavoloAperto t, int op)
         {
             if (t.FattorinoId <= 0 || t.Asporto?.Consegna != true) return;   // solo le consegne: un ritiro non ha fattorino
-            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent)
-                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car)",
+            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, OperatoreId)
+                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car, $op)", ("$op", op),
                    ("$t", t.Id), ("$n", t.Numero), ("$d", DateTime.Now.ToString(FormatoData)), ("$f", t.FattorinoId), ("$fn", t.FattorinoNome ?? ""),
                    ("$cli", t.Asporto?.Nome ?? ""), ("$ind", t.Asporto?.Indirizzo ?? ""), ("$con", t.SospesoContantiCent), ("$car", t.SospesoCartaCent));
+        }
+
+        /// <summary>
+        /// Scontrino o conto USCITO ma tavolo non chiuso (archivio occupato): si segna a parte, così chi lo riapre
+        /// (anche dal barcode della consegna) viene avvisato prima di rifare il documento.
+        /// </summary>
+        public void SegnaDocumentoEmesso(long tavoloId)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                Esegui(c, null, "UPDATE TavoliAperti SET DocumentoEmesso = $d WHERE Id = $t", ("$d", DateTime.Now.ToString(FormatoData)), ("$t", tavoloId));
+            }
+        }
+
+        /// <summary>Quando è uscito il documento di un tavolo rimasto aperto (null = mai).</summary>
+        public DateTime? DocumentoEmesso(long tavoloId)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "SELECT DocumentoEmesso FROM TavoliAperti WHERE Id = $t";
+                cmd.Parameters.AddWithValue("$t", tavoloId);
+                var v = cmd.ExecuteScalar() as string;
+                return string.IsNullOrEmpty(v) ? null : TavoloAperto.LeggiData(v);
+            }
         }
 
         /// <summary>Sospesi non ancora saldati (i più vecchi prima).</summary>
@@ -101,7 +136,8 @@ namespace PosTouch.Core.Sale
                 {
                     using var cmd = c.CreateCommand();
                     cmd.Transaction = tx;
-                    cmd.CommandText = "UPDATE SospesiFattorini SET Saldato = 1, DataSaldo = $d WHERE Id = $id AND Saldato = 0";
+                    cmd.CommandText = "UPDATE SospesiFattorini SET Saldato = 1, DataSaldo = $d, OperatoreSaldoId = $op WHERE Id = $id AND Saldato = 0";
+                    cmd.Parameters.AddWithValue("$op", OperatoreAdesso());
                     cmd.Parameters.AddWithValue("$d", DateTime.Now.ToString(FormatoData));
                     cmd.Parameters.AddWithValue("$id", id);
                     n += cmd.ExecuteNonQuery();
@@ -115,16 +151,22 @@ namespace PosTouch.Core.Sale
         /// Rettifica dei contanti attesi di un turno (da..a): + contanti delle consegne incassate nel turno e non saldate entro la fine,
         /// − contanti di consegne di prima saldate nel turno.
         /// </summary>
-        public int RettificaSospesi(DateTime da, DateTime a)
+        /// <param name="operatoreId">operatore del turno: contano solo le consegne incassate da lui e i saldi fatti a lui (0 = tutte)</param>
+        public int RettificaSospesi(DateTime da, DateTime a, int operatoreId = 0)
         {
             string sda = da.ToString(FormatoData), sa = a.ToString(FormatoData);
             lock (_lock)
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
+                // = incassate da lui nel turno − saldate a lui nel turno (quelle incassate e saldate nel turno si annullano);
+                // le righe vecchie (operatore 0) valgono per tutti, come prima
                 cmd.CommandText = @"SELECT
-                    IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Data >= $da AND Data <= $a AND (Saldato = 0 OR DataSaldo > $a)), 0)
-                  - IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Saldato = 1 AND DataSaldo >= $da AND DataSaldo <= $a AND Data < $da), 0)";
+                    IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Data >= $da AND Data <= $a
+                            AND ($op = 0 OR OperatoreId = 0 OR OperatoreId = $op)), 0)
+                  - IFNULL((SELECT SUM(ContantiCent) FROM SospesiFattorini WHERE Saldato = 1 AND DataSaldo >= $da AND DataSaldo <= $a
+                            AND ($op = 0 OR OperatoreSaldoId = 0 OR OperatoreSaldoId = $op)), 0)";
+                cmd.Parameters.AddWithValue("$op", operatoreId);
                 cmd.Parameters.AddWithValue("$da", sda);
                 cmd.Parameters.AddWithValue("$a", sa);
                 return Convert.ToInt32(cmd.ExecuteScalar());

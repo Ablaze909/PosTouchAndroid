@@ -30,6 +30,7 @@ namespace PosTouch.Core.Vendita
         /// <summary>Il primo controllo dell'RT dopo l'avvio (per un messaggio d'errore giusto).</summary>
         private bool _controlloAvvio = true;   // FIX #16 originale: recovery preventivo alla vendita successiva
         private string _txFooterConfiguratoPer;  // tipo|ip|porta del registratore già configurato
+        private bool _nonRecuperato;             // annullo sull'RT non riuscito: niente SALVA SENZA SCONTRINO (righe rimaste aperte)
         private int _fase;                       // 0 = prima delle righe, 1 = righe inviate, 2 = chiusura inviata, 3 = chiuso
 
         private readonly Func<Impostazioni, IFiscalConnector> _creaRT;
@@ -95,7 +96,7 @@ namespace PosTouch.Core.Vendita
         /// </summary>
         private EsitoVendita Segna(EsitoVendita esito)
         {
-            if (esito != null && esito.Stato == StatoEsito.Fallito && _ultimoDaRegistrare != null && _fase < 3)
+            if (esito != null && esito.Stato == StatoEsito.Fallito && _ultimoDaRegistrare != null && _fase < 3 && !_nonRecuperato)
             {
                 esito.SenzaScontrinoPossibile = true;
                 esito.DaRegistrare = _ultimoDaRegistrare;
@@ -138,6 +139,7 @@ namespace PosTouch.Core.Vendita
         private async Task<EsitoVendita> EmettiInternoAsync(List<RigaScontrino> righe, Pagamento pag, int eliminacode)
         {
             _fase = 0;
+            _nonRecuperato = false;
             _ultimoDaRegistrare = null;
             var e = new Emissione { Cfg = _impostazioni(), Pagamento = pag, Eliminacode = eliminacode };
 
@@ -225,6 +227,21 @@ namespace PosTouch.Core.Vendita
 
             // chiusura già inviata e l'RT dice "nessuno scontrino aperto": può essersi chiuso DA SOLO (emesso, risposta in ritardo).
             // Non è un annullo certo: decide l'operatore (prima si offriva RIPROVA → doppio scontrino)
+            _nonRecuperato = !recuperato;
+            // chiusura già inviata e annullo NON riuscito: lo scontrino può uscire appena si sistema la carta
+            // → mai "non emesso" (RIPROVA o SALVA SENZA farebbero il doppio)
+            if (_fase >= 2 && !recuperato)
+            {
+                LogManager.Warning("RT: chiusura inviata e annullo non riuscito: esito da verificare");
+                return new EsitoVendita
+                {
+                    Stato = StatoEsito.Incerto,
+                    Titolo = "VERIFICARE LO SCONTRINO",
+                    Messaggio = messaggio + "\n\n" + (string.IsNullOrEmpty(errore) ? "" : $"⚠️ {errore}\n\n") +
+                                "Non è stato possibile annullare lo scontrino: sistemata la carta o il coperchio potrebbe USCIRE da solo.\nControllare la stampante prima di rifarlo.",
+                    DaRegistrare = _ultimoDaRegistrare
+                };
+            }
             if (_fase >= 2 && come == EsitoRecupero.GiaPulito)
             {
                 LogManager.Warning("RT: dopo la chiusura lo scontrino risulta già chiuso (non annullato): esito da verificare");

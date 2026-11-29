@@ -68,6 +68,14 @@ namespace PosTouch.Tests
                 var chiusa = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = false; }, out _);
                 Ok(chiusa.Stato != StatoEsito.Incerto && chiusa.Stato != StatoEsito.Fallito, "chiusura senza risposta ma RT dice CHIUSO: emesso");
 
+                // v0.27: scontrino chiuso DA SOLO dopo l'invio della chiusura, o annullo non riuscito → mai "non emesso"
+                var daSolo = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = true; f.Recupero = EsitoRecupero.GiaPulito; }, out _);
+                Ok(daSolo.Stato == StatoEsito.Incerto && !daSolo.SenzaScontrinoPossibile, "chiusura inviata e scontrino chiuso da solo: da verificare (niente RIPROVA)");
+                var nonAnnullato = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = true; f.RecuperiRiusciti = 1; }, out _);
+                Ok(nonAnnullato.Stato == StatoEsito.Incerto && !nonAnnullato.SenzaScontrinoPossibile, "chiusura inviata e annullo fallito: da verificare (niente SALVA SENZA)");
+                var rigaNonAnnullata = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("VendiRepartoAsync"); f.RecuperiRiusciti = 1; }, out _);
+                Ok(rigaNonAnnullata.Stato == StatoEsito.Fallito && !rigaNonAnnullata.SenzaScontrinoPossibile, "riga rifiutata e annullo fallito: niente SALVA SENZA SCONTRINO");
+
                 var aperto = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.FooterConfermato = false; f.StatoDopoChiusura = true; }, out _);
                 Ok(aperto.Stato == StatoEsito.Fallito, "senza conferma e scontrino ancora aperto: annullato");
 

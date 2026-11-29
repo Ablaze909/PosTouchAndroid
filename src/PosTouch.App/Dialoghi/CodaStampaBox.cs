@@ -146,7 +146,7 @@ namespace PosTouch.App.Dialoghi
                 NomeOrigine = da.Nome, IPOrigine = da.IP, PortaOrigine = da.Porta,
                 NomeDestinazione = a.Nome, IPDestinazione = a.IP, PortaDestinazione = a.Porta
             });
-            await MessaggioBox.Successo("DEVIAZIONE ATTIVA", $"Le stampe per {da.Nome} escono su {a.Nome},\nanche quelle già in coda.\n\nRipristina da 🖨️ CODA quando la stampante è riparata.");
+            await MessaggioBox.Successo("DEVIAZIONE ATTIVA", $"Le stampe per {da.Nome} escono su {a.Nome},\nanche quelle già in coda.\n\nRipristina dalla CODA STAMPE quando la stampante è riparata.");
         }
 
         public static Task Mostra() => Dialogo.Mostra(new CodaStampaBox());

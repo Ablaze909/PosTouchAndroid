@@ -152,21 +152,43 @@ namespace PosTouch.App.Pagine
         /// Documento uscito al tavolo: comande degli articoli non inviati, storni e liberazione in un solo salvataggio,
         /// prima di svuotare lo scontrino e di mostrare messaggi (niente finestra in cui il tavolo resta vuoto ma non chiuso).
         /// </summary>
+        private bool _chiusuraFallita;   // documento uscito ma tavolo non chiuso: niente foglio consegna (barcode → secondo scontrino)
+
+        /// <summary>
+        /// Prima di un nuovo documento: se per questo tavolo uno è già USCITO (tavolo rimasto aperto per un errore d'archivio)
+        /// si avvisa; si rifà solo confermando.
+        /// </summary>
+        private async Task<bool> DocumentoNonGiaEmessoAsync()
+        {
+            if (_sessione?.Tavolo == null) return true;
+            DateTime? quando;
+            try { quando = await Task.Run(() => ContestoCassa.Tavoli.DocumentoEmesso(_sessione.Tavolo.Id)); }
+            catch (Exception ex) { LogManager.Warning($"Controllo documento emesso: {ex.Message}"); return true; }
+            if (quando == null) return true;
+            return await MessaggioBox.Conferma("⚠️ DOCUMENTO GIÀ USCITO",
+                $"Per questo {(_sessione.IsAsporto ? "ordine" : "tavolo")} lo scontrino (o il conto) è già USCITO alle {quando:HH:mm}, ma non si era chiuso.\n\n" +
+                "NON rifarlo: togli gli articoli con lo storno e chiudi.\n\nFare comunque un altro documento?");
+        }
+
         private async Task<EsitoTavolo> ChiudiTavoloPagatoAsync(List<RigaScontrino> venduti)
         {
+            _chiusuraFallita = false;
             if (_sessione == null) return null;
             _timerBozza?.Stop();
             _tavoloPagato = true;
-            try { return _sessione.ChiudiPagato(venduti); }
+            try { var se = _sessione; bool mp = _mandaPortate; return await Task.Run(() => se.ChiudiPagato(venduti, mp)); }   // fuori dal thread grafico: con l'archivio occupato l'app non si blocca
             catch (Exception ex1)
             {
                 // archivio occupato per un attimo: un secondo tentativo (il salvataggio è tutto o niente)
                 LogManager.Warning($"Chiusura tavolo pagato, nuovo tentativo: {ex1.Message}");
                 await Task.Delay(400);
-                try { return _sessione.ChiudiPagato(venduti); }
+                try { var se = _sessione; bool mp = _mandaPortate; return await Task.Run(() => se.ChiudiPagato(venduti, mp)); }   // fuori dal thread grafico: con l'archivio occupato l'app non si blocca
                 catch (Exception ex)
                 {
                     LogManager.Error($"Tavolo pagato ma non liberato: {ex}");
+                    try { ContestoCassa.Tavoli.SegnaDocumentoEmesso(_sessione.Tavolo.Id); }   // chi lo riapre viene avvisato
+                    catch (Exception ex2) { LogManager.Error($"Segna documento emesso: {ex2.Message}"); }
+                    _chiusuraFallita = true;
                     bool asporto = _sessione.IsAsporto && _sessione.Tavolo.FattorinoId > 0;
                     await MessaggioBox.Errore("TAVOLO", $"Il documento è USCITO ma il tavolo non si è chiuso:\n{ex.Message}\n\n" +
                         "• NON incassarlo di nuovo.\n• Gli articoli non ancora comandati NON sono arrivati in cucina: avvisa a voce." +

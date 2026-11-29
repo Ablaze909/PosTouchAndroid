@@ -138,29 +138,24 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>
-        /// Prima di incassare o stampare il conto: se ci sono portate non ancora avanzate lo si chiede
-        /// (SÌ = partono tutte ora; NO = niente pagamento: chiuso il tavolo, quel VAI non potrebbe più partire).
+        /// Prima di incassare o stampare il conto: se in cucina ci sono portate comandate che aspettano il VAI, si chiede.
+        /// SÌ = i VAI partono alla chiusura del tavolo, DOPO il documento e dopo la comanda degli articoli nuovi
+        /// (prima partivano subito: pagamento annullato = cucina già al lavoro, e il secondo usciva prima dell'antipasto).
+        /// NO = si incassa senza mandarle (il via si dà a voce). Sempre true tranne ANNULLA.
         /// </summary>
         private async Task<bool> PortatePronteAsync()
         {
-            if (_sessione == null || !_sessione.PortateDaAvanzare) return true;
-            if (!await MessaggioBox.Domanda("PORTATE NON AVANZATE", "Ci sono portate non ancora mandate in cucina.\n\nMandarle ora?\n(Con NO il pagamento si ferma: chiuso il tavolo, non partirebbero più.)"))
-                return false;
-            try
-            {
-                var esito = _sessione.AvanzaTutte();
-                ColoraPortate();
-                AggiornaPosto();
-                await MostraAvvisiAsync(esito);
-            }
-            catch (Exception ex) { await MessaggioBox.Errore("AVANZA", ex.Message); return false; }
-            if (_sessione.PortateDaAvanzare)
-            {
-                await MessaggioBox.Avviso("PORTATE NON AVANZATE", "Non tutte le portate sono partite: controlla la coda di stampa e riprova.");
-                return false;
-            }
+            _mandaPortate = false;
+            if (_sessione == null || !_sessione.PortateInAttesa) return true;
+            int s = await SceltaBox.Testi("PORTATE IN ATTESA\nIn cucina ci sono portate che aspettano il VAI.",
+                new[] { "✅ MANDALE CON IL PAGAMENTO", "🗣️ NO, LE AVVISO A VOCE" }, 1);
+            if (s < 0) return false;
+            _mandaPortate = s == 0;
+            if (!_mandaPortate) LogManager.Info($"{_sessione.Titolo}: pagato con portate in attesa NON mandate (via a voce)");
             return true;
         }
+
+        private bool _mandaPortate;
 
         private async Task AvanzaAsync()
         {

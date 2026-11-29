@@ -136,8 +136,10 @@ namespace PosTouch.Core.Fiscale
                     
                     if (statoDopo == false)
                     {
-                        LogManager.Info($"✅ Recovery RIUSCITO al tentativo {tentativo}");
-                        UltimoRecupero = EsitoRecupero.Annullato;
+                        // chiuso, ma senza un 25F accettato: si è chiuso DA SOLO (es. carta cambiata durante la chiusura)
+                        // → lo scontrino può essere uscito; RIPROVA farebbe il doppio
+                        UltimoRecupero = voidOk ? EsitoRecupero.Annullato : EsitoRecupero.GiaPulito;
+                        LogManager.Info(voidOk ? $"✅ Recovery RIUSCITO al tentativo {tentativo}" : $"⚠️ Recovery: scontrino chiuso senza annullo accettato (tentativo {tentativo}) — da verificare");
                         await SendCommandAsync(ComandiRT.ModoVendita);
                         return true;
                     }

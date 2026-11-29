@@ -25,6 +25,10 @@ namespace PosTouch.Tests
         public bool? StatoDopoChiusura = false;
         /// <summary>Epson: chiusura rifiutata con risposta di errore (rifiuto certo).</summary>
         public bool ChiusuraRifiutata = false;
+        /// <summary>Quanti recuperi (RecuperaScontrinoApertoAsync) riescono: dal successivo rispondono false.</summary>
+        public int RecuperiRiusciti = int.MaxValue;
+        /// <summary>Come l'RT dice di aver pulito l'ultimo scontrino (UltimoRecupero).</summary>
+        public EsitoRecupero Recupero = EsitoRecupero.Nessuno;
 
         public static (IFiscalConnector rt, RegistratoreFinto finto) Crea()
         {
@@ -46,6 +50,8 @@ namespace PosTouch.Tests
                 return Task.FromResult(new RisultatoChiusuraRT { Confermato = FooterConfermato, NumeroDocumento = FooterConfermato ? 42 : 0, NumeroAzzeramento = 7 });
             if (nome == "StatoScontrinoDopoChiusuraAsync") return Task.FromResult(StatoDopoChiusura);
             if (nome == "get_ChiusuraRifiutata") return ChiusuraRifiutata;
+            if (nome == "get_UltimoRecupero") return Recupero;
+            if (nome == "RecuperaScontrinoApertoAsync") return Task.FromResult(RecuperiRiusciti-- > 0 && !Rifiuta.Contains(nome));
             if (tipo == typeof(Task<bool>)) return Task.FromResult(!Rifiuta.Contains(nome));
             if (tipo == typeof(Task<bool?>)) return Task.FromResult<bool?>(null);
             if (tipo == typeof(Task<string>)) return Task.FromResult("");

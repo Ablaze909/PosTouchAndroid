@@ -30,6 +30,19 @@ namespace PosTouch.Core.Dati
             CreaSchema();
         }
 
+        /// <summary>Controllo veloce di tutto il file (anche Turni e Movimenti, che all'apertura non si leggono): null = a posto.</summary>
+        public string Problema()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "PRAGMA quick_check";
+                string r = cmd.ExecuteScalar() as string;
+                return string.Equals(r, "ok", StringComparison.OrdinalIgnoreCase) ? null : (r ?? "risposta vuota");
+            }
+        }
+
         private SqliteConnection Apri()
         {
             var c = new SqliteConnection(_connString);

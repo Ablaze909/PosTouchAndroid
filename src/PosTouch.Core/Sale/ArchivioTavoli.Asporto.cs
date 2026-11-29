@@ -97,7 +97,7 @@ namespace PosTouch.Core.Sale
                 }
                 Esegui(c, tx, "UPDATE AsportoOrdini SET Pagato=1, TotaleCent=$tot, Riepilogo=$rie WHERE TavoloId=$t",
                        ("$tot", t.TotaleCent), ("$rie", t.RiepilogoPagato ?? ""), ("$t", t.Id));
-                RegistraSospeso(c, tx, t);
+                RegistraSospeso(c, tx, t, OperatoreAdesso());
             }
             else Esegui(c, tx, "DELETE FROM AsportoOrdini WHERE TavoloId=$t", ("$t", t.Id));
         }

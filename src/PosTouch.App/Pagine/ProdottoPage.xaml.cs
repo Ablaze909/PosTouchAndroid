@@ -237,6 +237,8 @@ namespace PosTouch.App.Pagine
 
         private async void OnElimina(object sender, EventArgs e)
         {
+            // dalla vendita (✏️) basta "Modalità modifica": per ELIMINARE serve anche il Back office
+            if (!await Accesso.VerificaAsync(PosTouch.Core.Modelli.Permesso.BackOffice, "ELIMINA PRODOTTO")) return;
             var copertoInUso = ManutenzioneDati.BloccoEliminaCoperto(new[] { _p.Id });
             if (copertoInUso != null) { await MessaggioBox.Avviso("NON ELIMINABILE", copertoInUso); return; }
             if (!await MessaggioBox.Conferma("🗑️ ELIMINA PRODOTTO", $"Eliminare definitivamente {_p.Descrizione}?\n\nQuesta operazione non può essere annullata.")) return;

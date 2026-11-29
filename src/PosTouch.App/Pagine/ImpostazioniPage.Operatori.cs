@@ -80,13 +80,24 @@ namespace PosTouch.App.Pagine
         {
             var admin = await Accesso.VerificaAmministratoreAsync("SPEGNI GESTIONE OPERATORI");
             if (admin == null) return false;
-            var turno = ContestoCassa.Operatori.TurnoAttivo();
-            if (turno != null)
+            try
             {
-                if (ContestoCassa.Operatori.TurnoCorrente?.Id == turno.Id && !ContestoCassa.Carrello.Vuoto)
-                { await MessaggioBox.Avviso("SCONTRINO IN CORSO", "Chiudi o svuota lo scontrino prima di spegnere la gestione operatori."); return false; }
-                if (!await MessaggioBox.Domanda("TURNO APERTO", $"Il turno di {turno.OperatoreNome} è ancora aperto: va chiuso prima di spegnere la gestione.\n\nChiuderlo adesso?")) return false;
-                if (!await Turni.ChiudiAsync(turno, admin)) return false;
+                var turno = ContestoCassa.Operatori.TurnoAttivo();
+                if (turno != null)
+                {
+                    if (ContestoCassa.Operatori.TurnoCorrente?.Id == turno.Id && !ContestoCassa.Carrello.Vuoto)
+                    { await MessaggioBox.Avviso("SCONTRINO IN CORSO", "Chiudi o svuota lo scontrino prima di spegnere la gestione operatori."); return false; }
+                    if (!await MessaggioBox.Domanda("TURNO APERTO", $"Il turno di {turno.OperatoreNome} è ancora aperto: va chiuso prima di spegnere la gestione.\n\nChiuderlo adesso?")) return false;
+                    if (!await Turni.ChiudiAsync(turno, admin)) return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                // archivio turni (o vendite) non leggibile: lo spegnimento deve restare sempre possibile, altrimenti la cassa è ferma
+                LogManager.Error($"Spegni operatori: turno non leggibile: {ex}");
+                if (!await MessaggioBox.Conferma("ARCHIVIO TURNI NON LEGGIBILE",
+                        $"Non riesco a leggere o chiudere il turno aperto:\n{ex.Message}\n\nSpegnere comunque la gestione operatori?\n(Il turno resta com'è nell'archivio; si può vendere subito.)"))
+                    return false;
             }
             SalvaFlagOperatori(false);
             ContestoCassa.Operatori.Disattiva();

@@ -37,11 +37,26 @@ namespace PosTouch.App
                                            "Non disinstallare l'app: si perderebbero vendite e tavoli. Contatta l'assistenza con questo messaggio.",
                                     FontSize = 18, TextColor = Color.FromArgb("#ECEFF1") },
                         new Label { Text = ex.GetType().Name + ": " + ex.Message, FontSize = 14, TextColor = Color.FromArgb("#FFB74D") },
-                        new Label { Text = "Cartella dati: " + FileSystem.AppDataDirectory, FontSize = 12, TextColor = Color.FromArgb("#90A4AE") }
+                        new Label { Text = "Cartella dati: " + FileSystem.AppDataDirectory, FontSize = 12, TextColor = Color.FromArgb("#90A4AE") },
+                        TastoErrore("📤 INVIA UNA COPIA DEI DATI (per l'assistenza)", "#1565C0", RecuperoAvvio.CondividiCopiaAsync),
+                        TastoErrore("🗂 METTI DA PARTE I FILE ROVINATI E RIPARTI", "#C62828", RecuperoAvvio.MettiDaParteAsync)
                     }
                 }
             }
         };
+
+        private static Button TastoErrore(string testo, string colore, Func<Task> azione)
+        {
+            var b = new Button { Text = testo, BackgroundColor = Color.FromArgb(colore), TextColor = Colors.White, FontSize = 16, HeightRequest = 60, CornerRadius = 10 };
+            b.Clicked += async (s, e) =>
+            {
+                b.IsEnabled = false;
+                try { await azione(); }
+                catch (Exception ex) { try { await Application.Current.Windows[0].Page.DisplayAlert("ERRORE", ex.Message, "OK"); } catch { } }
+                finally { b.IsEnabled = true; }
+            };
+            return b;
+        }
 
         protected override Window CreateWindow(IActivationState activationState)
         {

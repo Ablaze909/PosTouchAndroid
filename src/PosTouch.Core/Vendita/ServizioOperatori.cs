@@ -97,7 +97,7 @@ namespace PosTouch.Core.Vendita
         {
             var r = _vendite.Riepilogo(t);
             r.Movimenti = _archivio.Movimenti(t.Id);
-            try { r.SospesiContantiCent = RettificaSospesi?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now) ?? 0; }
+            try { r.SospesiContantiCent = RettificaSospesiOperatore?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now, t.OperatoreId) ?? RettificaSospesi?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now) ?? 0; }
             catch (Exception ex) { Diagnostica.LogManager.Warning($"Sospesi fattorini nel turno: {ex.Message}"); }
             return r;
         }
@@ -107,6 +107,8 @@ namespace PosTouch.Core.Vendita
         /// ancora saldate, meno quelle di turni precedenti saldate in questo (i soldi arrivano quando il fattorino salda).
         /// </summary>
         public Func<DateTime, DateTime, int> RettificaSospesi { get; set; }
+        /// <summary>Come <see cref="RettificaSospesi"/> ma solo per l'operatore del turno (da, a, operatoreId).</summary>
+        public Func<DateTime, DateTime, int, int> RettificaSospesiOperatore { get; set; }
 
 
         /// <summary>Fondo cassa del turno corrente (all'apertura).</summary>

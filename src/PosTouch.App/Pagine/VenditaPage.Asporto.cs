@@ -79,10 +79,13 @@ namespace PosTouch.App.Pagine
                 t.FattorinoId = 0; t.FattorinoNome = "";
                 return true;
             }
-            var voci = fattorini.Select(o => o.Nome).Concat(new[] { "SENZA FATTORINO" }).ToList();
+            // GIÀ RIENTRATO: consegna fatta e soldi portati, si incassa ora → nessun sospeso (prima si sceglieva il fattorino
+            // e nasceva un debito per soldi già nel cassetto)
+            var voci = fattorini.Select(o => o.Nome).Concat(new[] { "SENZA FATTORINO", "GIÀ RIENTRATO (soldi in cassa)" }).ToList();
             int i = await SceltaBox.Testi($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{t.Asporto.Nome}", voci, voci.Count > 4 ? 3 : 2);
             if (i < 0) return false;
             if (i < fattorini.Count) { t.FattorinoId = fattorini[i].Id; t.FattorinoNome = fattorini[i].Nome; }
+            else if (i == fattorini.Count + 1) { t.FattorinoId = 0; t.FattorinoNome = ""; LogManager.Info($"Consegna N° {t.Numero}: incassata al rientro del fattorino"); }
             else { t.FattorinoId = 0; t.FattorinoNome = ""; }
             return true;
         }

@@ -337,6 +337,10 @@ namespace PosTouch.Core.Fiscale
         /// </summary>
         private async Task<bool> NonCriticoAsync(string comando)
         {
+            // prima si raccolgono gli eventuali rifiuti in ritardo delle righe precedenti (quelli restano: bloccano la chiusura)
+            if (_stream != null)
+                for (int i = 0; i < 8 && _stream.DataAvailable; i++) await ControllaXoffAsync();
+            bool rifiutoPrima = _rifiutoVisto;
             bool ok = await SendCommandAsync(comando);
             if (!ok && !_nakRicevuto)
             {
@@ -344,6 +348,8 @@ namespace PosTouch.Core.Fiscale
                 _xoffRicevuto = false;
                 await SendCommandAsync("K");
                 _xoffRicevuto = false;
+                // il rifiuto è di QUESTO comando (non essenziale): non deve annullare tutta la vendita (regressione v0.26)
+                _rifiutoVisto = rifiutoPrima;
             }
             return ok;
         }

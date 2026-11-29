@@ -69,6 +69,48 @@ namespace PosTouch.Core.Sale
             }
         }
 
+        /// <summary>Articoli già comandati che in cucina aspettano ancora il loro VAI (portata dopo quella corrente).</summary>
+        public bool PortateInAttesa => Cfg.AbilitaPortate && Cfg.AbilitaComande && !IsAsporto && RigheInAttesaDiVai(Carrello.Righe).Count > 0;
+
+        private List<RigaScontrino> RigheInAttesaDiVai(IList<RigaScontrino> righe)
+        {
+            if (!Cfg.AbilitaPortate || !Cfg.AbilitaComande || IsAsporto) return new List<RigaScontrino>();
+            Portate.Assegna(righe, Cfg.SeparatoriPortate);
+            return righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && !r.VaiPartito && r.CentroProduzioneId > 0 && r.Portata > Tavolo.PortataCorrente).ToList();
+        }
+
+        /// <summary>VAI delle portate in attesa alla chiusura del tavolo pagato: una stampa per portata e reparto, in ordine.</summary>
+        private List<JobStampa> PreparaVaiChiusura(List<RigaScontrino> inAttesa, IList<RigaScontrino> righe, EsitoTavolo esito)
+        {
+            var stampe = new List<JobStampa>();
+            foreach (var portata in inAttesa.GroupBy(r => r.Portata).OrderBy(g => g.Key))
+            {
+                var sep = righe.FirstOrDefault(r => Portate.IsSeparatoreReale(r) && r.Portata == portata.Key);
+                string nomeSep = sep != null ? Portate.Nome(sep) : $"SEGUE {portata.Key}";
+                var gruppi = portata.GroupBy(r => r.CentroProduzioneId).ToList();
+                foreach (var g in gruppi)
+                {
+                    string nomeCentro = Stampe.NomeUscita(g.Key);
+                    var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
+                    if (st == null) { esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, VAI {nomeSep} NON stampato: avvisa a voce."); continue; }
+                    foreach (var r in g) r.VaiPartito = true;
+                    var dati = new DatiComanda
+                    {
+                        NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala,
+                        NomeSeparatore = nomeSep, Righe = g.ToList(), AltriCentri = null
+                    };
+                    stampe.Add(new JobStampa
+                    {
+                        Tipo = TipoJob.Vai, Descrizione = $"VAI {nomeSep} {Titolo} → {nomeCentro}",
+                        Stampante = nomeCentro, IP = st.IP, Porta = st.Porta, ControlloStato = st.ControlloStato,
+                        Dati = Finitura.Applica(LayoutComanda.Vai(dati, Cfg.StileComandaProdotto, 0, Cfg.StileComandaVariante), st, Cfg.CicalinoComande)
+                    });
+                }
+            }
+            LogManager.Info($"VAI alla chiusura {Titolo}: {stampe.Count} stampe");
+            return stampe;
+        }
+
         /// <summary>Manda tutti i VAI rimasti, una portata dopo l'altra (come premere ⏩ AVANZA fino alla fine).</summary>
         public EsitoTavolo AvanzaTutte()
         {

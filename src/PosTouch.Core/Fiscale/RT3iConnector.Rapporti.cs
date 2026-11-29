@@ -18,6 +18,36 @@ namespace PosTouch.Core.Fiscale
         // FIX C6: Restituisce bool per consentire al chiamante di verificare il risultato
         public async Task<bool> ChiusuraFiscaleAsync()
         {
+            // numero di azzeramento prima: dopo si controlla che sia davvero salito (un rifiuto in ritardo diceva "Z eseguita")
+            int? azzPrima = await ProgressivoAzzeramentoAsync();
+            bool esito = await ChiusuraFiscaleInternaAsync();
+            if (!esito) return false;
+            int? azzDopo = await ProgressivoAzzeramentoAsync();
+            if (azzPrima.HasValue && azzDopo.HasValue && azzDopo.Value <= azzPrima.Value)
+            {
+                UltimoErrore = "Il registratore non ha eseguito la chiusura (numero di azzeramento invariato). Controllare l'RT.";
+                LogManager.Error($"RT3i: Z NON eseguita: azzeramento {azzPrima} → {azzDopo}");
+                return false;
+            }
+            if (!azzPrima.HasValue || !azzDopo.HasValue) LogManager.Warning("RT3i: Z: numero di azzeramento non leggibile, esito non verificato");
+            else LogManager.Info($"RT3i: Z verificata: azzeramento {azzPrima} → {azzDopo}");
+            return true;
+        }
+
+        private async Task<int?> ProgressivoAzzeramentoAsync()
+        {
+            try
+            {
+                _xoffRicevuto = false; _nakRicevuto = false;
+                var p = await LeggiProgressiviRTAsync();
+                return p?.Azzeramento;
+            }
+            catch (Exception ex) { LogManager.Warning($"RT3i: lettura azzeramento: {ex.Message}"); return null; }
+            finally { _xoffRicevuto = false; _nakRicevuto = false; }
+        }
+
+        private async Task<bool> ChiusuraFiscaleInternaAsync()
+        {
             if (!await SendCommandAsync(ComandiRT.ModoAzzeramenti)) return false;
             await Task.Delay(500);
             if (!await SendCommandAsync(ComandiRT.ChiusuraFiscale)) return false;

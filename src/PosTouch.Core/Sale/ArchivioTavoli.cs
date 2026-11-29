@@ -122,6 +122,7 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "TavoliAperti", "UltimoOrdine", "TEXT DEFAULT ''");
                 AggiungiColonna(c, "TavoliAperti", "UltimoVai", "TEXT DEFAULT ''");
                 AggiungiColonna(c, "TavoliAperti", "FinePasto", "INTEGER NOT NULL DEFAULT 0");
+                AggiungiColonna(c, "TavoliAperti", "DocumentoEmesso", "TEXT NOT NULL DEFAULT ''");
                 AggiungiColonna(c, "RigheTavolo", "VariantiTesto", "TEXT");
                 AggiungiColonna(c, "RigheTavolo", "InStorno", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "RigheTavolo", "SovrapprezzoCent", "INTEGER NOT NULL DEFAULT 0");

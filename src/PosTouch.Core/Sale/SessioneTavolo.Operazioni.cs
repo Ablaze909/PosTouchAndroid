@@ -21,7 +21,8 @@ namespace PosTouch.Core.Sale
         public string Sposta(int salaDest, int numeroDest, string nomeDestinazione)
         {
             if (!Carrello.HaArticoli) throw new InvalidOperationException("Il tavolo è vuoto: non c'è niente da spostare.");
-            string da = Titolo;
+            string da = Titolo, daNome = NomeTavolo;
+            var comandate = Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && r.CentroProduzioneId > 0).Select(r => r.Copia()).ToList();
             EsciSenzaInvio();
             bool scambio;
             try { scambio = _archivio.SpostaTavolo(Tavolo.Id, salaDest, numeroDest); }
@@ -30,6 +31,8 @@ namespace PosTouch.Core.Sale
                 _chiusa = false;   // spostamento fallito: il tavolo resta aperto a video e deve continuare a salvarsi
                 throw;
             }
+            // in cucina il foglio ha il numero vecchio: un avviso ai reparti, così VAI e STORNO col numero nuovo si abbinano
+            AvvisaCambioTavolo(comandate, daNome, nomeDestinazione);
             return scambio ? $"{da} ↔ {nomeDestinazione}" : $"Spostato da {da} a {nomeDestinazione}.";
         }
 
@@ -47,6 +50,7 @@ namespace PosTouch.Core.Sale
             var perTavolo = new List<IList<RigaScontrino>> { mie };
             var aperti = _archivio.Aperti();
             int portataMinima = Tavolo.PortataCorrente;
+            var daAvvisare = new List<(int numero, List<RigaScontrino> righe)>();
             foreach (long id in ids)
             {
                 var r = _archivio.Righe(id);
@@ -63,6 +67,7 @@ namespace PosTouch.Core.Sale
                 SegnaVaiGiaPartiti(r, sua);
                 portataMinima = Math.Min(portataMinima, sua);
                 perTavolo.Add(r);
+                if (altro != null) daAvvisare.Add((altro.Numero, r.Where(x => x.Tipo == TipoRiga.Prodotto && x.Comandata && x.CentroProduzioneId > 0).Select(x => x.Copia()).ToList()));
             }
             // lista unita calcolata PRIMA di toccare l'archivio: se qualcosa va storto non si perde niente
             var unite = UnioneTavoli.Unisci(perTavolo, Carrello.SeparatoriPortate);
@@ -82,7 +87,42 @@ namespace PosTouch.Core.Sale
             _storniPendenti.Clear();
             _storniPendenti.AddRange(_archivio.StorniPendenti(Tavolo.Id));
             SalvaBozza();   // ordine per portata e portata corrente salvati subito
+            foreach (var (numero, righeAltro) in daAvvisare)
+                AvvisaCambioTavolo(righeAltro, IsContoCliente ? $"CONTO {numero}" : $"TAVOLO {numero}", NomeTavolo);
             LogManager.Info($"UNISCI in {Titolo}: {Carrello.Righe.Count(r => r.Tipo == TipoRiga.Prodotto)} articoli");
+        }
+
+        /// <summary>
+        /// Foglio corto ai reparti che hanno già la comanda: "TAVOLO 5 → ORA TAVOLO 12". Un errore non ferma lo spostamento.
+        /// </summary>
+        private void AvvisaCambioTavolo(List<RigaScontrino> comandate, string da, string a)
+        {
+            if (!Cfg.AbilitaComande || comandate.Count == 0 || string.Equals(da, a, StringComparison.OrdinalIgnoreCase)) return;
+            try
+            {
+                var stampe = new List<JobStampa>();
+                foreach (var g in comandate.GroupBy(r => r.CentroProduzioneId))
+                {
+                    string nomeCentro = Stampe.NomeUscita(g.Key);
+                    var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
+                    if (st == null) continue;
+                    var dati = new DatiComanda
+                    {
+                        NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = a, NomeSala = NomeSala,
+                        Variazioni = new List<string> { "CAMBIO TAVOLO", $"ERA: {da.ToUpperInvariant()}", $"ORA: {a.ToUpperInvariant()}" }
+                    };
+                    stampe.Add(new JobStampa
+                    {
+                        Tipo = TipoJob.Comanda, Descrizione = $"CAMBIO TAVOLO {da} → {a} → {nomeCentro}",
+                        Stampante = nomeCentro, IP = st.IP, Porta = st.Porta, ControlloStato = st.ControlloStato,
+                        Dati = Finitura.Applica(LayoutComanda.Variazione(dati, Cfg.StileComandaProdotto, false, Cfg.StileComandaVariante), st, Cfg.CicalinoComande)
+                    });
+                }
+                if (stampe.Count == 0) return;
+                _archivio.AccodaStampe(stampe);
+                Sveglia(stampe);
+            }
+            catch (Exception ex) { LogManager.Warning($"Avviso cambio tavolo {da} → {a} non accodato: {ex.Message}"); }
         }
 
         /// <summary>Piatti comandati di portate già avanzate su quel tavolo: il loro VAI è partito (anche per tavoli di versioni precedenti).</summary>

@@ -26,6 +26,7 @@ namespace PosTouch.App.Pagine
             if (!await TurnoValidoAsync()) return;   // turno chiuso: lo si dice prima di scegliere il pagamento
             if (!await AsportoProntoAsync()) return;
             if (!await PortatePronteAsync()) return;
+            if (!await DocumentoNonGiaEmessoAsync()) return;
             _cassaApertaIl = Environment.TickCount64;
             OverlayPagamento.IsVisible = true;
         }
@@ -72,6 +73,7 @@ namespace PosTouch.App.Pagine
             if (!await Accesso.VerificaAsync(Permesso.ChiudiConto, "CONTO")) return;   // chiudere con il conto non fiscale
             if (!await AsportoProntoAsync()) return;
             if (!await PortatePronteAsync()) return;
+            if (!await DocumentoNonGiaEmessoAsync()) return;
             if (!await FattorinoProntoAsync()) return;
             _venditaAvviata = true;
             try
@@ -120,7 +122,7 @@ namespace PosTouch.App.Pagine
                 // Conto stampato: al tavolo si chiude SUBITO (comande e liberazione) prima di qualsiasi messaggio
                 ImpostaSospeso(null, righe);   // consegna col fattorino: il conto va nei suoi sospesi (contanti)
                 var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
-                await FoglioAutomaticoAsync(righe);
+                if (!_chiusuraFallita) await FoglioAutomaticoAsync(righe);
                 await InviaComandaBancoAsync(righe, eliminacode);   // prima di svuotare, come per lo scontrino
                 SvuotaScontrino();
                 if (esito.Stato == PosTouch.Core.Conti.StatoConto.StampatoSenzaArchivio)
@@ -194,6 +196,7 @@ namespace PosTouch.App.Pagine
             if (_venditaAvviata || !await TurnoValidoAsync()) return;   // turno chiuso: lo si dice subito, non dopo aver battuto i contanti
             if (!await AsportoProntoAsync()) return;
             if (!await PortatePronteAsync()) return;
+            if (!await DocumentoNonGiaEmessoAsync()) return;
             if (!await FattorinoProntoAsync()) return;   // fattorino chiesto prima di battere i contanti
             var esito = await CalcoloResto.Mostra(Carrello.TotaleEuro);
             if (esito == null) return;
@@ -301,7 +304,7 @@ namespace PosTouch.App.Pagine
             // al tavolo si chiude SUBITO (comande e liberazione): se l'app viene chiusa sul messaggio del resto non si perde nulla
             ImpostaSospeso(pagamento, righe);   // consegna col fattorino: l'incasso va nei suoi sospesi
             var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
-            await FoglioAutomaticoAsync(righe);
+            if (!_chiusuraFallita) await FoglioAutomaticoAsync(righe);
             // comanda da banco accodata subito dopo lo scontrino (prima di svuotare): se l'app si chiude non si perde
             await InviaComandaBancoAsync(righe, eliminacode);
             SvuotaScontrino();

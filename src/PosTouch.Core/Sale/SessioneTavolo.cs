@@ -166,7 +166,9 @@ namespace PosTouch.Core.Sale
         /// (pagato subito al tavolo: la cucina deve comunque prepararli) e gli storni pendenti vengono stampati.
         /// </summary>
         /// <param name="venduti">Righe del documento emesso (il carrello a video è già stato svuotato).</param>
-        public EsitoTavolo ChiudiPagato(IList<RigaScontrino> venduti = null)
+        /// <param name="mandaPortate">true = le portate già comandate e in attesa ricevono il loro VAI ora, DOPO la comanda
+        /// degli articoli nuovi (prima partivano prima del pagamento: pagamento annullato = cucina già al lavoro)</param>
+        public EsitoTavolo ChiudiPagato(IList<RigaScontrino> venduti = null, bool mandaPortate = false)
         {
             // salvataggio fallito: righe e tavolo tornano com'erano, così un nuovo tentativo rifà la comanda
             // (prima le righe restavano "comandate" in memoria e al secondo tentativo la cucina non riceveva niente)
@@ -174,7 +176,7 @@ namespace PosTouch.Core.Sale
             var (ordine, vai, finePasto, portata) = (Tavolo.UltimoOrdine, Tavolo.UltimoVai, Tavolo.FinePasto, Tavolo.PortataCorrente);
             var (pagato, totale, riepilogo) = (Tavolo.PagatoOra, Tavolo.TotaleCent, Tavolo.RiepilogoPagato);
             var orarioAsporto = Tavolo.Asporto?.Orario;   // l'archivio mette l'ora del pagamento se manca
-            try { return ChiudiPagatoInterno(venduti); }
+            try { return ChiudiPagatoInterno(venduti, mandaPortate); }
             catch
             {
                 foreach (var kv in righe) (kv.Key.Comandata, kv.Key.VaiPartito) = kv.Value;
@@ -186,15 +188,18 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        private EsitoTavolo ChiudiPagatoInterno(IList<RigaScontrino> venduti)
+        private EsitoTavolo ChiudiPagatoInterno(IList<RigaScontrino> venduti, bool mandaPortate)
         {
             var esito = new EsitoTavolo();
             var stampe = new List<JobStampa>();
+            // portate in attesa: prese PRIMA della comanda (che segna come comandati gli articoli nuovi, che partono subito)
+            var inAttesa = mandaPortate ? RigheInAttesaDiVai(venduti ?? Carrello.Righe) : new List<RigaScontrino>();
             if (venduti != null && venduti.Any(r => r.Tipo == TipoRiga.Prodotto && !r.Comandata))
             {
                 // la comanda si prepara sulle righe vendute (copie: il carrello a video non si tocca), poi il tavolo si salva vuoto
                 if (Cfg.AbilitaComande) stampe.AddRange(PreparaComande(true, esito, venduti));
             }
+            if (inAttesa.Count > 0) stampe.AddRange(PreparaVaiChiusura(inAttesa, venduti ?? Carrello.Righe, esito));
             var (stampeStorno, storni) = PreparaStorni(stampaStorni: true, esito);
             stampe.AddRange(stampeStorno);
             if (IsAsporto)
