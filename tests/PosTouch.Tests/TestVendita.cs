@@ -44,8 +44,12 @@ namespace PosTouch.Tests
                 Ok(rifiuto.Stato == StatoEsito.Fallito && f2.Comandi.Contains("RecuperaScontrinoApertoAsync"), "riga rifiutata: scontrino annullato, vendita a video");
                 Ok(!f2.Comandi.Any(c => c.StartsWith("Chiudi")), "riga rifiutata: nessuna chiusura inviata");
 
-                var chiusura = Emetti(dir, TipoCassaFiscale.RT3i, f => f.Rifiuta.Add("ChiudiContantiAutoAsync"), out _);
-                Ok(chiusura.Stato == StatoEsito.Incerto && chiusura.DaRegistrare != null, "chiusura senza risposta: decide l'operatore (niente doppio scontrino)");
+                var chiusura = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = null; }, out _);
+                Ok(chiusura.Stato == StatoEsito.Incerto && chiusura.DaRegistrare != null, "chiusura senza risposta e stato non leggibile: decide l'operatore (niente doppio scontrino)");
+                var aperta = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = true; }, out var fA);
+                Ok(aperta.Stato == StatoEsito.Fallito && fA.Comandi.Contains("RecuperaScontrinoApertoAsync"), "chiusura rifiutata e scontrino ancora aperto: annullato, vendita a video");
+                var chiusa = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.Rifiuta.Add("ChiudiContantiAutoAsync"); f.StatoDopoChiusura = false; }, out _);
+                Ok(chiusa.Stato != StatoEsito.Incerto && chiusa.Stato != StatoEsito.Fallito, "chiusura senza risposta ma RT dice CHIUSO: emesso");
 
                 var aperto = Emetti(dir, TipoCassaFiscale.RT3i, f => { f.FooterConfermato = false; f.StatoDopoChiusura = true; }, out _);
                 Ok(aperto.Stato == StatoEsito.Fallito, "senza conferma e scontrino ancora aperto: annullato");

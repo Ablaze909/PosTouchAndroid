@@ -70,7 +70,7 @@ namespace PosTouch.Tests
                 {
                     var s = Servizio(dir, f);
                     var e = Vendi(s);
-                    Ok(e.Stato == StatoEsito.Incerto && f.ScontrinoAperto, "pagamento rifiutato: incerto, scontrino aperto sull'RT");
+                    Ok(e.Stato == StatoEsito.Fallito && !f.ScontrinoAperto && f.ScontriniEmessi == 0, "pagamento rifiutato: stato letto, scontrino annullato, vendita a video");
                     f.Guasto = Guasto3i.Nessuno;
                     var e2 = Vendi(s);
                     Ok(f.Annulli == 1 && e2.Stato == StatoEsito.Riuscito && f.ScontriniEmessi == 1, "vendita dopo: l'RT viene sbloccato e si emette UN solo scontrino");

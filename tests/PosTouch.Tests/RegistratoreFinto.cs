@@ -23,6 +23,8 @@ namespace PosTouch.Tests
         public Dictionary<string, int> LanciaDopo { get; } = new Dictionary<string, int>();
         public bool FooterConfermato = true;
         public bool? StatoDopoChiusura = false;
+        /// <summary>Epson: chiusura rifiutata con risposta di errore (rifiuto certo).</summary>
+        public bool ChiusuraRifiutata = false;
 
         public static (IFiscalConnector rt, RegistratoreFinto finto) Crea()
         {
@@ -43,6 +45,7 @@ namespace PosTouch.Tests
             if (nome == "LeggiTxFooterAsync")
                 return Task.FromResult(new RisultatoChiusuraRT { Confermato = FooterConfermato, NumeroDocumento = FooterConfermato ? 42 : 0, NumeroAzzeramento = 7 });
             if (nome == "StatoScontrinoDopoChiusuraAsync") return Task.FromResult(StatoDopoChiusura);
+            if (nome == "get_ChiusuraRifiutata") return ChiusuraRifiutata;
             if (tipo == typeof(Task<bool>)) return Task.FromResult(!Rifiuta.Contains(nome));
             if (tipo == typeof(Task<bool?>)) return Task.FromResult<bool?>(null);
             if (tipo == typeof(Task<string>)) return Task.FromResult("");
