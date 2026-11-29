@@ -106,7 +106,7 @@ namespace PosTouch.Tests
                 var prodotti = Enumerable.Range(1, 300).Select(i => new Prodotto
                 {
                     Id = i, Descrizione = $"ARTICOLO {i}", PrezzoCentesimi = 150 + (i % 40) * 50,
-                    RepartoFiscale = 1, AliquotaIVA = 10, CentroProduzioneId = i % 3 == 0 ? 2 : 1
+                    RepartoFiscale = 1, AliquotaIVA = 10, CentroProduzioneId = i % 3 == 0 ? 2 : 1, CentroStampa = i % 3 == 0 ? 2 : 1
                 }).ToList();
                 Prodotto Caso() => prodotti[rnd.Next(prodotti.Count)];
 
@@ -150,6 +150,7 @@ namespace PosTouch.Tests
                 sw.Stop();
                 Riga("coda svuotata (comande stampate)", Math.Max(1, inCoda), sw.Elapsed.TotalMilliseconds);
                 Thread.Sleep(500);
+                Ok(inCoda >= TAVOLI * 2, $"comande in coda dopo due giri: {inCoda}");
                 Ok(archivio.CodaDaStampare(true).Count == 0, $"tutte le {inCoda} comande uscite");
                 Ok(cucina.Ricevute + bar.Ricevute >= inCoda, $"stampanti: {cucina.Ricevute} cucina + {bar.Ricevute} bar ricevute (attese {inCoda})");
 
@@ -237,8 +238,11 @@ namespace PosTouch.Tests
                 Ok(archivio.SospesiAperti().Count == 0, "sospesi saldati");
                 Ok(!archivio.Aperti().Any(t => t.SalaId == 1 && t.Occupato), "tutti i tavoli liberati dopo l'incasso");
 
-                // seconda ondata di comande dopo gli incassi (coda già avviata)
-                Thread.Sleep(1500);
+                // comande dell'asporto (coda già avviata): devono uscire tutte
+                var sw2 = Stopwatch.StartNew();
+                while (archivio.CodaDaStampare(true).Count > 0 && sw2.Elapsed < TimeSpan.FromMinutes(3)) Thread.Sleep(100);
+                Ok(archivio.CodaDaStampare(true).Count == 0, "comande dell'asporto tutte uscite");
+                Riga($"stampe ricevute in totale: {cucina.Ricevute} cucina + {bar.Ricevute} bar ({(cucina.Byte + bar.Byte) / 1024} KB)", 1, 0);
                 long dbKb = Directory.GetFiles(dir).Sum(f => new FileInfo(f).Length) / 1024;
                 Riga($"spazio occupato dagli archivi: {dbKb} KB", 1, 0);
             }
