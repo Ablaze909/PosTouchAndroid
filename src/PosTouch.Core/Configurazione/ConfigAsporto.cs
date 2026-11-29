@@ -38,9 +38,9 @@ namespace PosTouch.Core.Configurazione
         public bool AvvisaVariazioni { get; set; } = true;
         /// <summary>Aggiunte e variazioni: false = solo le novità, true = l'ordine completo del reparto (comanda sostitutiva).</summary>
         public bool OrdineCompleto { get; set; }
-        /// <summary>Fattorini: alla chiusura di una consegna si sceglie chi la porta, l'importo resta sospeso finché non salda.</summary>
+        /// <summary>Fattorini: alla chiusura di una consegna si sceglie chi la porta (sospeso) o NON PARTE ANCORA; 🛵 AFFIDA per incassare al rientro.</summary>
         public bool UsaFattorini { get; set; }
-        /// <summary>Foglio consegna stampato da solo alla chiusura (scontrino o conto) di una consegna.</summary>
+        /// <summary>Foglio consegna stampato da solo quando la consegna parte (chiusura col fattorino o 🛵 AFFIDA).</summary>
         public bool FoglioAutomatico { get; set; } = true;
         /// <summary>Copie del foglio consegna (1-2).</summary>
         public int CopieFoglio { get; set; } = 1;

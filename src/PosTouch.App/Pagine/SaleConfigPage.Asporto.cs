@@ -98,8 +98,8 @@ namespace PosTouch.App.Pagine
                 Children =
                 {
                     Intestazione("CONSEGNE A DOMICILIO"),
-                    Spunta("Usa i fattorini (alla chiusura si sceglie chi porta la consegna, l'importo resta sospeso finché non salda)", a.UsaFattorini, x => a.UsaFattorini = x),
-                    Spunta("Stampa il foglio consegna da solo alla chiusura (scontrino o conto)", a.FoglioAutomatico, x => a.FoglioAutomatico = x),
+                    Spunta("Usa i fattorini (alla chiusura si sceglie chi porta la consegna o NON PARTE ANCORA; 🛵 AFFIDA per incassare al rientro)", a.UsaFattorini, x => a.UsaFattorini = x),
+                    Spunta("Stampa il foglio consegna da solo quando la consegna parte (chiusura col fattorino o 🛵 AFFIDA)", a.FoglioAutomatico, x => a.FoglioAutomatico = x),
                     new HorizontalStackLayout
                     {
                         Spacing = 10, Margin = new Thickness(0, 6, 0, 0),

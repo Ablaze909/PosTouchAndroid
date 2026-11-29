@@ -10,7 +10,7 @@ namespace PosTouch.App.Pagine
 {
     /// <summary>
     /// Scheda 🛵 ASPORTO della sala: ritiri a sinistra, consegne a destra, schede compatte ordinate per orario o nome.
-    /// Tocco = apre l'ordine (si aggiunge come a un tavolo), dito tenuto = cosa ha ordinato.
+    /// Tocco = apre l'ordine (si aggiunge come a un tavolo); se già pagato, menu RITIRATO/CONSEGNATA, AFFIDA, AGGIUNGI. Dito tenuto = menu dell'ordine.
     /// </summary>
     public partial class TavoliPage
     {
