@@ -153,7 +153,8 @@ namespace PosTouch.App.Pagine
             MostraAttesa(true, "⏳ Stampa foglio consegna...");
             try
             {
-                string pag = SessioneTavolo.TestoPagamento(t.FattorinoId <= 0, t.SospesoContantiCent, t.SospesoCartaCent);
+                // fattorini spenti: il programma non sa chi ha i soldi → nessuna riga (prima "GIA' PAGATO", che poteva essere falso)
+                string pag = a.UsaFattorini ? SessioneTavolo.TestoPagamento(t.FattorinoId <= 0, t.SospesoContantiCent, t.SospesoCartaCent) : "";
                 errore = await _sessione.FoglioConsegnaAsync(righe, a.CopieFoglio, pag);
             }
             catch (Exception ex) { errore = ex.Message; LogManager.Error($"Foglio consegna: {ex}"); }
