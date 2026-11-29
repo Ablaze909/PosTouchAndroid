@@ -66,7 +66,7 @@ namespace PosTouch.App.Dialoghi
             lista.Add(Sezione("RISTAMPE"));
             lista.Add(Voce(StileFinestre.IcoScontrino, null, "ULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaUltimoAsync)));
             // l'Epson non ha la ristampa del penultimo: la voce dava sempre "errore registratore"
-            if (ContestoCassa.Impostazioni.TipoCassa != PosTouch.Core.Configurazione.TipoCassaFiscale.Epson)
+            if (ContestoCassa.Impostazioni.TipoCassa != PosTouch.Core.Fiscale.TipoCassaFiscale.Epson)
                 lista.Add(Voce(StileFinestre.IcoScontrino, null, "PENULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaPenultimoAsync)));
             lista.Add(Sezione("MANUTENZIONE RT"));
             lista.Add(Voce(StileFinestre.IcoRiavvia, Ui.C("#FB8C00"), "RESET RT", "Sblocca uno scontrino rimasto aperto", async () =>
