@@ -23,6 +23,7 @@ namespace PosTouch.App.Pagine
             if (a.Orario.HasValue && ArchivioTavoli.GiornataLavorativa(a.Orario.Value) != ArchivioTavoli.GiornataLavorativa())
                 ora = $" · {a.Orario.Value:dd/MM} ORE {a.Orario.Value:HH:mm}";
             string titolo = nuovo ? $"{(a.Consegna ? "Consegna" : "Ritiro")} n° {t.Numero}{ora.ToLowerInvariant()}" : $"{(a.Consegna ? "🛵" : "🚶")} {tipo} N° {t.Numero}{ora}";
+            if (a.AggiuntaDi > 0) parti.Add("➕ AGGIUNTA a ordine già pagato: si incassano solo questi articoli");
             if (!a.Completo && string.IsNullOrWhiteSpace(a.Nome)) parti.Add("cliente e orario a fine ordine");
             else
             {
@@ -83,6 +84,7 @@ namespace PosTouch.App.Pagine
             var f = await ScegliFattorinoAsync($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{a.Nome}", conNonParte: true);
             if (f == null) return false;
             if (f.Id == NonParte) { t.EvasoOra = false; return true; }   // pagata qui, parte dopo
+            if (f.Id == 0) return true;                                  // nessun fattorino in elenco
             (t.FattorinoId, t.FattorinoNome) = (f.Id, f.Nome);
             return true;
         }
@@ -101,7 +103,8 @@ namespace PosTouch.App.Pagine
             if (fattorini.Count == 0)
             {
                 await MessaggioBox.Avviso("🛵 FATTORINI", "Non c'è nessun fattorino: in Back office → OPERATORI metti la spunta \"Fattorino\".");
-                return conNonParte ? new PosTouch.Core.Modelli.Operatore { Id = NonParte } : null;
+                // nessun fattorino in elenco: alla chiusura si chiude normalmente (uscita, senza sospeso)
+                return conNonParte ? new PosTouch.Core.Modelli.Operatore { Id = 0, Nome = "" } : null;
             }
             var voci = fattorini.Select(o => "🛵 " + o.Nome).ToList();
             // cassiere che incassa al banco una consegna che parte più tardi: niente sospeso falso

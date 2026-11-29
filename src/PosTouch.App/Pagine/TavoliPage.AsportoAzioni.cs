@@ -59,7 +59,7 @@ namespace PosTouch.App.Pagine
             if (a.ClienteId > 0) { try { c = ContestoCassa.Tavoli.LeggiCliente(a.ClienteId); } catch { c = null; } }
             var voci = new List<string> { "📋 VEDI ORDINE", c != null ? "✏️ SCHEDA CLIENTE" : "💾 SALVA COME CLIENTE", "🕒 CAMBIA CLIENTE O ORARIO" };
             // consegna da incassare al rientro: parte col fattorino senza scontrino
-            bool affida = v.Consegna && CfgAsporto.UsaFattorini;
+            bool affida = v.Consegna && CfgAsporto.UsaFattorini && a.AggiuntaDi == 0;   // l'aggiunta segue l'ordine originale
             if (affida) voci.Add(a.AffidatoId > 0 ? $"🛵 CAMBIA FATTORINO ({a.AffidatoNome.ToUpperInvariant()})" : "🛵 AFFIDA A… (incassa al rientro)");
             if (affida && a.AffidatoId > 0) voci.Add("↩ TOGLI AFFIDO (non è partita)");
             int scelta = await SceltaBox.Testi($"ORDINE N° {v.Numero}\n{v.Nome.ToUpperInvariant()}", voci, 1);
@@ -136,12 +136,15 @@ namespace PosTouch.App.Pagine
         /// <summary>Ordine pagato in anticipo e non ancora uscito: RITIRATO / CONSEGNATA, AFFIDA (foglio "GIA' PAGATO"), vedi.</summary>
         private async Task MenuPagatoAsync(VoceAsporto v)
         {
+            // un ordine pagato NON si riapre per incassare di nuovo: solo uscita, affido, aggiunta (si paga solo la differenza)
             var voci = new List<string> { v.Consegna ? "✅ CONSEGNATA" : "✅ RITIRATO" };
             bool affida = v.Consegna && CfgAsporto.UsaFattorini;
             if (affida) voci.Add(string.IsNullOrWhiteSpace(v.Fattorino) ? "🛵 AFFIDA A… (foglio GIÀ PAGATO)" : $"🛵 CAMBIA FATTORINO ({v.Fattorino.ToUpperInvariant()})");
+            voci.Add("➕ AGGIUNGI ARTICOLI (si paga solo l'aggiunta)");
             voci.Add("📋 VEDI ORDINE");
             int k = await SceltaBox.Testi($"{(v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO")} N° {v.Numero}  ·  ✓ PAGATO\n{v.Nome.ToUpperInvariant()}", voci, 1);
             if (k < 0) return;
+            if (k == voci.Count - 2) { await AggiuntaAsync(v); return; }
             if (k == 0)
             {
                 try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId); }
@@ -151,6 +154,41 @@ namespace PosTouch.App.Pagine
             }
             if (affida && k == 1) { await AffidaPagatoAsync(v); return; }
             await AnteprimaAsportoAsync(v);
+        }
+
+        /// <summary>
+        /// ➕ AGGIUNGI ARTICOLI a un ordine già pagato (il cliente richiama): si apre un'aggiunta con lo stesso numero e cliente,
+        /// in cucina vanno solo gli articoli nuovi, si incassa solo la differenza; pagata, confluisce nell'ordine originale.
+        /// </summary>
+        private async Task AggiuntaAsync(VoceAsporto v)
+        {
+            if (_apertura || v.Registro == null) return;
+            var o = v.Registro;
+            TavoloAperto gia;
+            try { gia = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Numero == o.Numero); }
+            catch (Exception ex) { await MessaggioBox.Errore("AGGIUNTA", ex.Message); return; }
+            // un'aggiunta già aperta per questo ordine: si riprende quella
+            if (gia != null && gia.Asporto?.AggiuntaDi == o.TavoloId) { await ApriAsportoAsync(o.Numero); return; }
+            if (gia != null) { await MessaggioBox.Avviso("AGGIUNTA", $"C'è già un altro ordine aperto con il N° {o.Numero}: chiudilo prima."); return; }
+            _apertura = true;
+            try
+            {
+                if (!await Navigazione.Chiudi(this)) return;
+                SessioneTavolo s;
+                try
+                {
+                    s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, o.Numero, o.Nome);
+                    s.ImpostaAsporto(new DatiAsporto
+                    {
+                        Consegna = o.Consegna, Orario = o.SenzaOrario ? null : o.Orario, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono,
+                        Completo = true, AggiuntaDi = o.TavoloId
+                    });
+                }
+                catch (Exception ex) { await MessaggioBox.Errore("AGGIUNTA", $"Impossibile aprire l'aggiunta:\n{ex.Message}"); return; }
+                PosTouch.Core.Diagnostica.LogManager.Info($"Aggiunta all'ordine pagato N° {o.Numero} (registro {o.TavoloId})");
+                await ContestoCassa.PaginaVendita.ApriTavoloAsync(s);
+            }
+            finally { _apertura = false; }
         }
 
         /// <summary>Consegna già pagata in cassa che parte: nessun sospeso, foglio con "GIA' PAGATO" (dal riepilogo dell'ordine).</summary>

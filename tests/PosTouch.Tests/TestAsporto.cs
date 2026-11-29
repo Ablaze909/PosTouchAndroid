@@ -187,6 +187,24 @@ namespace PosTouch.Tests
                 a.Salva(t6, new List<RigaScontrino>(), liberaSeVuoto: true);
                 Ok(a.SospesiAperti().Single().Conto, "sospeso chiuso col conto: segnato come conto");
 
+                // v0.31: aggiunta a un ordine pagato in anticipo → si incassa solo la differenza, confluisce nell'originale
+                var t7 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
+                t7.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "BLU", Completo = true };
+                a.SalvaAsporto(t7);
+                t7.PagatoOra = true; t7.TotaleCent = 3800; t7.EvasoOra = false; t7.RiepilogoPagato = "2 x Pizza";
+                a.Salva(t7, new List<RigaScontrino>(), liberaSeVuoto: true);
+                int registro = a.OrdiniAsporto(ora.AddHours(-3), ora.AddHours(3)).Count;
+                var ag = a.ApriTavolo(ConfigSale.SalaAsporto, t7.Numero);
+                ag.Asporto = new DatiAsporto { Consegna = true, Orario = ora, Nome = "BLU", Completo = true, AggiuntaDi = t7.Id };
+                a.SalvaAsporto(ag);
+                Uguale(registro, a.OrdiniAsporto(ora.AddHours(-3), ora.AddHours(3)).Count, "aggiunta aperta: nessun ordine in più nel registro");
+                ag.PagatoOra = true; ag.TotaleCent = 400; ag.FattorinoId = 7; ag.FattorinoNome = "MARIO"; ag.SospesoContantiCent = 400; ag.RiepilogoPagato = "1 x Bibita";
+                a.Salva(ag, new List<RigaScontrino>(), liberaSeVuoto: true);
+                var r7 = a.OrdineRegistro(t7.Id);
+                Ok(r7.TotaleCent == 4200 && r7.Riepilogo.Contains("Bibita") && r7.Evaso && r7.Fattorino == "MARIO", "aggiunta pagata: confluisce nell'ordine originale");
+                Ok(a.OrdineRegistro(ag.Id) == null, "aggiunta: nessuna riga sua nel registro");
+                Ok(a.SospesiAperti().Any(x => x.TavoloId == ag.Id && x.ContantiCent == 400), "sospeso solo della differenza");
+
                 // clienti
                 var k = new Cliente { Nome = "Esposito Mario", Telefono = "333 123 4567", Via = "Via Roma 12", Comune = "Sant'Antonio Abate", Citofono = "Esposito" };
                 a.SalvaCliente(k);

@@ -30,6 +30,11 @@ namespace PosTouch.Core.Sale
         /// Si scrive solo con <see cref="ArchivioTavoli.AffidaOrdine"/> (non con i dati della maschera). 0 = non affidata.
         /// </summary>
         public int AffidatoId { get; set; }
+        /// <summary>
+        /// ➕ AGGIUNTA a un ordine già pagato (Id dell'ordine originale nel registro): si incassano solo gli articoli nuovi,
+        /// poi l'aggiunta confluisce nell'ordine originale (totale, riepilogo, uscita). 0 = ordine normale.
+        /// </summary>
+        public long AggiuntaDi { get; set; }
         public string AffidatoNome { get; set; } = "";
 
         public string Tipo => Consegna ? "CONSEGNA" : "RITIRO";

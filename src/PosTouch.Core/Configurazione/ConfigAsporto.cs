@@ -16,9 +16,6 @@ namespace PosTouch.Core.Configurazione
         public bool Abilita { get; set; }
         /// <summary>Consegna a domicilio (spento = solo ritiro).</summary>
         public bool AbilitaConsegna { get; set; } = true;
-        /// <summary>NON USATA (il tipo si sceglie sempre con RITIRO / CONSEGNA): resta solo per leggere i file vecchi.</summary>
-        [Obsolete("Non usata: il tipo si sceglie a ogni ordine")]
-        public bool ConsegnaPredefinita { get; set; }
         /// <summary>Cliente e orario chiesti a fine ordine (alla porta) invece che all'inizio.</summary>
         public bool ClienteAFineOrdine { get; set; }
         /// <summary>Prima fascia oraria, "HH:mm".</summary>

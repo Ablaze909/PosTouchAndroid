@@ -43,7 +43,7 @@ namespace PosTouch.Core.Sale
                 ("AspConsegna", "INTEGER NOT NULL DEFAULT 0"), ("AspOrario", "TEXT DEFAULT ''"), ("AspClienteId", "INTEGER NOT NULL DEFAULT 0"),
                 ("AspTelefono", "TEXT DEFAULT ''"), ("AspIndirizzo", "TEXT DEFAULT ''"), ("AspDettagli", "TEXT DEFAULT ''"),
                 ("AspNotaCliente", "TEXT DEFAULT ''"), ("AspNota", "TEXT DEFAULT ''"), ("AspCompleto", "INTEGER NOT NULL DEFAULT 0"),
-                ("AspAffidatoId", "INTEGER NOT NULL DEFAULT 0"), ("AspAffidatoNome", "TEXT DEFAULT ''") })
+                ("AspAffidatoId", "INTEGER NOT NULL DEFAULT 0"), ("AspAffidatoNome", "TEXT DEFAULT ''"), ("AspAggiuntaDi", "INTEGER NOT NULL DEFAULT 0") })
                 AggiungiColonna(c, "TavoliAperti", col, tipo);
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS AsportoOrdini (
                                 TavoloId INTEGER PRIMARY KEY, Numero INTEGER NOT NULL, Consegna INTEGER NOT NULL,
@@ -71,14 +71,14 @@ namespace PosTouch.Core.Sale
         private static string ColonneAsporto(string t) =>
             $"IFNULL({t}.AspConsegna,0), IFNULL({t}.AspOrario,''), IFNULL({t}.AspClienteId,0), IFNULL({t}.NomeCliente,''), IFNULL({t}.AspTelefono,''), " +
             $"IFNULL({t}.AspIndirizzo,''), IFNULL({t}.AspDettagli,''), IFNULL({t}.AspNotaCliente,''), IFNULL({t}.AspNota,''), IFNULL({t}.AspCompleto,0), " +
-            $"IFNULL({t}.AspAffidatoId,0), IFNULL({t}.AspAffidatoNome,'')";
+            $"IFNULL({t}.AspAffidatoId,0), IFNULL({t}.AspAffidatoNome,''), IFNULL({t}.AspAggiuntaDi,0)";
 
         private static DatiAsporto LeggiAsporto(SqliteDataReader r, int i) => new DatiAsporto
         {
             Consegna = r.GetInt32(i) == 1, Orario = TavoloAperto.LeggiData(r.GetString(i + 1)), ClienteId = r.GetInt64(i + 2),
             Nome = r.GetString(i + 3), Telefono = r.GetString(i + 4), Indirizzo = r.GetString(i + 5), Dettagli = r.GetString(i + 6),
             NotaCliente = r.GetString(i + 7), NotaOrdine = r.GetString(i + 8), Completo = r.GetInt32(i + 9) == 1,
-            AffidatoId = r.GetInt32(i + 10), AffidatoNome = r.GetString(i + 11)
+            AffidatoId = r.GetInt32(i + 10), AffidatoNome = r.GetString(i + 11), AggiuntaDi = r.GetInt64(i + 12)
         };
 
         private static void ScriviAsporto(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
@@ -86,10 +86,13 @@ namespace PosTouch.Core.Sale
             var a = t.Asporto;
             t.NomeCliente = a.Nome ?? "";
             Esegui(c, tx, @"UPDATE TavoliAperti SET NomeCliente=$nome, AspConsegna=$cons, AspOrario=$ora, AspClienteId=$cli, AspTelefono=$tel,
-                                   AspIndirizzo=$ind, AspDettagli=$det, AspNotaCliente=$nc, AspNota=$no, AspCompleto=$comp WHERE Id=$t",
+                                   AspIndirizzo=$ind, AspDettagli=$det, AspNotaCliente=$nc, AspNota=$no, AspCompleto=$comp, AspAggiuntaDi=$agg WHERE Id=$t",
+                   ("$agg", a.AggiuntaDi),
                    ("$nome", a.Nome ?? ""), ("$cons", a.Consegna ? 1 : 0), ("$ora", TavoloAperto.ScriviData(a.Orario)), ("$cli", a.ClienteId),
                    ("$tel", a.Telefono ?? ""), ("$ind", a.Indirizzo ?? ""), ("$det", a.Dettagli ?? ""), ("$nc", a.NotaCliente ?? ""),
                    ("$no", a.NotaOrdine ?? ""), ("$comp", a.Completo ? 1 : 0), ("$t", t.Id));
+            // un'aggiunta non è un ordine nuovo: niente seconda riga nel registro (né un posto in più nella fascia)
+            if (a.AggiuntaDi > 0) return;
             if (a.Orario.HasValue)
                 Esegui(c, tx, @"INSERT INTO AsportoOrdini (TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono)
                                 VALUES ($t, $n, $cons, $ora, $nome, $ind, $tel)
@@ -102,6 +105,7 @@ namespace PosTouch.Core.Sale
         /// <summary>Ordine chiuso: se pagato resta nel registro (con il riepilogo), se annullato sparisce.</summary>
         private static void ChiudiRegistroAsporto(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
         {
+            if (t.Asporto?.AggiuntaDi > 0) { ChiudiAggiunta(c, tx, t); return; }
             if (t.PagatoOra)
             {
                 // pagato prima di dare l'orario (cliente a fine ordine e incasso diretto): resta con l'ora del pagamento
@@ -123,6 +127,26 @@ namespace PosTouch.Core.Sale
                 RegistraSospeso(c, tx, t, OperatoreAdesso());
             }
             else Esegui(c, tx, "DELETE FROM AsportoOrdini WHERE TavoloId=$t", ("$t", t.Id));
+        }
+
+        /// <summary>
+        /// Aggiunta pagata: confluisce nell'ordine originale (totale, riepilogo, uscita e fattorino). Il sospeso, se il fattorino
+        /// la porta adesso, è solo della differenza (sul suo Id: il barcode del foglio dell'aggiunta lo salda). Annullata: sparisce.
+        /// </summary>
+        private static void ChiudiAggiunta(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)
+        {
+            if (!t.PagatoOra) return;
+            bool daFattorino = t.FattorinoId > 0 && t.Asporto.Consegna;
+            Esegui(c, tx, @"UPDATE AsportoOrdini SET TotaleCent = TotaleCent + $tot,
+                                   Riepilogo = CASE WHEN Riepilogo = '' THEN $rie ELSE Riepilogo || char(10) || $rie END,
+                                   Evaso = $ev,
+                                   FattorinoId = CASE WHEN $f > 0 THEN $f ELSE FattorinoId END,
+                                   Fattorino = CASE WHEN $f > 0 THEN $fn ELSE Fattorino END,
+                                   DaFattorino = CASE WHEN $df = 1 THEN 1 ELSE DaFattorino END
+                            WHERE TavoloId = $o",
+                   ("$tot", t.TotaleCent), ("$rie", "+ " + (t.RiepilogoPagato ?? "").Replace("\n", "\n+ ")), ("$ev", t.EvasoOra || daFattorino ? 1 : 0),
+                   ("$f", daFattorino ? t.FattorinoId : 0), ("$fn", t.FattorinoNome ?? ""), ("$df", daFattorino ? 1 : 0), ("$o", t.Asporto.AggiuntaDi));
+            RegistraSospeso(c, tx, t, OperatoreAdesso());
         }
 
         private static void ScriviAsportoRegistro(SqliteConnection c, SqliteTransaction tx, TavoloAperto t)

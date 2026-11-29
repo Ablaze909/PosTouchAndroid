@@ -171,8 +171,20 @@ namespace PosTouch.Core.Sale
             var pre = imp.StampantePreconti(Tavolo.SalaId);
             if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
             int tot = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
+            // aggiunta a un ordine già pagato: sul foglio anche quello che c'era già (pagato), il totale e "INCASSARE" sono dell'aggiunta
+            List<string> giaPagato = null;
+            if (Tavolo.Asporto?.AggiuntaDi > 0)
+            {
+                var orig = _archivio.OrdineRegistro(Tavolo.Asporto.AggiuntaDi);
+                if (orig != null)
+                {
+                    giaPagato = new List<string> { $"GIA' PAGATO (euro {orig.TotaleCent / 100m:F2}):" };
+                    giaPagato.AddRange((orig.Riepilogo ?? "").Split('\n').Where(x => x.Trim().Length > 0).Select(x => "  " + x.Trim()));
+                    giaPagato.Add("AGGIUNTA:");
+                }
+            }
             var una = LayoutConsegna.Crea(imp.IntestazioneConto1, Tavolo.Numero, Tavolo.Asporto, righe, fattorino ?? Tavolo.FattorinoNome, Tavolo.Id, DateTime.Now,
-                                          pagamento ?? TestoPagamento(false, tot, 0));
+                                          pagamento ?? TestoPagamento(false, tot, 0), giaPagato);
             var tutte = new List<byte>();
             for (int i = 0; i < Math.Clamp(copie, 1, 2); i++) tutte.AddRange(Finitura.Applica(una, pre, imp.Sale.CicalinoComande));
             string errore = await AccessoStampanti.InviaAsync(pre.IP, pre.Porta, tutte.ToArray(), TimeSpan.FromSeconds(10), pre.ControlloStato);

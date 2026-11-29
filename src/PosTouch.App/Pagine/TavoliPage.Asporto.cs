@@ -157,7 +157,8 @@ namespace PosTouch.App.Pagine
                 {
                     TavoloId = t.Id, Numero = t.Numero, Consegna = a.Consegna, Orario = a.Orario,
                     Nome = string.IsNullOrWhiteSpace(a.Nome) ? "(cliente da inserire)" : a.Nome,
-                    Sotto = a.Consegna ? (string.IsNullOrWhiteSpace(a.Indirizzo) ? "indirizzo da inserire" : a.Indirizzo) : a.Telefono,
+                    Sotto = a.AggiuntaDi > 0 ? "➕ AGGIUNTA (il resto è già pagato)"
+                          : a.Consegna ? (string.IsNullOrWhiteSpace(a.Indirizzo) ? "indirizzo da inserire" : a.Indirizzo) : a.Telefono,
                     TotaleCent = t.TotaleCent, DaComandare = t.DaComandare || t.StorniDaInviare, Preconto = t.Preconto,
                     ErroreStampa = errori.Contains($"{ConfigSale.SalaAsporto}:{t.Numero}"), Tavolo = t, Fattorino = a.AffidatoNome ?? ""
                 });
