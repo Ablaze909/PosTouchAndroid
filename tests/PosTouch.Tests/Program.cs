@@ -23,5 +23,9 @@ if (Environment.GetEnvironmentVariable("POSTOUCH_TEST_DB") != "0")
     Verifica.Esegui("Driver Epson contro stampante finta (guasti)", TestFintoEpson.Esegui);
 }
 
+// test di carico (serata piena simulata): solo su richiesta, flusso "Test di carico" su GitHub
+if (Environment.GetEnvironmentVariable("POSTOUCH_CARICO") == "1")
+    Verifica.Esegui("Carico: serata piena con asporto", TestCarico.Esegui);
+
 Console.WriteLine($"\n{Verifica.Totale - Verifica.Errori}/{Verifica.Totale} controlli superati, {Verifica.Errori} errori");
 return Verifica.Errori == 0 ? 0 : 1;

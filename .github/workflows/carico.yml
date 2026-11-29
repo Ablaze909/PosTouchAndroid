@@ -1,0 +1,23 @@
+# Test di carico: una serata piena simulata (tavoli, comande, asporto, incassi) sugli archivi veri.
+# Parte con un push sul ramo "carico" o a mano dalla scheda Actions. Non produce l'APK.
+name: Test di carico
+
+on:
+  push:
+    branches: [ carico ]
+  workflow_dispatch:
+
+jobs:
+  carico:
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      POSTOUCH_CARICO: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Serata piena simulata
+        run: dotnet run --project tests/PosTouch.Tests/PosTouch.Tests.csproj -c Release
