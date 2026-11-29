@@ -34,6 +34,21 @@ namespace PosTouch.App.Servizi
         }
 
         /// <summary>
+        /// 🧪 AZZERA DATI DI PROVA: tavoli, conti, asporto, clienti, sospesi, vendite, turni e movimenti, progressivi.
+        /// Prima una copia dei tre archivi in "copie_azzera/&lt;data ora&gt;". Restano catalogo, operatori, impostazioni, stampanti.
+        /// Restituisce la cartella della copia.
+        /// </summary>
+        public static Task<string> AzzeraDatiProvaAsync() => Task.Run(() =>
+        {
+            string copia = Path.Combine(ContestoCassa.CartellaDati, "copie_azzera", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            LogManager.Warning("🧪 AZZERA DATI DI PROVA richiesto");
+            ContestoCassa.Tavoli.AzzeraDatiProva(copia);
+            ContestoCassa.Vendite.AzzeraDatiProva(copia);
+            ContestoCassa.Operatori.Archivio.AzzeraDatiProva(copia);
+            return copia;
+        });
+
+        /// <summary>
         /// 🧪 Dati di prova: catalogo d'esempio dentro l'app (catalogo_prova.db) e sale, coperti, portate e uscite adatti.
         /// Stampanti e impostazioni fiscali restano quelle impostate. Restituisce il numero di articoli.
         /// </summary>

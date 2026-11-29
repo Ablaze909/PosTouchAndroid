@@ -164,6 +164,47 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>🧪 Dati di prova (vedi <see cref="ManutenzioneDati.CaricaDatiProvaAsync"/>).</summary>
+        private bool _azzeraInCorso;
+
+        /// <summary>🧪 Svuota tutti i movimenti per ricominciare le prove; poi l'app si chiude (nessun dato vecchio resta in memoria).</summary>
+        private async void OnAzzeraDatiProva(object sender, EventArgs e)
+        {
+            if (_azzeraInCorso) return;
+            _azzeraInCorso = true;
+            try
+            {
+                if (!await Accesso.VerificaAsync(Permesso.BackOffice, "AZZERA DATI DI PROVA")) return;
+                if (!ContestoCassa.Carrello.Vuoto) { await MessaggioBox.Avviso("AZZERA DATI DI PROVA", "Al banco c'è uno scontrino aperto: chiudilo o annullalo prima."); return; }
+                if (!await MessaggioBox.Conferma("🧪 AZZERA DATI DI PROVA",
+                        "Vengono CANCELLATI:\n• tavoli e conti aperti, storni, stampe in coda\n• tutti gli asporto e i clienti\n• sospesi dei fattorini\n" +
+                        "• vendite, movimenti di cassa e incassi operatori\n• tutti i progressivi (ripartono da 1)\n\n" +
+                        "Restano: articoli, operatori, stampanti e impostazioni.\nIl registratore fiscale NON viene toccato.\n\n" +
+                        "Prima viene salvata una copia. Poi l'app si chiude: riaprila.\n\nContinuare?"))
+                    return;
+                string scritto = await TestoBox.Chiedi("Scrivi AZZERA per confermare", "", 10);
+                if (!string.Equals(scritto?.Trim(), "AZZERA", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (scritto != null) await MessaggioBox.Avviso("AZZERA DATI DI PROVA", "Parola non corretta: non è stato cancellato nulla.");
+                    return;
+                }
+                string copia;
+                try { copia = await ManutenzioneDati.AzzeraDatiProvaAsync(); }
+                catch (Exception ex)
+                {
+                    LogManager.Error($"Azzera dati di prova: {ex}");
+                    await MessaggioBox.Errore("AZZERA DATI DI PROVA", $"Azzeramento NON completato:\n{ex.Message}\n\nRiapri l'app e controlla i dati.");
+                    return;
+                }
+                await MessaggioBox.Successo("🧪 DATI AZZERATI", $"Fatto. Copia salvata in:\n{Path.GetFileName(copia)}\n\nOra l'app si chiude: riaprila.");
+#if ANDROID
+                Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+#else
+                Application.Current?.Quit();
+#endif
+            }
+            finally { _azzeraInCorso = false; }
+        }
+
         private async void OnDatiProva(object sender, EventArgs e)
         {
             if (!await Accesso.VerificaAsync(Permesso.BackOffice, "DATI DI PROVA")) return;

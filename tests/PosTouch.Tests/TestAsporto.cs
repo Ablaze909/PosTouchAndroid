@@ -240,6 +240,13 @@ namespace PosTouch.Tests
                 var dati = new DatiAsporto();
                 dati.DaCliente(a.LeggiCliente(k.Id));
                 Ok(dati.Indirizzo == "Via Roma 12, Sant'Antonio Abate" && dati.Dettagli.Contains("citofono"), "dati dell'ordine presi dalla scheda");
+
+                // 🧪 AZZERA DATI DI PROVA: copia prima, poi tutto vuoto e numerazione da 1
+                string copia = Path.Combine(dir, "copia");
+                a.AzzeraDatiProva(copia);
+                Ok(File.Exists(Path.Combine(copia, "tavoli.db")), "azzera: copia salvata prima");
+                Ok(!a.Aperti().Any() && !a.OrdiniDaEvadere().Any() && a.SospesiAperti().Count == 0 && !a.CercaClienti("ROSSI").Any(), "azzera: tavoli, asporto, sospesi e clienti vuoti");
+                Uguale(1, a.ProssimoNumeroAsporto(), "azzera: l'asporto riparte da 1");
             }
             finally
             {
