@@ -20,8 +20,8 @@ namespace PosTouch.App.Pagine
             {
                 Children =
                 {
-                    Spunta("Abilita sale e tavoli (tasto 🍽️ SALE in vendita)", _c.AbilitaSale, x => _c.AbilitaSale = x),
-                    Spunta("Abilita conti clienti sospesi (scheda 👤 CONTI, con il nome del cliente)", _c.AbilitaContiClienti, x => _c.AbilitaContiClienti = x),
+                    Spunta("Abilita sale e tavoli (in vendita 🚪 porta alle sale)", _c.AbilitaSale, x => _c.AbilitaSale = x),
+                    Spunta("Abilita conti clienti sospesi (scheda CONTI in sala, con il nome del cliente)", _c.AbilitaContiClienti, x => _c.AbilitaContiClienti = x),
                     new HorizontalStackLayout
                     {
                         Spacing = 10, Margin = new Thickness(34, 0, 0, 6),

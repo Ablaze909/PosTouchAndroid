@@ -16,7 +16,7 @@ namespace PosTouch.Core.Configurazione
         public TipoCassaFiscale TipoCassa { get; set; } = TipoCassaFiscale.RT3i;
         public string IP_RT { get; set; } = "192.168.1.100";
         public int Porta_RT { get; set; } = 1723;
-        /// <summary>Apri cassetto dopo ogni vendita.</summary>
+        /// <summary>Apri cassetto dopo ogni scontrino (non col CONTO).</summary>
         public bool ApriCassetto { get; set; } = false;
         /// <summary>Numero operatore selezionato sull'RT a inizio scontrino.</summary>
         public int OperatoreRT { get; set; } = 1;

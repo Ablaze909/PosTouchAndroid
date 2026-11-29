@@ -173,7 +173,10 @@ namespace PosTouch.App
         /// <summary>Tasti da tastiere fisiche (lettore barcode) inviati al LettoreBarcode quando la vendita è aperta.</summary>
         public override bool DispatchKeyEvent(KeyEvent e)
         {
-            if (e != null && LettoreBarcode.Attivo && e.Device != null && !e.Device.IsVirtual)
+            // finestra aperta sopra la vendita (es. nome cliente): i tasti vanno al campo, non al lettore
+            bool dialogo = false;
+            try { dialogo = ContestoCassa.PaginaVenditaAperta?.HaLivelli == true; } catch { }
+            if (e != null && !dialogo && LettoreBarcode.Attivo && e.Device != null && !e.Device.IsVirtual)
             {
                 bool invio = e.KeyCode == Keycode.Enter || e.KeyCode == Keycode.NumpadEnter;
                 if (e.Action == KeyEventActions.Down)

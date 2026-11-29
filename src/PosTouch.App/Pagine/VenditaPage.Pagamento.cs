@@ -122,8 +122,11 @@ namespace PosTouch.App.Pagine
                 // Conto stampato: al tavolo si chiude SUBITO (comande e liberazione) prima di qualsiasi messaggio
                 ImpostaSospeso(null, righe);   // consegna col fattorino: il conto va nei suoi sospesi (contanti)
                 var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
-                if (!_chiusuraFallita) await FoglioAutomaticoAsync(righe);
-                await InviaComandaBancoAsync(righe, eliminacode);   // prima di svuotare, come per lo scontrino
+                // salvato senza stampa: la PRECONTI è ferma, il foglio darebbe un secondo errore dopo 10 s
+                if (!_chiusuraFallita && esito.Titolo != "CONTO SALVATO") await FoglioAutomaticoAsync(righe);
+                else if (esito.Titolo == "CONTO SALVATO" && _sessione?.IsAsporto == true && _sessione.Tavolo.FattorinoId > 0)
+                    await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", $"Foglio consegna NON stampato (stampante ferma).\nAl rientro salda in SOSPESI con il numero N° {_sessione.Tavolo.Numero}.");
+                await InviaComandaBancoAsync(righe, eliminacode, esito.Titolo == "CONTO SALVATO");   // prima di svuotare, come per lo scontrino
                 SvuotaScontrino();
                 if (esito.Stato == PosTouch.Core.Conti.StatoConto.StampatoSenzaArchivio)
                     await MessaggioBox.Errore(esito.Titolo, esito.Messaggio);
@@ -257,7 +260,7 @@ namespace PosTouch.App.Pagine
                     return; // scontrino intatto: l'operatore può riprovare
                 }
                 // scontrino CERTAMENTE non uscito: riprova subito, salva senza scontrino (come il PC) o lascia a video
-                var scelta = await NonEmessoBox.Chiedi("SCONTRINO NON EMESSO",
+                var scelta = await NonEmessoBox.Chiedi(string.IsNullOrWhiteSpace(esito.Titolo) ? "SCONTRINO NON EMESSO" : esito.Titolo,
                     esito.Messaggio + "\n\nSistema la stampante (carta, coperchio, rete) e premi RIPROVA.",
                     "💾 SALVA SENZA SCONTRINO");
                 if (scelta == SceltaNonEmesso.Riprova) { await EseguiVenditaInternaAsync(pagamento, restoCent); return; }
@@ -273,13 +276,7 @@ namespace PosTouch.App.Pagine
                     return; // non salvata: resta a video
                 }
                 // il cassetto si apre tramite il registratore, che di solito qui non risponde: se non si apre lo si dice
-                if (Cfg.ApriCassetto && pagamento.Metodo != PosTouch.Core.Modelli.MetodiPagamento.Carta)
-                {
-                    bool aperto = false;
-                    try { aperto = (await Task.Run(() => ContestoCassa.FunzioniCassa.ApriCassettoAsync())).Ok; }
-                    catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto (senza scontrino): {ex.Message}"); }
-                    if (!aperto) await MessaggioBox.Avviso("CASSETTO", "Il cassetto non si è aperto (registratore non raggiungibile): aprilo con la chiave.");
-                }
+                await ApriCassettoConAvvisoAsync(pagamento);
             }
             if (esito.Stato == StatoEsito.Incerto)
             {
@@ -292,13 +289,9 @@ namespace PosTouch.App.Pagine
                     return;
                 }
                 esito = ContestoCassa.ServizioVendita.ConfermaScontrinoUscito(esito);
-                // confermato a mano: il cassetto non era stato aperto (succede solo a chiusura riuscita)
-                if (Cfg.ApriCassetto && pagamento.Metodo != PosTouch.Core.Modelli.MetodiPagamento.Carta)
-                    _ = Task.Run(async () =>
-                    {
-                        try { await ContestoCassa.FunzioniCassa.ApriCassettoAsync(); }
-                        catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto dopo conferma manuale: {ex.Message}"); }
-                    });
+                // confermato a mano: il cassetto non era stato aperto (succede solo a chiusura riuscita); senza aspettare,
+                // il tavolo si chiude subito; se non si apre arriva l'avviso
+                _ = ApriCassettoConAvvisoAsync(pagamento);
             }
 
             // al tavolo si chiude SUBITO (comande e liberazione): se l'app viene chiusa sul messaggio del resto non si perde nulla
@@ -306,7 +299,7 @@ namespace PosTouch.App.Pagine
             var esitoTavolo = await ChiudiTavoloPagatoAsync(righe);
             if (!_chiusuraFallita) await FoglioAutomaticoAsync(righe);
             // comanda da banco accodata subito dopo lo scontrino (prima di svuotare): se l'app si chiude non si perde
-            await InviaComandaBancoAsync(righe, eliminacode);
+            await InviaComandaBancoAsync(righe, eliminacode, esito.SenzaScontrino);
             SvuotaScontrino();
             // al banco il riquadro col timer; al tavolo si torna in sala, quindi resta solo la finestra RESTO (prima uscivano entrambi)
             bool alTavolo = _sessione != null;
@@ -338,12 +331,26 @@ namespace PosTouch.App.Pagine
             }
         }
 
+        /// <summary>
+        /// Cassetto aperto a mano dal programma (senza scontrino, o scontrino confermato dopo "verificare"): se l'RT
+        /// non risponde lo si dice, invece di lasciare l'operatore davanti al cassetto chiuso.
+        /// </summary>
+        private async Task ApriCassettoConAvvisoAsync(Pagamento pagamento)
+        {
+            if (!Cfg.ApriCassetto || pagamento.Metodo == PosTouch.Core.Modelli.MetodiPagamento.Carta) return;
+            bool aperto = false;
+            try { aperto = (await Task.Run(() => ContestoCassa.FunzioniCassa.ApriCassettoAsync())).Ok; }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Cassetto: {ex.Message}"); }
+            if (!aperto) await MessaggioBox.Avviso("CASSETTO", "Il cassetto non si è aperto (registratore non raggiungibile): aprilo con la chiave.");
+        }
+
         /// <summary>Documento al banco uscito: accoda la comanda con l'eliminacode (avvisa se un'uscita non ha stampante).</summary>
-        private static async Task InviaComandaBancoAsync(List<RigaScontrino> righe, int eliminacode)
+        private static async Task InviaComandaBancoAsync(List<RigaScontrino> righe, int eliminacode, bool senzaDocumento = false)
         {
             if (eliminacode <= 0) return;
             List<string> avvisi;
-            try { avvisi = await Task.Run(() => ContestoCassa.ComandaBanco.Invia(righe, eliminacode)); }
+            bool forza = senzaDocumento && ContestoCassa.ComandaBanco.InAppendice;   // il numero non è uscito in appendice
+            try { avvisi = await Task.Run(() => ContestoCassa.ComandaBanco.Invia(righe, eliminacode, forza)); }
             catch (Exception ex)
             {
                 // lo scontrino è già uscito: un errore qui non deve fermare la chiusura della vendita
@@ -352,7 +359,8 @@ namespace PosTouch.App.Pagine
                 return;
             }
             if (avvisi.Count > 0)
-                await MessaggioBox.Avviso("⚠️ COMANDA BANCO", string.Join("\n\n", avvisi) + "\n\nImposta le stampanti in IMPOSTAZIONI → 🖨️ STAMPE.");
+                await MessaggioBox.Avviso("⚠️ COMANDA BANCO", string.Join("\n\n", avvisi) + "\n\nImposta le stampanti in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.");
+            if (forza) await MessaggioBox.Info("NUMERO CLIENTE", $"Documento non stampato: comunica al cliente il suo numero\n\nN° {eliminacode:D3}");
         }
 
         /// <summary>RESTO arancione nel riquadro del totale: resta finché non si batte l'articolo dopo (o si cambia posto).</summary>

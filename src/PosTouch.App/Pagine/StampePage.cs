@@ -192,7 +192,7 @@ namespace PosTouch.App.Pagine
                                      "(in appendice allo scontrino e al conto, oppure solo sul ticket se attivi l'opzione qui sotto). Le stampanti sono quelle della pagina Banco.", 13, "#B0BEC5"));
                 _destra.Add(Interruttore("Eliminacode su ticket (stampante Preconti)", _c.TicketEliminacodeSuTermica, v => { _c.TicketEliminacodeSuTermica = v; Disegna(); }));
                 if (!Sale.AbilitaComande)
-                    _destra.Add(Ui.Testo("⚠️ Le comande sono spente in SALE E COMANDE → OPZIONI.", 13, "#FFB74D"));
+                    _destra.Add(Ui.Testo("⚠️ Le comande sono spente in SALE E TAVOLI → ⚙️ OPZIONI COMANDE.", 13, "#FFB74D"));
             }
 
             var ip = Ui.Tasto($"Gestione porte TCP/IP  ({_c.IndirizziIP.Count})", "#455A64", "#ECEFF1", 17, 4, async (s, e) =>

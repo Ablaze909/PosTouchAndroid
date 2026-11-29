@@ -190,6 +190,7 @@ namespace PosTouch.App.Servizi
             if (r.SenzaScontrino > 0) s += $"\n⚠️ Di cui SENZA SCONTRINO (da regolarizzare): {r.SenzaScontrino}   {E(r.SenzaScontrinoCent)}";
             if (r.Conti > 0) s += $"\nConti non fiscali (contanti): {r.Conti}   {E(r.TotaleContiCent)}";
             if (r.ContiNonStampati > 0) s += $"\n  di cui NON stampati: {r.ContiNonStampati}   {E(r.ContiNonStampatiCent)}";
+            if (r.SospesiNonLetti) s += "\n⚠️ Sospesi dei fattorini NON letti: i contanti attesi non li considerano.";
             if (r.SospesiContantiCent != 0)
                 s += r.SospesiContantiCent > 0 ? $"\nContanti ancora dai fattorini (non in cassa): − {E(r.SospesiContantiCent)}"
                                                : $"\nContanti saldati dai fattorini (consegne di prima): + {E(-r.SospesiContantiCent)}";
@@ -201,11 +202,13 @@ namespace PosTouch.App.Servizi
                 if (r.PrelieviCent > 0) s += $"\nPrelievi: − {E(r.PrelieviCent)}";
                 s += $"\nContanti attesi nel cassetto: {E(r.ContantiAttesiCent)}";
             }
+            else s += $"\n\nContanti attesi: {E(r.ContantiAttesiCent)}";   // come sulla stampa
             if (t.ContantiContatiCent is int c)
             {
                 int d = r.DifferenzaCent ?? 0;
                 s += $"\n\nContati: {E(c)}   " + (d == 0 ? "cassa in pari" : d > 0 ? $"ECCEDENZA {E(d)}" : $"AMMANCO {E(-d)}");
             }
+            else if (t.Chiusura != null) s += "\n\nContanti non contati";   // come sulla stampa
             if (t.FondoLasciatoCent is int fl)
                 s += $"\nFondo lasciato: {E(fl)}" + (r.DaVersareCent is int dv ? $"   da togliere: {E(dv)}" : "");
             var sospesi = RigheSospesi();

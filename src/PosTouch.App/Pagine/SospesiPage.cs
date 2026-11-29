@@ -49,7 +49,16 @@ namespace PosTouch.App.Pagine
                 Placeholder = "▮▮ Leggi il barcode del foglio consegna (o scrivi il numero della consegna) e premi Invio",
                 FontSize = 17, BackgroundColor = Colors.Transparent, IsTextPredictionEnabled = false, IsSpellCheckEnabled = false, ReturnType = ReturnType.Search
             };
-            _codice.Completed += async (s, e) => await CodiceLettoAsync();
+            _codice.Completed += async (s, e) =>
+            {
+                try { await CodiceLettoAsync(); }
+                catch (Exception ex)
+                {
+                    PosTouch.Core.Diagnostica.LogManager.Error($"Sospesi, codice letto: {ex}");
+                    await MessaggioBox.Errore("SOSPESI", $"Archivio non leggibile in questo momento:\n{ex.Message}\n\nRileggi il codice tra poco.");
+                    RimettiFuoco();
+                }
+            };
             var barra = Ui.Riquadro(_codice, "#FFFFFF", 10, new Thickness(12, 0), "#1E88E5", 2);
             barra.Margin = new Thickness(14, 12, 14, 4);
 
@@ -126,7 +135,8 @@ namespace PosTouch.App.Pagine
                 BackgroundColor = Ui.C(TavoliPage.ColoreConsegna), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 8 }, HeightRequest = 38,
                 Content = new Label { Text = c.Numero.ToString(), FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
             }, 0, 0);
-            g.Add(new Label { Text = c.Data.Date == DateTime.Today ? c.Data.ToString("HH:mm") : c.Data.ToString("dd/MM\nHH:mm"), FontSize = c.Data.Date == DateTime.Today ? 15 : 12, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
+            bool oggi = ArchivioTavoli.GiornataLavorativa(c.Data) == ArchivioTavoli.GiornataLavorativa();   // alle 00:30 le consegne delle 23 sono "di oggi"
+            g.Add(new Label { Text = oggi ? c.Data.ToString("HH:mm") : c.Data.ToString("dd/MM\nHH:mm"), FontSize = oggi ? 15 : 12, TextColor = Ui.C("#607D8B"), VerticalOptions = LayoutOptions.Center }, 1, 0);
             var testi = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center };
             testi.Add(new Label { Text = (c.Cliente ?? "").ToUpperInvariant(), FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), LineBreakMode = LineBreakMode.TailTruncation });
             if (!string.IsNullOrWhiteSpace(c.Indirizzo)) testi.Add(new Label { Text = c.Indirizzo, FontSize = 12, TextColor = Ui.C("#607D8B"), LineBreakMode = LineBreakMode.TailTruncation });
@@ -176,12 +186,16 @@ namespace PosTouch.App.Pagine
             {
                 // stesso numero in giorni diversi (dopo la Z si riparte da 1): si sceglie quale
                 var stessi = aperti.Where(s => s.Numero == numero).OrderByDescending(s => s.Data).ToList();
-                if (stessi.Count == 1) trovato = stessi[0];
-                else if (stessi.Count > 1)
+                // anche un ordine di oggi ancora aperto con lo stesso numero (prima vinceva il sospeso di ieri senza chiedere)
+                var apertoStesso = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Numero == numero);
+                if (stessi.Count == 1 && apertoStesso == null) trovato = stessi[0];
+                else if (stessi.Count > 0)
                 {
-                    int k = await SceltaBox.Testi($"🛵 CONSEGNE N° {numero}: quale?", stessi.Select(x => $"{x.Data:dd/MM HH:mm}  {(x.Cliente ?? "").ToUpperInvariant()}  {E(x.TotaleCent)}").ToList(), 1);
+                    var voci = stessi.Select(x => $"{x.Data:dd/MM HH:mm}  {(x.Cliente ?? "").ToUpperInvariant()}  {E(x.TotaleCent)}").ToList();
+                    if (apertoStesso != null) voci.Add($"ORDINE APERTO (da incassare)  {(apertoStesso.NomeCliente ?? "").ToUpperInvariant()}");
+                    int k = await SceltaBox.Testi($"🛵 N° {numero}: quale?", voci, 1);
                     if (k < 0) { RimettiFuoco(); return; }
-                    trovato = stessi[k];
+                    if (k < stessi.Count) trovato = stessi[k];
                 }
             }
             if (trovato != null)

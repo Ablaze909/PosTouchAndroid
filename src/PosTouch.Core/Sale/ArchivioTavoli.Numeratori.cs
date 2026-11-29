@@ -17,7 +17,7 @@ namespace PosTouch.Core.Sale
         /// </summary>
         public static string GiornataLavorativa(DateTime? quando = null) => (quando ?? DateTime.Now).AddMinutes(-MinutiFineGiornata).ToString("yyyy-MM-dd");
 
-        /// <summary>Fine della giornata lavorativa in minuti dalla mezzanotte (Impostazioni → Sale, predefinito 05:00).</summary>
+        /// <summary>Fine della giornata lavorativa in minuti dalla mezzanotte (SALE E TAVOLI → scheda 🛵 ASPORTO, vale per tutta la cassa; predefinito 05:00).</summary>
         public static int MinutiFineGiornata { get; set; } = 5 * 60;
 
         /// <summary>Progressivo comande, ricomincia da 1 a ogni giornata lavorativa o dopo la chiusura fiscale.</summary>

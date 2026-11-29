@@ -183,7 +183,9 @@ namespace PosTouch.Core.Dati
                     throw new ArgumentException("Questo PIN è già usato da un altro operatore: il PIN deve identificare una sola persona.");
                 // deve restare almeno un amministratore attivo, altrimenti nessuno può più gestire gli operatori
                 bool restaAdmin = tutti.Any(x => x.op.Id != o.Id && x.op.Amministratore && x.op.Attivo) || (o.Amministratore && o.Attivo);
-                if (!restaAdmin && !senzaTurni) throw new ArgumentException("Deve restare almeno un amministratore attivo.");
+                // stessa regola di Elimina anche a turni spenti: se c'era un amministratore, ne resta uno
+                bool ceraAdmin = tutti.Any(x => x.op.Amministratore && x.op.Attivo);
+                if (!restaAdmin && (!senzaTurni || ceraAdmin)) throw new ArgumentException("Deve restare almeno un amministratore attivo.");
                 // disattivato con un turno non chiuso: nessuno lo potrebbe più chiudere tranne un amministratore (cassa ferma)
                 var primaAttivo = tutti.FirstOrDefault(x => x.op.Id == o.Id).op;
                 if (o.Id != 0 && primaAttivo?.Attivo == true && !o.Attivo)
@@ -221,6 +223,10 @@ namespace PosTouch.Core.Dati
                     cmd.Parameters.AddWithValue("$h", hash);
                     cmd.Parameters.AddWithValue("$s", sale);
                 }
+                else if (prima != null && !prima.Attivo && o.Attivo && pinFacoltativo && !o.Amministratore)
+                    // riattivato a turni spenti senza PIN nuovo: il vecchio PIN può essere già di un altro → si toglie
+                    // (prima, riaccesi i turni, entrambi restavano fuori); gliene va dato uno nuovo per entrare
+                    cmd.CommandText = "UPDATE Operatori SET Nome=$n, PinHash='', PinSale='', Amministratore=$a, Attivo=$att, Permessi=$p WHERE Id=$id; SELECT $id;";
                 else
                     cmd.CommandText = "UPDATE Operatori SET Nome=$n, Amministratore=$a, Attivo=$att, Permessi=$p WHERE Id=$id; SELECT $id;";
                 cmd.Parameters.AddWithValue("$n", nome);
@@ -282,7 +288,7 @@ namespace PosTouch.Core.Dati
                 var permessi = new HashSet<Permesso>();
                 foreach (var p in r.GetString(6).Split(',', StringSplitOptions.RemoveEmptyEntries))
                     if (Enum.TryParse(p.Trim(), out Permesso pp)) permessi.Add(pp);   // permessi sconosciuti (versioni future) ignorati
-                l.Add((new Operatore { Id = r.GetInt32(0), Nome = r.GetString(1), Amministratore = r.GetInt32(4) == 1, Attivo = r.GetInt32(5) == 1, Permessi = permessi },
+                l.Add((new Operatore { Id = r.GetInt32(0), Nome = r.GetString(1), Amministratore = r.GetInt32(4) == 1, Attivo = r.GetInt32(5) == 1, Permessi = permessi, HaPin = !string.IsNullOrEmpty(r.GetString(2)) },
                        r.GetString(2), r.GetString(3)));
             }
             return l;

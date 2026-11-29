@@ -15,7 +15,11 @@ namespace PosTouch.App.Dialoghi
             var titolo = new Label { Text = "🖨️ CODA STAMPA COMANDE", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#37474F"), HorizontalOptions = LayoutOptions.Center };
             var azioni = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 10 };
             azioni.Add(Ui.Tasto("🔄 RIPROVA TUTTE", "#1976D2", altezza: 56, clic: async (s, e) => { if (await ProvaAsync(() => ContestoCassa.Spooler.RiprovaTutto())) Chiudi(true); }), 0, 0);
-            azioni.Add(Ui.Tasto("🔀 FORZA DEVIAZIONE", "#6A1B9A", altezza: 56, clic: async (s, e) => { await ForzaDeviazioneAsync(); Carica(); }), 1, 0);
+            azioni.Add(Ui.Tasto("🔀 FORZA DEVIAZIONE", "#6A1B9A", altezza: 56, clic: async (s, e) =>
+            {
+                try { await ForzaDeviazioneAsync(); Carica(); }
+                catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Forza deviazione: {ex}"); await MessaggioBox.Errore("DEVIAZIONE", ex.Message); }
+            }), 1, 0);
             azioni.Add(Ui.Tasto("✖ CHIUDI", "#78909C", altezza: 56, clic: (s, e) => Chiudi(true)), 2, 0);
 
             var corpo = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }, Padding = new Thickness(20), RowSpacing = 14 };
@@ -49,7 +53,7 @@ namespace PosTouch.App.Dialoghi
         private static string Firma()
         {
             var coda = ContestoCassa.Tavoli.CodaDaStampare(true);
-            return string.Join(";", coda.Select(j => $"{j.Id}/{(int)j.Stato}/{j.Tentativi}/{j.IP}")) + "|" + ContestoCassa.Spooler.Deviazioni().Count;
+            return string.Join(";", coda.Select(j => $"{j.Id}/{(int)j.Stato}/{j.IP}")) + "|" + ContestoCassa.Spooler.Deviazioni().Count;
         }
 
         private void Carica()
@@ -66,9 +70,9 @@ namespace PosTouch.App.Dialoghi
                     testo.Add(Ui.Testo($"{d.NomeOrigine} ({d.IPOrigine}) → {d.NomeDestinazione} ({d.IPDestinazione})   dal {d.Attivata:dd/MM HH:mm}", 13, "#4A148C"));
                 var togli = Ui.Tasto("↩ RIPRISTINA", "#8E24AA", fontSize: 14, altezza: 48, clic: async (s, e) =>
                 {
-                    if (!await MessaggioBox.Conferma("RIPRISTINA STAMPANTI", "Togliere tutte le deviazioni?\n\nLe PROSSIME stampe torneranno alle stampanti normali; quelle già uscite sulla stampante di riserva restano lì.")) return;
-                    ContestoCassa.Spooler.RimuoviDeviazioni();
-                    Carica();
+                    if (!await MessaggioBox.Conferma("RIPRISTINA STAMPANTI", "Togliere tutte le deviazioni?\n\nLe PROSSIME stampe torneranno alle stampanti normali.\nQuelle già deviate (uscite o ancora in coda) restano sulla stampante di riserva.")) return;
+                    try { ContestoCassa.Spooler.RimuoviDeviazioni(); Carica(); }
+                    catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Ripristina deviazioni: {ex}"); await MessaggioBox.Errore("RIPRISTINA", ex.Message); }
                 });
                 togli.Padding = new Thickness(12, 0);
                 var riga = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 10 };
@@ -128,7 +132,7 @@ namespace PosTouch.App.Dialoghi
         private static async Task<PosTouch.Core.Configurazione.StampanteRete> ScegliStampanteAsync(string titolo)
         {
             var stampanti = (ContestoCassa.Impostazioni.Stampe ?? new PosTouch.Core.Configurazione.ConfigStampe()).StampantiConNome();
-            if (stampanti.Count == 0) { await MessaggioBox.Avviso("STAMPANTI", "Nessuna stampante nell'elenco IP di IMPOSTAZIONI → 🖨️ STAMPE."); return null; }
+            if (stampanti.Count == 0) { await MessaggioBox.Avviso("STAMPANTI", "Nessuna stampante nell'elenco IP di IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA."); return null; }
             int i = await SceltaBox.Testi(titolo, stampanti.Select(s => s.Nome).ToList(), 2);
             return i < 0 ? null : stampanti[i];
         }

@@ -62,7 +62,7 @@ namespace PosTouch.App.Pagine
                 TipoArticolo.Peso => $"Prezzo al {Unita[Math.Max(0, SceltaUnita.Indice)]}",
                 TipoArticolo.Combinazione => $"{Gusti[Math.Max(0, SceltaGusti.Indice)]} gusti · {Politiche[Math.Max(0, SceltaPolitica.Indice)]}" +
                                              (ChkProporzionali.IsChecked ? " · varianti proporzionali" : ""),
-                TipoArticolo.Coperto => "🍽️ Coperto (scegli l'articolo in SALE E COMANDE)",
+                TipoArticolo.Coperto => "🍽️ Coperto (scegli l'articolo in SALE E TAVOLI)",
                 _ => "📦 Articolo normale"
             };
         }
@@ -90,7 +90,7 @@ namespace PosTouch.App.Pagine
             AggiornaRiepilogoTipo();
             AiutoTipo.Text = t switch
             {
-                TipoArticolo.Coperto => "Si sceglie come coperto della sala (SALE E COMANDE): viene chiesto all'apertura del tavolo.",
+                TipoArticolo.Coperto => "Si sceglie come coperto della sala (SALE E TAVOLI): viene chiesto all'apertura del tavolo.",
                 TipoArticolo.Peso => "In vendita chiede il peso; il prezzo è per unità di peso.",
                 TipoArticolo.Combinazione => "In vendita si scelgono i gusti (es. pizza ½ + ½); il prezzo segue la regola scelta.",
                 _ => "Articolo normale."

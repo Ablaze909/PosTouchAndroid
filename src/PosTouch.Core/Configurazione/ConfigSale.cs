@@ -106,6 +106,9 @@ namespace PosTouch.Core.Configurazione
             Centri ??= new List<CentroProduzione>();
             StampantiSala ??= new List<StampanteSala>();
             SeparatoriPortate ??= new List<string>();
+            // SUBITO è riservata alla prima uscita: tolta anche dai file vecchi o scritti a mano (prima solo nel campo)
+            SeparatoriPortate = SeparatoriPortate.Select(x => (x ?? "").Trim().ToUpperInvariant().Replace("SUBITO", "").Trim())
+                                                 .Where(x => x.Length > 0).Distinct().ToList();
             foreach (var s in Sale) s.Listino = Math.Clamp(s.Listino, 1, 4);   // listini 1-4 come il PC
             ListinoContiClienti = Math.Clamp(ListinoContiClienti, 1, 4);
             MinutiAvvisoTavolo = Math.Clamp(MinutiAvvisoTavolo, 0, 240);

@@ -43,6 +43,14 @@ namespace PosTouch.Core.Sale
             // due tavoli con lo sconto: ne uscirebbero due blocchi sconto (il secondo non ricalcolato) e un totale sbagliato
             int conSconto = (Carrello.Righe.Any(r => r.Tipo == TipoRiga.Sconto) ? 1 : 0) + ids.Count(id => _archivio.Righe(id).Any(r => r.Tipo == TipoRiga.Sconto));
             if (conSconto > 1) throw new InvalidOperationException("Più di un tavolo ha lo sconto: togli lo sconto dagli altri tavoli prima di unirli, poi rifallo sul tavolo unito.");
+            // sconto in percentuale: unito, si ricalcolerebbe anche sugli articoli degli altri tavoli (es. −4 € diventava −10 €)
+            // → resta lo stesso importo, come sconto a valore
+            if (Carrello.Sconto is { ScontoPercentualeCent: int pcMio } mio)
+            {
+                mio.ScontoPercentualeCent = null;
+                mio.Descrizione = $"SCONTO {pcMio / 100m:0.##}% (€ {-mio.PrezzoCentesimi / 100m:N2})";
+                LogManager.Info($"UNISCI {Titolo}: sconto {pcMio / 100m:0.##}% trasformato in € {-mio.PrezzoCentesimi / 100m:N2}");
+            }
             SalvaBozza();
             // righe di ogni tavolo con la SUA portata (calcolata sul tavolo da solo), prima di spostarle
             var mie = Carrello.Righe.ToList();
@@ -54,6 +62,11 @@ namespace PosTouch.Core.Sale
             foreach (long id in ids)
             {
                 var r = _archivio.Righe(id);
+                foreach (var sc in r.Where(x => x.Tipo == TipoRiga.Sconto && x.ScontoPercentualeCent.HasValue))
+                {
+                    sc.Descrizione = $"SCONTO {sc.ScontoPercentualeCent.Value / 100m:0.##}% (€ {-sc.PrezzoCentesimi / 100m:N2})";
+                    sc.ScontoPercentualeCent = null;
+                }
                 Portate.Assegna(r, Carrello.SeparatoriPortate);
                 var altro = aperti.FirstOrDefault(t => t.Id == id);
                 int sua = altro?.PortataCorrente ?? 0;
@@ -145,7 +158,7 @@ namespace PosTouch.Core.Sale
             righe ??= Carrello.Fotografia();
             if (!righe.Any(r => r.Tipo == TipoRiga.Prodotto)) return "Non ci sono articoli.";
             var pre = imp.StampantePreconti(Tavolo.SalaId);
-            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🖨️ STAMPE.";
+            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
             var una = LayoutConsegna.Crea(imp.IntestazioneConto1, Tavolo.Numero, Tavolo.Asporto, righe, Tavolo.FattorinoNome, Tavolo.Id, DateTime.Now);
             var tutte = new List<byte>();
             for (int i = 0; i < Math.Clamp(copie, 1, 2); i++) tutte.AddRange(Finitura.Applica(una, pre, imp.Sale.CicalinoComande));
@@ -164,7 +177,7 @@ namespace PosTouch.Core.Sale
             if (!righe.Any(r => r.Tipo == TipoRiga.Prodotto)) return "Non ci sono articoli.";
             if (righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) <= 0) return "Totale non valido.";
             var pre = imp.StampantePreconti(Tavolo.SalaId);
-            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🖨️ STAMPE.";
+            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
             var dati = Finitura.Applica(LayoutConto.Crea(righe, 0, imp.IntestazioneConto1, imp.IntestazioneConto2, imp.IntestazioneConto3, imp.AccorpaRigheConto, DateTime.Now, varianti: imp.VariantiSuConto,
                                         coperti: imp.StampaMediaPerCoperto ? Coperti(righe) : 0, cliente: RigheClienteConto),
                                         pre, imp.Sale.CicalinoComande);

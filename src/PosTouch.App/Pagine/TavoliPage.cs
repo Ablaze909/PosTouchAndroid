@@ -79,6 +79,7 @@ namespace PosTouch.App.Pagine
         protected override void OnAppearing()
         {
             base.OnAppearing();
+            _visibile = true;
             PosTouch.Core.Stampa.RisveglioRete.Sveglia(ContestoCassa.Impostazioni);   // in sala si sta per prendere una comanda
             Aggiorna();
             _aggiorna ??= Dispatcher.CreateTimer();
@@ -91,15 +92,22 @@ namespace PosTouch.App.Pagine
         private void OnSpooler(int n) => MainThread.BeginInvokeOnMainThread(AggiornaSeLibero);
 
         /// <summary>Aggiornamento automatico: non mentre il dito è sulla mappa (si apriva il tavolo/ordine sbagliato).</summary>
+        private bool _aggiornaInSospeso;   // una sola attesa alla volta (prima se ne accumulavano a ogni evento dello spooler)
+        private bool _visibile;
+
         private void AggiornaSeLibero()
         {
-            if (Ui.SiPuoRidisegnare) { Aggiorna(); return; }
-            Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(2), AggiornaSeLibero);
+            if (!_visibile) { _aggiornaInSospeso = false; return; }   // pagina chiusa: niente più ridisegni
+            if (Ui.SiPuoRidisegnare) { _aggiornaInSospeso = false; Aggiorna(); return; }
+            if (_aggiornaInSospeso) return;
+            _aggiornaInSospeso = true;
+            Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(2), () => { _aggiornaInSospeso = false; AggiornaSeLibero(); });
         }
 
         protected override void OnDisappearing()
         {
             base.OnDisappearing();
+            _visibile = false;
             _aggiorna?.Stop();
             ContestoCassa.Spooler.Cambiato -= OnSpooler;
         }

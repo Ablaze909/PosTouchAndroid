@@ -120,6 +120,8 @@ namespace PosTouch.App.Pagine
         {
             if (CombinazioneAperta() || _sessione?.IsAsporto != true || _venditaAvviata || _uscitaInCorso) return;
             if (!await AsportoProntoAsync()) return;
+            // il fattorino si sceglie solo alla chiusura: uno rimasto da un pagamento annullato non va sul foglio
+            _sessione.Tavolo.FattorinoId = 0; _sessione.Tavolo.FattorinoNome = "";
             string errore;
             MostraAttesa(true, "⏳ Stampa foglio consegna...");
             try { errore = await _sessione.FoglioConsegnaAsync(null, Cfg.Sale.Asporto?.CopieFoglio ?? 1); }

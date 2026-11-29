@@ -22,7 +22,7 @@ namespace PosTouch.Core.Modelli
         /// <summary>Visibile nel POS (false = nascosta, come sul PC).</summary>
         public bool Attiva { get; set; } = true;
         /// <summary>Dove compare il reparto nella vendita (tutte accese = ovunque). I suoi articoli si vendono
-        /// comunque con barcode e ricerca: si nasconde solo il tasto.</summary>
+        /// comunque con il barcode: si nasconde solo il tasto. (Attiva = false invece blocca anche il barcode.)</summary>
         public bool UsaBanco { get; set; } = true;
         public bool UsaTavoli { get; set; } = true;   // tavoli e conti
         public bool UsaAsporto { get; set; } = true;

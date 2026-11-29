@@ -233,7 +233,7 @@ namespace PosTouch.App.Pagine
         private static async Task MostraAvvisiAsync(EsitoTavolo esito)
         {
             if (esito.Avvisi.Count > 0)
-                await MessaggioBox.Avviso("⚠️ COMANDE", string.Join("\n\n", esito.Avvisi) + "\n\nImposta le stampanti in IMPOSTAZIONI → SALE.");
+                await MessaggioBox.Avviso("⚠️ COMANDE", string.Join("\n\n", esito.Avvisi) + "\n\nImposta le stampanti in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.");
         }
 
         // ══════════════ salvataggio continuo ══════════════

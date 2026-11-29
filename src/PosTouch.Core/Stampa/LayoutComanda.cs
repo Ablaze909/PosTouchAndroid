@@ -118,7 +118,8 @@ namespace PosTouch.Core.Stampa
             string sx = d.Coperti > 0 ? $"Coperti {d.Coperti}" : "";
             string dx = string.IsNullOrWhiteSpace(d.NomeSala) ? "" : d.NomeSala.ToUpperInvariant();
             if (sx.Length > 0 || dx.Length > 0)
-                p.Grassetto(true).DoppiaAltezza().Testo(EscPos.DueColonne(sx, dx)).Normale().Grassetto(false);
+                // doppia larghezza: 24 colonne (prima a 48 il nome della sala andava a capo)
+                p.Grassetto(true).DoppiaAltezza().Testo(EscPos.DueColonne(sx, dx, 24)).Normale().Grassetto(false);
 
             p.Normale().Testo(Trattini);
             p.Centro().Grassetto(true).DoppiaDimensione().Testo(Tavolo(d)).Normale().Grassetto(false);

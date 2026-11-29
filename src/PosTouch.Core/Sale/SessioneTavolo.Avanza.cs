@@ -126,7 +126,15 @@ namespace PosTouch.Core.Sale
                     Tavolo.PortataCorrente = dopo;
                     continue;
                 }
-                var e = EseguiAvanza(a);
+                EsitoTavolo e;
+                try { e = EseguiAvanza(a); }
+                catch (Exception ex)
+                {
+                    // gli avvisi dei VAI già partiti non vanno persi
+                    LogManager.Error($"AVANZA TUTTE {Titolo}: {ex.Message}");
+                    tot.Avvisi.Add($"VAI {a.NomeSeparatore} NON partito: {ex.Message}. Riprova con ⏩ AVANZA.");
+                    break;
+                }
                 tot.Avvisi.AddRange(e.Avvisi);
                 tot.ComandeAccodate += e.ComandeAccodate;
             }

@@ -62,7 +62,7 @@ namespace PosTouch.App.Pagine
                 Children =
                 {
                     Campo(_c.FineGiornata, t => _c.FineGiornata = t, Keyboard.Text, 110, "05:00"),
-                    new Label { Text = "Le fasce arrivano fino a quest'ora; numeri di comanda, eliminacode e asporto ripartono da 1.", FontSize = 13, TextColor = Ui.C("#999999"), VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.WordWrap }
+                    new Label { Text = "Vale per TUTTA la cassa: le fasce arrivano fino a quest'ora; numeri di comanda, eliminacode e asporto ripartono da 1; INCASSI DI OGGI partono da qui.", FontSize = 13, TextColor = Ui.C("#999999"), VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.WordWrap }
                 }
             }, 1, 4);
             v.Add(Card(fasce));
@@ -87,7 +87,7 @@ namespace PosTouch.App.Pagine
                             InBox(Scelta("Aggiunte e variazioni", new[] { "Stampa solo le novità", "Ristampa l'ordine completo" }, a.OrdineCompleto ? 1 : 0, i => a.OrdineCompleto = i == 1, 1))
                         }
                     },
-                    Ui.Testo("Le stampanti dell'asporto si scelgono in IMPOSTAZIONI → STAMPE, pagina \"Asporto\" (con le impostazioni per sala), come per le sale.", 13, "#999999")
+                    Ui.Testo("Le stampanti dell'asporto si scelgono in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA, pagina \"Asporto\" (con le impostazioni per sala), come per le sale.", 13, "#999999")
                 }
             }));
 

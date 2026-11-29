@@ -143,7 +143,9 @@ namespace PosTouch.Core.Dati
                 // solo righe di articoli che esistono e non sono eliminati: una riga rimasta di un articolo cancellato
                 // vinceva sullo stesso codice dato poi a un altro articolo (codice "non trovato", poi cancellato al SALVA)
                 cmd.CommandText = @"SELECT b.ProdottoId, TRIM(b.Barcode), b.QuantitaConfezione FROM ProdottiBarcode b
-                                    WHERE EXISTS (SELECT 1 FROM Prodotti p WHERE p.Id = b.ProdottoId" + (conAttivo ? " AND p.Attivo >= 0" : "") + ") ORDER BY b.ROWID";
+                                    WHERE EXISTS (SELECT 1 FROM Prodotti p WHERE p.Id = b.ProdottoId" + (conAttivo ? " AND p.Attivo >= 0" : "") + ")" +
+                                    // stesso barcode su due articoli: vince quello attivo (prima il primo, anche se nascosto)
+                                    (conAttivo ? " ORDER BY (SELECT p.Attivo FROM Prodotti p WHERE p.Id = b.ProdottoId) DESC, b.ROWID" : " ORDER BY b.ROWID");
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
                 {
@@ -386,12 +388,15 @@ namespace PosTouch.Core.Dati
         /// </summary>
         /// <summary>Categorie a cui l'ultimo import ha riportato le spunte "usa in".</summary>
         public int ModalitaRiportate { get; private set; }
+        /// <summary>L'ultimo import non è riuscito a riportare le spunte "usa in": i reparti sono tornati visibili ovunque.</summary>
+        public bool ModalitaNonRiportate { get; private set; }
 
         private void ConservaModalita(SqliteConnection conn)
         {
             try
             {
                 ModalitaRiportate = 0;
+                ModalitaNonRiportate = false;
                 var da = _categorie.Where(c => !c.UsaBanco || !c.UsaTavoli || !c.UsaAsporto || !c.UsaPalmare).ToList();
                 if (da.Count == 0 || HaColonna(conn, "Categorie", "UsaBanco")) return;   // il file le ha già: valgono quelle
                 foreach (var col in ColonneModalita)
@@ -427,7 +432,7 @@ namespace PosTouch.Core.Dati
                 ModalitaRiportate = riportate;
                 LogManager.Info($"Import catalogo: riportate le modalità di {riportate} categorie su {da.Count}");
             }
-            catch (Exception ex) { LogManager.Warning($"Import catalogo: modalità delle categorie non riportate: {ex.Message}"); }
+            catch (Exception ex) { ModalitaNonRiportate = true; LogManager.Warning($"Import catalogo: modalità delle categorie non riportate: {ex.Message}"); }
         }
 
         /// <summary>Rimette il catalogo com'era prima dell'ultimo import (copia .bak).</summary>

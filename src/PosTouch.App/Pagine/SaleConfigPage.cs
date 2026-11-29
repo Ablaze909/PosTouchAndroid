@@ -21,8 +21,9 @@ namespace PosTouch.App.Pagine
         private readonly HorizontalStackLayout _schede = new HorizontalStackLayout { Spacing = 2 };
         private int _scheda;
         private static readonly string[] NomiSchede = { "🍽️ SALE", "⚙️ OPZIONI COMANDE", "🛵 ASPORTO" };
-        private static readonly string[] Stili = { "1 Normale", "2 Grassetto", "3 Doppia altezza", "4 Doppia altezza + grassetto", "5 Doppia larghezza",
-            "6 Doppia larghezza + grassetto", "7 Doppia (2×2)", "8 Doppia (2×2) + grassetto", "9 Tripla (3×3)", "10 Tripla + grassetto", "11 Tripla altezza", "12 Tripla larghezza" };
+        private static readonly string[] Stili = { "1 Normale", "2 Grassetto", "3 Doppia larghezza", "4 Doppia larghezza + grassetto", "5 Doppia altezza",
+            "6 Doppia altezza + grassetto", "7 Doppia (2×2)", "8 Doppia (2×2) + grassetto", "9 Tripla (3×3)", "10 Tripla + grassetto", "11 Tripla larghezza", "12 Tripla altezza" };
+        // (nomi corretti: GS ! 0x10 = doppia LARGHEZZA; i numeri restano quelli del PC, la stampa non cambia)
         private static readonly string[] Cicalini = { "Spento", "BEL (3 bip)", "Epson ESC(A", "ESC B", "DLE DC4" };
 
         public SaleConfigPage()
@@ -137,7 +138,11 @@ namespace PosTouch.App.Pagine
             {
                 if (spente)
                 {
-                    if (t.PortataMassima > t.PortataCorrente) r.Add(NomeAperto(t) + " (portate non ancora avanzate)");
+                    // solo se in attesa c'è davvero qualcosa per un reparto (non solo articoli senza uscita)
+                    bool inAttesa;
+                    try { inAttesa = t.PortataMassima > t.PortataCorrente && ContestoCassa.Tavoli.Righe(t.Id).Any(x => x.Tipo == PosTouch.Core.Modelli.TipoRiga.Prodotto && x.CentroProduzioneId > 0 && !x.VaiPartito); }
+                    catch { inAttesa = true; }
+                    if (inAttesa) r.Add(NomeAperto(t) + " (portate non ancora avanzate)");
                     continue;
                 }
                 bool haPortate;
@@ -150,7 +155,8 @@ namespace PosTouch.App.Pagine
 
         private static string NomeAperto(PosTouch.Core.Sale.TavoloAperto t) =>
             t.SalaId == ConfigSale.SalaAsporto ? $"Asporto n° {t.Numero}" + (string.IsNullOrWhiteSpace(t.NomeCliente) ? "" : $" ({t.NomeCliente})")
-            : t.SalaId == ConfigSale.SalaConti ? $"Conto cliente {t.Numero}" : $"Sala {t.SalaId} - tavolo {t.Numero}";
+            : t.SalaId == ConfigSale.SalaConti ? $"Conto cliente {t.Numero}"
+            : $"{ContestoCassa.Impostazioni.Sale?.SalaDa(t.SalaId)?.Nome ?? $"Sala {t.SalaId}"} - tavolo {t.Numero}";
 
         private List<string> TavoliFuoriConfigurazione()
         {
@@ -186,7 +192,9 @@ namespace PosTouch.App.Pagine
             if (errore != null) { await MessaggioBox.Avviso("VALORE NON VALIDO", errore); return; }
 
             // un tavolo aperto non deve sparire dalla mappa con la nuova configurazione
-            var fuori = TavoliFuoriConfigurazione();
+            List<string> fuori, conPortate;
+            try { fuori = TavoliFuoriConfigurazione(); conPortate = TavoliConPortateDaRivedere(); }
+            catch (Exception ex) { await MessaggioBox.Errore("SALE", $"Archivio tavoli non leggibile, impostazioni NON salvate:\n{ex.Message}"); return; }
             if (fuori.Count > 0)
             {
                 await MessaggioBox.Avviso("TAVOLI APERTI", "Questi tavoli aperti non sarebbero più visibili con le nuove impostazioni:\n\n"
@@ -197,11 +205,10 @@ namespace PosTouch.App.Pagine
 
             // nomi/ordine delle portate cambiati con tavoli aperti divisi in portate: lì le intestazioni col vecchio
             // nome finirebbero tutte nella prima portata (o nell'ordine sbagliato)
-            var conPortate = TavoliConPortateDaRivedere();
             if (conPortate.Count > 0)
             {
                 await MessaggioBox.Avviso("TAVOLI APERTI CON PORTATE", (conPortate[0].EndsWith("(portate non ancora avanzate)")
-                        ? "Stai spegnendo le portate, ma questi tavoli aspettano ancora il VAI:\n\n"
+                        ? "Stai spegnendo le portate (o le comande), ma questi tavoli aspettano ancora il VAI:\n\n"
                         : "Hai cambiato i nomi o l'ordine delle portate, ma questi tavoli aperti sono già divisi in portate:\n\n")
                     + string.Join("\n", conPortate.Take(10)) + (conPortate.Count > 10 ? "\n…" : "")
                     + "\n\nManda le portate (AVANZA) o incassa quei tavoli, poi salva.");

@@ -113,7 +113,7 @@
                         </Border>
                         <HorizontalStackLayout Margin="0,25,0,0">
                             <CheckBox x:Name="ChkCassetto" Color="#4CAF50" />
-                            <Label Text="Apri cassetto dopo ogni vendita" Style="{StaticResource Spunta}" />
+                            <Label Text="Apri cassetto dopo ogni scontrino (non col CONTO)" Style="{StaticResource Spunta}" />
                         </HorizontalStackLayout>
                         <Button x:Name="BtnTest" Text="🔌 TEST CONNESSIONE RT" BackgroundColor="#2196F3" Style="{StaticResource TastoTouch}" Clicked="OnProva" />
                     </VerticalStackLayout>
@@ -123,7 +123,7 @@
                 <Border Style="{StaticResource Card}" VerticalOptions="Start">
                     <VerticalStackLayout>
                         <Label Text="📋 IDENTITÀ PUNTO VENDITA" Style="{StaticResource TitoloCard}" TextColor="#673AB7" Margin="0,0,0,5" />
-                        <Label Text="Appare nella schermata iniziale e nei report." FontSize="13" TextColor="#999999" Margin="0,0,0,15" />
+                        <Label Text="Appare nella schermata iniziale." FontSize="13" TextColor="#999999" Margin="0,0,0,15" />
                         <Label Text="Nome Punto Vendita:" Style="{StaticResource Voce}" Margin="0,0,0,8" />
                         <Border Style="{StaticResource Box}">
                             <Entry x:Name="CampoNomePV" FontSize="18" BackgroundColor="Transparent" />
@@ -138,10 +138,10 @@
                 <Border Style="{StaticResource Card}" VerticalOptions="Start">
                     <VerticalStackLayout>
                         <Label Text="🧾 CONTO E PRECONTO" Style="{StaticResource TitoloCard}" TextColor="#9C27B0" Margin="0,0,0,5" />
-                        <Label Text="La stampante si sceglie in 🖨️ STAMPE (voce PRECONTI), anche diversa per ogni sala." FontSize="13" TextColor="#999999" Margin="0,0,0,10" />
+                        <Label Text="La stampante si sceglie in 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA (voce PRECONTI), anche diversa per ogni sala." FontSize="13" TextColor="#999999" Margin="0,0,0,10" />
                         <HorizontalStackLayout>
                             <CheckBox x:Name="ChkTermica" Color="#4CAF50" />
-                            <Label Text="Abilita stampante termica (tasto CONTO)" Style="{StaticResource Spunta}" />
+                            <Label Text="Abilita stampante termica (tasti CONTO e PRECONTO)" Style="{StaticResource Spunta}" />
                         </HorizontalStackLayout>
                         <Label Text="Intestazione conto (3 righe):" Style="{StaticResource Voce}" Margin="0,15,0,8" />
                         <Border Style="{StaticResource Box}">

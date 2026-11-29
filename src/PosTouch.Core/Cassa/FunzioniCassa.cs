@@ -89,14 +89,19 @@ namespace PosTouch.Core.Cassa
                 return new EsitoOperazione
                 {
                     Ok = ok,
-                    Messaggio = ok ? $"{nome} eseguita." : $"{nome} non riuscita.\n{err}"
+                    Messaggio = ok ? $"{nome} eseguita." : $"{nome} non riuscita.\n{err}" + Verifica(nome)
                 };
             }
             catch (Exception ex)
             {
                 LogManager.Error($"{nome}: {ex.Message}");
-                return new EsitoOperazione { Messaggio = $"{nome}: {PosTouch.Core.Diagnostica.ErroriRete.Testo(ex)}" };
+                return new EsitoOperazione { Messaggio = $"{nome}: {PosTouch.Core.Diagnostica.ErroriRete.Testo(ex)}" + Verifica(nome) };
             }
         }
+
+        /// <summary>Z senza risposta (timeout, rete caduta) può essere uscita lo stesso: ripeterla darebbe una seconda Z a zero.</summary>
+        private static string Verifica(string nome) =>
+            nome.StartsWith("Chiusura fiscale", StringComparison.OrdinalIgnoreCase)
+                ? "\n\n⚠️ Prima di ripeterla controlla sul registratore se la Z è uscita (stampa di chiusura)." : "";
     }
 }

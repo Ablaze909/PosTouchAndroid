@@ -48,9 +48,13 @@ namespace PosTouch.App.Dialoghi
         private DateTime Oggi => FasceAsporto.Giornata(CfgSale, DateTime.Now);
         private int Passo => ConfigAsporto.Intervalli.Contains(Cfg.IntervalloMinuti) ? Cfg.IntervalloMinuti : ConfigAsporto.IntervalloPredefinito;
 
+        private Action _mostraFasce;          // tastiera chiusa dal sistema con la nota ancora a fuoco: fasce di nuovo visibili
+        private long _passo2Dal;              // il 2° tocco del doppio tocco sul cliente non deve scegliere una fascia
+
         private async void MostraPasso2()
         {
             _inPasso2 = true;
+            _passo2Dal = Environment.TickCount64;
             _passo2 ??= CostruisciPasso2();
             _icona.Text = "\U000F0150";   // orologio
             AggiornaTitolo();
@@ -140,6 +144,7 @@ namespace PosTouch.App.Dialoghi
             _nota.ReturnType = ReturnType.Done;
             _nota.Completed += async (s, e) => await ConfermaOrarioAsync();
             _nota.Focused += (s, e) => { testa.IsVisible = titoloFasce.IsVisible = _fasce.IsVisible = false; };
+            _mostraFasce = () => { if (!testa.IsVisible) { testa.IsVisible = titoloFasce.IsVisible = _fasce.IsVisible = true; ScorriAllaScelta(); } };
             _nota.Unfocused += (s, e) => { testa.IsVisible = titoloFasce.IsVisible = _fasce.IsVisible = true; ScorriAllaScelta(); };
             return g;
         }
@@ -322,7 +327,7 @@ namespace PosTouch.App.Dialoghi
 
         private async Task ScegliAsync(FasciaOraria f)
         {
-            if (_inCaricamento || _orario == f.Inizio) return;
+            if (_inCaricamento || _orario == f.Inizio || Environment.TickCount64 - _passo2Dal < 400) return;
             if (f.Piena && !await MessaggioBox.Domanda("FASCIA PIENA", $"Alle {f.Inizio:HH:mm} ci sono già {f.Ordini} ordini (massimo {f.Massimo}).\n\nInserire comunque?")) return;
             if (f.Passata && !await MessaggioBox.Domanda("ORARIO GIÀ INIZIATO", $"La fascia delle {f.Inizio:HH:mm} è già iniziata.\n\nSceglierla comunque?")) return;
             if (f.Passata) _passataConfermata = f.Inizio;

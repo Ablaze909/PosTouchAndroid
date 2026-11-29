@@ -101,7 +101,7 @@ namespace PosTouch.Core.Sale
             {
                 var a = Tavolo.Asporto;
                 if (!IsAsporto || a == null || !Cfg.Asporto.ClienteSuConto) return null;
-                var l = new List<string> { $"{a.Tipo} N. {Tavolo.Numero}" + (a.Orario.HasValue ? $" - ORE {a.Orario.Value:HH:mm}" : "") };
+                var l = new List<string> { $"{a.Tipo} N. {Tavolo.Numero}" + (a.Orario.HasValue ? $" - ORE {a.Orario.Value:HH:mm}" + (ArchivioTavoli.GiornataLavorativa(a.Orario.Value) != ArchivioTavoli.GiornataLavorativa() ? $" DEL {a.Orario.Value:dd/MM}" : "") : "") };
                 if (!string.IsNullOrWhiteSpace(a.Nome)) l.Add(a.Nome.Trim().ToUpperInvariant());
                 if (a.Consegna && !string.IsNullOrWhiteSpace(a.Indirizzo)) l.Add(a.Indirizzo.Trim());
                 if (a.Consegna && !string.IsNullOrWhiteSpace(a.Dettagli)) l.Add(a.Dettagli.Trim());
@@ -253,9 +253,11 @@ namespace PosTouch.Core.Sale
         /// <summary>Coperti = quantità della riga "coperto" della sala.</summary>
         private int Coperti(IEnumerable<RigaScontrino> righe = null)
         {
-            int id = Sala?.CopertoProdottoId ?? 0;
-            if (id <= 0) return 0;
-            return (int)(righe ?? Carrello.Righe).Where(r => r.Tipo == TipoRiga.Prodotto && r.ProdottoId == id).Sum(r => r.Quantita);
+            // il coperto di QUALSIASI sala (tavolo spostato o unito da una sala con un altro articolo coperto)
+            var id = new HashSet<int>((Cfg.Sale ?? new List<Sala>()).Select(s => s.CopertoProdottoId).Where(x => x > 0));
+            if (Sala?.CopertoProdottoId > 0) id.Add(Sala.CopertoProdottoId);
+            if (id.Count == 0) return 0;
+            return (int)(righe ?? Carrello.Righe).Where(r => r.Tipo == TipoRiga.Prodotto && r.ProdottoId is int pid && id.Contains(pid)).Sum(r => r.Quantita);
         }
 
         private void Sveglia(List<JobStampa> stampe) { if (stampe.Count > 0) _spooler.Sveglia(); }

@@ -48,7 +48,7 @@ namespace PosTouch.App.Dialoghi
                 try { _cliente = ContestoCassa.Tavoli.LeggiCliente(_d.ClienteId); } catch { _cliente = null; }
             }
             if (_cliente == null && !string.IsNullOrWhiteSpace(_d.Nome))   // "solo nome" o cliente tolto dall'archivio
-                _cliente = _clienteIniziale = new Cliente { Nome = _d.Nome, Telefono = _d.Telefono, Via = _d.Indirizzo, Note = _d.NotaCliente };
+                _cliente = _clienteIniziale = new Cliente { Nome = _d.Nome, Telefono = _d.Telefono, Via = Cliente.DividiIndirizzo(_d.Indirizzo).via, Comune = Cliente.DividiIndirizzo(_d.Indirizzo).comune, Note = _d.NotaCliente };
 
             var t = T;
             _titolo.TextColor = t.Testo;
@@ -78,7 +78,8 @@ namespace PosTouch.App.Dialoghi
 
             MostraPasso1();
             // tastiera aperta: via selettore e sottotitolo, così restano in vista più clienti
-            TastieraSchermo.Cambiata += AdattaTastiera;
+            // solo a finestra mostrata: un dialogo rifiutato (doppio tocco) non resta agganciato alla tastiera
+            Loaded += (s, e) => { TastieraSchermo.Cambiata -= AdattaTastiera; TastieraSchermo.Cambiata += AdattaTastiera; };
             Unloaded += (s, e) => TastieraSchermo.Cambiata -= AdattaTastiera;
             AdattaTastiera();
             // ordine nuovo: si scrive subito il nome (in modifica la tastiera si apre solo toccando il campo)
@@ -88,6 +89,7 @@ namespace PosTouch.App.Dialoghi
         private void AdattaTastiera()
         {
             bool aperta = TastieraSchermo.Altezza > 0;
+            if (!aperta) _mostraFasce?.Invoke();
             _dettaglio.IsVisible = !aperta;
             if (_tipoRiquadro != null) _tipoRiquadro.IsVisible = !aperta;
             _riquadro.Margin = new Thickness(0, aperta ? 4 : 12, 0, 0);
@@ -326,6 +328,8 @@ namespace PosTouch.App.Dialoghi
             // Invio con un cliente in archivio che corrisponde esattamente (stesso nome o stesso telefono): si sceglie quello,
             // invece di creare un doppione o un "solo nome"
             string testo = (_campo?.Text ?? "").Trim();
+            // campo vuoto con un cliente già scelto (ordine in modifica): Invio = CONTINUA con quello (prima apriva una scheda nuova)
+            if (testo.Length == 0 && _cliente != null) { await AvantiAsync(); return; }
             if (testo.Length > 0)
             {
                 try

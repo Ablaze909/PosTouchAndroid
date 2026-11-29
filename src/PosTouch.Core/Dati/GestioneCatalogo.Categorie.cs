@@ -32,6 +32,13 @@ namespace PosTouch.Core.Dati
                     }
                 }
 
+                if (c.Id == 0)
+                {
+                    using var max = conn.CreateCommand();
+                    max.CommandText = "SELECT IFNULL(MAX(Id),0) FROM Categorie WHERE Id < 8000";
+                    if (Convert.ToInt32(max.ExecuteScalar()) >= Catalogo.PrimaCategoriaRiservata - 1)
+                        throw new ArgumentException("Numero massimo di categorie raggiunto (gli Id da 8000 sono riservati a Gratta e Vinci e tabacchi).");
+                }
                 using var cmd = conn.CreateCommand();
                 if (c.Id == 0)
                 {

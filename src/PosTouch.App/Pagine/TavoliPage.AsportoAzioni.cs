@@ -44,7 +44,7 @@ namespace PosTouch.App.Pagine
             righe.Add($"TOTALE € {v.TotaleCent / 100m:N2}" + (v.Pagato ? "  ✓ PAGATO" : ""));
 
             string tipo = v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO";
-            string ora = v.Orario.HasValue ? $" · ORE {v.Orario:HH:mm}" : "";
+            string ora = v.Orario.HasValue ? $" · ORE {v.Orario:HH:mm}" + (ArchivioTavoli.GiornataLavorativa(v.Orario.Value) != ArchivioTavoli.GiornataLavorativa() ? $" del {v.Orario:dd/MM}" : "") : "";
             await MessaggioBox.Info($"{tipo} N° {v.Numero}{ora}\n{v.Nome.ToUpperInvariant()}", string.Join("\n", righe));
         }
 
@@ -62,7 +62,7 @@ namespace PosTouch.App.Pagine
             if (scelta == 1)
             {
                 // la scheda corretta (o creata dal "solo nome") aggiorna anche questo ordine
-                var base_ = c ?? new Cliente { Nome = a.Nome, Telefono = a.Telefono, Via = a.Indirizzo, Note = a.NotaCliente };
+                var base_ = c ?? new Cliente { Nome = a.Nome, Telefono = a.Telefono, Via = Cliente.DividiIndirizzo(a.Indirizzo).via, Comune = Cliente.DividiIndirizzo(a.Indirizzo).comune, Note = a.NotaCliente };
                 var salvato = await ClienteBox.Mostra(base_, a.Consegna, salva: true);
                 if (salvato == null) return;
                 dati = a.Copia();
@@ -112,10 +112,11 @@ namespace PosTouch.App.Pagine
                     dati = await AsportoBox.Chiedi(dati, 0);
                     if (dati == null) return;
                 }
+                // il numero si prende solo a mappa chiusa: se la navigazione non va, nessun numero sprecato
+                if (!await Navigazione.Chiudi(this)) return;
                 int numero;
                 try { numero = ContestoCassa.Tavoli.ProssimoNumeroAsporto(); }
                 catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", $"Impossibile creare l'ordine:\n{ex.Message}"); return; }
-                if (!await Navigazione.Chiudi(this)) return;
                 SessioneTavolo s;
                 try
                 {

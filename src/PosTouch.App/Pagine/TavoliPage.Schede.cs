@@ -16,8 +16,10 @@ namespace PosTouch.App.Pagine
         private void CostruisciSchede()
         {
             // ogni 10 s: si ridisegna solo se è cambiato qualcosa (sala attiva, sale, stampe in errore, deviazioni)
-            int inErrore = Cfg.AbilitaComande ? ContestoCassa.Spooler.InErrore : 0;
-            bool deviata = Cfg.AbilitaComande && ContestoCassa.Spooler.Deviazioni().Count > 0;
+            // anche con le comande spente, se in coda c'è ancora qualcosa (lo spooler continua a mandarlo)
+            int inErrore = ContestoCassa.Spooler.InErrore;
+            bool deviata = ContestoCassa.Spooler.Deviazioni().Count > 0;
+            bool mostraCoda = Cfg.AbilitaComande || inErrore > 0 || deviata;
             // pallino: 🟢 almeno un tavolo/conto occupato, 🔴 tutti occupati, niente se la sala è libera
             List<TavoloAperto> aperti;
             try { aperti = ContestoCassa.Tavoli.Aperti(); } catch { aperti = new List<TavoloAperto>(); }
@@ -41,7 +43,7 @@ namespace PosTouch.App.Pagine
                                   () => { _salaCorrente = _ultimaSala = id; Aggiorna(); }));
             }
             schede.Add(Scheda("Banco", "#E0E0E0", false, async () => await Navigazione.Chiudi(this)));
-            if (Cfg.AbilitaComande)
+            if (mostraCoda)
             {
                 int n = inErrore;
                 _coda = Scheda((n > 0 ? $"🖨️ CODA ({n})" : "🖨️ CODA") + (deviata ? " 🔀" : ""), n > 0 ? "#C62828" : "#37474F", true,

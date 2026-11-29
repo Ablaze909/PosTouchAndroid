@@ -20,16 +20,23 @@ namespace PosTouch.App.Pagine
             _scrollGriglia.IsVisible = _legenda.IsVisible = !asporto;
             _vistaAsporto.IsVisible = _filtriAsporto.IsVisible = asporto;
             if (asporto) { CostruisciAsporto(); return; }
-            if (sala == null) { _griglia.Children.Clear(); _firmaTavoli = null; _info.Text = "Nessuna sala configurata: IMPOSTAZIONI → SALE E COMANDE"; return; }
+            if (sala == null) { _griglia.Children.Clear(); _firmaTavoli = null; _info.Text = "Nessuna sala configurata: IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🍽️ SALE E TAVOLI"; return; }
             var aperti = ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == sala.Id && t.Occupato).ToDictionary(t => t.Numero);
             var errori = ContestoCassa.Tavoli.TavoliConErroreStampa();
 
             // aggiornamento ogni 10 s: si ridisegna solo se qualcosa è cambiato davvero (prestazioni)
             string firma = $"{sala.Id}|{sala.NumeroIniziale}|{sala.NumeroTavoli}|{string.Join(",", errori)}|" +
                            string.Join(";", aperti.Values.OrderBy(t => t.Numero).Select(t =>
-                               $"{t.Numero}:{t.TotaleCent}:{t.Preconto}:{t.PortataCorrente}:{t.PortataMassima}:{t.DaComandare}:{t.StorniDaInviare}:{t.NomeCliente}:{t.FinePasto}:{StrisciaTempi(t)}"));
-            if (firma == _firmaTavoli && _griglia.Children.Count > 0) return;
+                               $"{t.Numero}:{t.TotaleCent}:{t.Preconto}:{t.PortataCorrente}:{t.PortataMassima}:{t.DaComandare}:{t.StorniDaInviare}:{t.NomeCliente}:{t.FinePasto}:{Fermo(t)}"));
+            // i minuti non sono nella firma (prima si rifaceva tutta la mappa ogni minuto): si aggiorna solo il testo
+            if (firma == _firmaTavoli && _griglia.Children.Count > 0)
+            {
+                foreach (var (numero, et) in _etichetteTempi)
+                    if (aperti.TryGetValue(numero, out var ta)) { var testo = StrisciaTempi(ta); if (testo != null && et.Text != testo) et.Text = testo; }
+                return;
+            }
             _firmaTavoli = firma;
+            _etichetteTempi.Clear();
 
             _griglia.BatchBegin();
             _griglia.Children.Clear();
@@ -92,7 +99,7 @@ namespace PosTouch.App.Pagine
                 stack.Add(Testo(stato, 12, t.Preconto ? "#BF360C" : "#FFFFFF", t.Preconto || t.PortataMassima > 0));
             }
             else stack.Add(Testo("libero", 12, "#607D8B", false, 2));
-            if (!occupato) { var libero = Slot(stack, sfondo, t, () => ApriAsync(sala, numero)); Ui.SegnaDito(libero); return libero; }   // anche i liberi: niente ridisegno sotto il dito
+            if (!occupato) return Slot(stack, sfondo, t, () => ApriAsync(sala, numero));
 
             // ⏱ striscia dei tempi: da quanto è aperto · ultimo ordine o VAI (arancione se fermo da troppo)
             string tempi = StrisciaTempi(t);
@@ -102,8 +109,8 @@ namespace PosTouch.App.Pagine
                     StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 4 }, Margin = new Thickness(0, 3, 0, 0),
                     Padding = new Thickness(6, 0), HorizontalOptions = LayoutOptions.Center,
                     BackgroundColor = Fermo(t) ? Ui.C("#FFB300") : Color.FromRgba(0, 0, 0, 0.22),
-                    Content = new Label { Text = tempi, FontSize = 12, FontAttributes = FontAttributes.Bold,
-                                          TextColor = Fermo(t) ? Ui.C("#3E2723") : t.Preconto ? Ui.C("#333333") : Colors.White }
+                    Content = EtichettaTempi(t.Numero, new Label { Text = tempi, FontSize = 12, FontAttributes = FontAttributes.Bold,
+                                          TextColor = Fermo(t) ? Ui.C("#3E2723") : t.Preconto ? Ui.C("#333333") : Colors.White })
                 });
             View contenuto = stack;
             if (t.FinePasto)
@@ -134,6 +141,9 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>"1h 20 · VAI 8'": da quanto è aperto e l'ultimo evento (ordine o VAI). Cambia una volta al minuto.</summary>
+        private readonly Dictionary<int, Label> _etichetteTempi = new Dictionary<int, Label>();
+        private Label EtichettaTempi(int numero, Label l) { _etichetteTempi[numero] = l; return l; }
+
         private static string StrisciaTempi(TavoloAperto t)
         {
             if (t == null) return null;
@@ -202,6 +212,7 @@ namespace PosTouch.App.Pagine
                 StrokeThickness = t?.DaComandare == true || t?.StorniDaInviare == true ? 4 : 0,
                 Content = contenuto
             };
+            Ui.SegnaDito(b);   // tutti i riquadri (anche conti e tavoli neri): niente ridisegno sotto il dito
             Ui.Tocco(b, async () =>
             {
                 if (Ui.ToccoDaIgnorare()) return;   // era il dito alzato dopo una pressione lunga
@@ -237,7 +248,10 @@ namespace PosTouch.App.Pagine
             {
                 // conto cliente libero: chiedi il nome (come il PC)
                 string nome = null;
-                if (sala.Id == ConfigSale.SalaConti && !ContestoCassa.Tavoli.Aperti().Any(t => t.SalaId == sala.Id && t.Numero == numero && t.Occupato))
+                bool occupato;
+                try { occupato = ContestoCassa.Tavoli.Aperti().Any(t => t.SalaId == sala.Id && t.Numero == numero && t.Occupato); }
+                catch (Exception ex) { await MessaggioBox.Errore("TAVOLO", $"Archivio tavoli non leggibile in questo momento:\n{ex.Message}\n\nRiprova tra poco."); return; }
+                if (sala.Id == ConfigSale.SalaConti && !occupato)
                 {
                     nome = await TestoBox.Chiedi("👤 NOME CLIENTE");
                     if (string.IsNullOrWhiteSpace(nome)) return;

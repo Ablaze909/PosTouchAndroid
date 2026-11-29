@@ -125,6 +125,25 @@ namespace PosTouch.App.Dialoghi
                     _errore.IsVisible = true;
                     return;
                 }
+                if (_salva && _c.Id == 0)
+                {
+                    // scheda nuova con un telefono già in archivio: quasi sempre è lo stesso cliente scritto in un altro modo
+                    try
+                    {
+                        static string Cifre(string x) => new string((x ?? "").Where(char.IsDigit).ToArray());
+                        string tel = Cifre(_c.Telefono);
+                        if (tel.Length >= 6)
+                        {
+                            var gia = ContestoCassa.Tavoli.CercaClienti(tel, 20).FirstOrDefault(x => Cifre(x.Telefono) == tel || Cifre(x.Telefono2) == tel);
+                            if (gia != null)
+                            {
+                                if (await MessaggioBox.Domanda("CLIENTE GIÀ IN ARCHIVIO", $"Con il telefono {_c.Telefono} c'è già:\n{gia.Nome}\n{gia.IndirizzoCompleto}\n\nUsare quella scheda?"))
+                                { Chiudi(gia); return; }
+                            }
+                        }
+                    }
+                    catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Controllo telefono doppio: {ex.Message}"); }
+                }
                 if (_salva)
                 {
                     try { ContestoCassa.Tavoli.SalvaCliente(_c); }

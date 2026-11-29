@@ -75,7 +75,11 @@ namespace PosTouch.Tests
             Ok(conto.Contains("Totale/Persona") && conto.Contains("10,00"), "conto con coperti: totale a persona 10,00");
             string senza = System.Text.Encoding.Latin1.GetString(LayoutConto.Crea(righeConto, 1, "PROVA", "", "", true, System.DateTime.Now));
             Ok(!senza.Contains("Totale/Persona"), "senza coperti nessun totale a persona");
-            Ok(c.Firma().Length > 10, "impronta JSON");
+            string firma1 = c.Firma();
+            Ok(firma1.Length > 10 && firma1 == c.Copia().Firma(), "impronta JSON uguale per una copia");
+            c.ImpostazioniPerSala = !c.ImpostazioniPerSala;
+            Ok(c.Firma() != firma1, "impronta JSON cambia se cambia un valore");
+            c.ImpostazioniPerSala = !c.ImpostazioniPerSala;
 
             var corpo = new EscPos().Testo("CIAO").Byte();
             var f = Finitura.Applica(corpo, new ParametriStampa { RigheSaltoIniziale = 2, RigheSaltoFinale = 3, Taglio = 1, Cicalino = 2, Inversione = true }, 1);

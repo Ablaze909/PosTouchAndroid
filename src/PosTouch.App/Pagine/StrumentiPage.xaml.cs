@@ -24,7 +24,8 @@ namespace PosTouch.App.Pagine
         private async void OnStatistiche(object sender, TappedEventArgs e) => await ProssimaVersione("📊 STATISTICHE");
         private async void OnDocumenti(object sender, TappedEventArgs e) => await ProssimaVersione("📄 DOCUMENTI");
         private async void OnDatabase(object sender, TappedEventArgs e) => await ProssimaVersione("🗄️ DATABASE");
-        private async void OnContiClienti(object sender, TappedEventArgs e) => await ProssimaVersione("👥 CONTI CLIENTI");
+        private async void OnContiClienti(object sender, TappedEventArgs e) => await MessaggioBox.Info("👥 CONTI CLIENTI",
+            "I conti clienti (sospesi col nome) ci sono già:\n\n• si accendono in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🍽️ SALE E TAVOLI (\"Abilita conti clienti sospesi\");\n• si usano dalla vendita con 🚪 → scheda CONTI.");
         private async void OnChiudi(object sender, EventArgs e) => await Navigazione.Chiudi(this);
 
         private static Task ProssimaVersione(string titolo) => MessaggioBox.Info(titolo, "Funzione disponibile nella prossima versione.");

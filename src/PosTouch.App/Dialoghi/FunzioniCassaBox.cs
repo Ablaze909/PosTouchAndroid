@@ -34,16 +34,29 @@ namespace PosTouch.App.Dialoghi
                 try
                 {
                     var tot = await Task.Run(() => ContestoCassa.Vendite.TotaliGiornataLavorativa(PosTouch.Core.Sale.ArchivioTavoli.MinutiFineGiornata));
+                    int daiFattorini = 0;
+                    try { daiFattorini = await Task.Run(() => ContestoCassa.Tavoli.TotaliSospesi().Sum(x => x.contantiCent)); } catch { }
                     string E(int c) => Importi.Euro(c);
                     await MessaggioBox.Info("INCASSI DI OGGI",
                         $"Vendite: {tot.NumeroScontrini}   {E(tot.TotaleCent)}\n  di cui contanti {E(tot.ContantiCent)}\n  di cui carta {E(tot.CartaCent)}" +
+                        (daiFattorini > 0 ? $"\n\n🛵 Contanti ancora dai fattorini (NON in cassa): {E(daiFattorini)}" : "") +
                         (tot.SenzaScontrino > 0
                             ? $"\n\n⚠️ SENZA SCONTRINO (da regolarizzare): {tot.SenzaScontrino}   {E(tot.SenzaScontrinoCent)}"
                             : "\n\nNessuna vendita senza scontrino.") +
-                        $"\n\n(Dalle {TimeSpan.FromMinutes(PosTouch.Core.Sale.ArchivioTavoli.MinutiFineGiornata):hh\\:mm}, fine giornata. Conti non fiscali esclusi; contanti dei fattorini compresi. Il totale fiscale è quello della LETTURA X.)");
+                        $"\n\n(Dalle {TimeSpan.FromMinutes(PosTouch.Core.Sale.ArchivioTavoli.MinutiFineGiornata):hh\\:mm}, fine giornata. Conti non fiscali esclusi. Il totale fiscale è quello della LETTURA X.)");
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("INCASSI DI OGGI", ex.Message); }
             }));
+            // sospesi dei fattorini da saldare anche con l'asporto spento (prima non c'era più nessuna pagina per saldarli)
+            int sospesi = 0;
+            try { sospesi = ContestoCassa.Tavoli.SospesiAperti().Count; } catch { }
+            if (sospesi > 0 && ContestoCassa.Impostazioni.Sale?.Asporto?.Abilita != true)
+                lista.Add(Voce(StileFinestre.IcoContanti, null, $"SOSPESI FATTORINI ({sospesi})", "Consegne da saldare", async () =>
+                {
+                    var pagina = Pagina;
+                    Indietro();
+                    if (pagina != null) await Navigazione.Apri(pagina, () => new PosTouch.App.Pagine.SospesiPage(null));
+                }));
             // anche senza sale (comande da banco, riepiloghi): gli avvisi di stampa rimandano qui
             lista.Add(Voce(StileFinestre.IcoStampante, null, "CODA STAMPE", "Comande e stampe in attesa o in errore: riprova, devia, elimina", async () =>
             {
@@ -52,7 +65,9 @@ namespace PosTouch.App.Dialoghi
             }));
             lista.Add(Sezione("RISTAMPE"));
             lista.Add(Voce(StileFinestre.IcoScontrino, null, "ULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaUltimoAsync)));
-            lista.Add(Voce(StileFinestre.IcoScontrino, null, "PENULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaPenultimoAsync)));
+            // l'Epson non ha la ristampa del penultimo: la voce dava sempre "errore registratore"
+            if (ContestoCassa.Impostazioni.TipoCassa != PosTouch.Core.Configurazione.TipoCassaFiscale.Epson)
+                lista.Add(Voce(StileFinestre.IcoScontrino, null, "PENULTIMO SCONTRINO", "Ristampa", () => EseguiAsync(Funzioni.RistampaPenultimoAsync)));
             lista.Add(Sezione("MANUTENZIONE RT"));
             lista.Add(Voce(StileFinestre.IcoRiavvia, Ui.C("#FB8C00"), "RESET RT", "Sblocca uno scontrino rimasto aperto", async () =>
             {

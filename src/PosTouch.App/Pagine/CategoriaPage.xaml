@@ -89,7 +89,7 @@
                                 <CheckBox x:Name="ChkUsaBanco" Color="#1565C0" />
                                 <Label Text="Banco" FontSize="14" VerticalOptions="Center" />
                             </HorizontalStackLayout>
-                            <HorizontalStackLayout>
+                            <HorizontalStackLayout x:Name="RigaUsaTavoli">
                                 <CheckBox x:Name="ChkUsaTavoli" Color="#1565C0" />
                                 <Label Text="Tavoli e conti" FontSize="14" VerticalOptions="Center" />
                             </HorizontalStackLayout>

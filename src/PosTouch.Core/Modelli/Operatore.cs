@@ -52,13 +52,15 @@ namespace PosTouch.Core.Modelli
         public HashSet<Permesso> Permessi { get; set; } = new HashSet<Permesso>();
 
         /// <summary>Fattorino per le consegne (la spunta vale anche per l'amministratore).</summary>
+        /// <summary>Ha un PIN (solo lettura: per mostrarlo, il PIN vero non esce mai dall'archivio).</summary>
+        public bool HaPin { get; set; }
         public bool IsFattorino => Attivo && Permessi.Contains(Permesso.Fattorino);
 
         public bool Puo(Permesso p) => Attivo && (Amministratore || Permessi.Contains(p));
 
         public Operatore Copia() => new Operatore
         {
-            Id = Id, Nome = Nome, Amministratore = Amministratore, Attivo = Attivo, Permessi = new HashSet<Permesso>(Permessi)
+            Id = Id, Nome = Nome, Amministratore = Amministratore, Attivo = Attivo, Permessi = new HashSet<Permesso>(Permessi), HaPin = HaPin
         };
     }
 
@@ -120,6 +122,8 @@ namespace PosTouch.Core.Modelli
         public int ContantiAttesiCent => (Turno?.FondoInizialeCent ?? 0) + ContantiCent + TotaleContiCent + VersamentiCent - PrelieviCent - SospesiContantiCent;
         /// <summary>Contanti ancora in mano ai fattorini (consegne non saldate): non sono nel cassetto.</summary>
         public int SospesiContantiCent { get; set; }
+        /// <summary>Sospesi dei fattorini non letti (archivio in errore): i contanti attesi non ne tengono conto.</summary>
+        public bool SospesiNonLetti { get; set; }
         /// <summary>Differenza contati − attesi (null se non contati). Positiva = eccedenza, negativa = ammanco.</summary>
         public int? DifferenzaCent => Turno?.ContantiContatiCent is int c ? c - ContantiAttesiCent : (int?)null;
         /// <summary>Contanti da togliere lasciando il fondo per il turno dopo (null se non contati o fondo non indicato).</summary>

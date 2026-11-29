@@ -31,7 +31,10 @@ namespace PosTouch.Tests
             c.Svuota();
 
             Ok(c.Aggiungi(Caffe, 1000, null, false) == null, "quantità oltre il massimo rifiutata");
-            Ok(c.Aggiungi(Caffe, 1, 0, false) == null || c.TotaleCent == 0, "prezzo zero non entra nel totale");
+            c.Aggiungi(Caffe, 1, null, false);
+            int primaZero = c.TotaleCent;
+            c.Aggiungi(Caffe, 1, 0, false);
+            Uguale(primaZero, c.TotaleCent, "prezzo zero non entra nel totale");
             c.Svuota();
 
             var r = c.Aggiungi(Caffe, 3, null, false);
@@ -198,6 +201,7 @@ namespace PosTouch.Tests
             Ok(flo.FindIndex(x => x.Descrizione == "CARBONARA") < flo.FindIndex(x => x.Descrizione == "TAGLIATA"), "in comanda SEGUE prima di SEGUE 2");
             co.ScegliPortata("SUBITO"); co.Aggiungi(bru, 1, null, false);
             var sub = co.Righe.FirstOrDefault(Portate.IsSubito);
+            Ok(sub != null, "intestazione SUBITO creata");
             if (sub != null) { co.Rimuovi(new[] { sub }); Ok(!co.Righe.Contains(sub), "intestazione SUBITO si può togliere anche con articoli"); }
             var ta = new PosTouch.Core.Sale.TavoloAperto { UltimoOrdine = new System.DateTime(2026, 1, 1, 21, 0, 0), UltimoVai = new System.DateTime(2026, 1, 1, 20, 30, 0) };
             Uguale("ORD", ta.UltimoEvento?.tipo, "ordine dopo il VAI: l'ultimo evento è l'ordine");

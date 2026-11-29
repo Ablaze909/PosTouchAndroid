@@ -34,6 +34,8 @@ namespace PosTouch.App.Pagine
 
         private async void OnCambiaPassword(object sender, TappedEventArgs e)
         {
+            // con gli operatori accesi è la chiave d'emergenza: la cambia solo un amministratore (non basta il permesso Impostazioni)
+            if (ContestoCassa.Operatori.Abilitata && await Accesso.VerificaAmministratoreAsync("PASSWORD AMMINISTRATORE") == null) return;
             string nuova = await TastierinoPrezzo.ChiediCodice("🔑 NUOVA PASSWORD ADMIN\n(vuota = nessuna)", nascondi: true);
             if (nuova == null) return;
             if (nuova.Length > 0)
@@ -150,7 +152,8 @@ namespace PosTouch.App.Pagine
                 int n = await ManutenzioneDati.ImportaCatalogoAsync(stream);
                 MostraInfoCatalogo();
                 await MessaggioBox.Successo("CATALOGO IMPORTATO", $"Importati {n} prodotti in {ContestoCassa.Catalogo.TutteCategorie.Count} categorie." +
-                    (ContestoCassa.Catalogo.ModalitaRiportate > 0 ? $"\n\nRiportate le spunte \"usa in\" di {ContestoCassa.Catalogo.ModalitaRiportate} reparti." : ""));
+                    (ContestoCassa.Catalogo.ModalitaRiportate > 0 ? $"\n\nRiportate le spunte \"usa in\" di {ContestoCassa.Catalogo.ModalitaRiportate} reparti." : "") +
+                    (ContestoCassa.Catalogo.ModalitaNonRiportate ? "\n\n⚠️ Le spunte \"usa in\" dei reparti NON sono state riportate: ora tutti i reparti si vedono ovunque. Ricontrollale in BACK OFFICE." : ""));
                 await AvvisaUsciteMancantiAsync();
             }
             catch (Exception ex)
@@ -198,7 +201,7 @@ namespace PosTouch.App.Pagine
             var usati = ManutenzioneDati.UsciteMancanti();
             if (usati.Count > 0)
                 await MessaggioBox.Avviso("CENTRI DI PRODUZIONE", $"Il catalogo usa uscite (centri) non impostate sul tablet (n. {string.Join(", ", usati)}).\n\n" +
-                                          "Aggiungi le uscite con quei numeri in 🖨️ STAMPE, altrimenti quegli articoli non vanno in comanda.");
+                                          "Aggiungi le uscite con quei numeri in 🖨️ OPZIONI DI STAMPA, altrimenti quegli articoli non vanno in comanda.");
             // coperto delle sale: con il catalogo nuovo il vecchio Id può essere un altro articolo (es. ACQUA) o non esserci
             var prodotti = ContestoCassa.Catalogo.TuttiProdotti;
             var sbagliate = (ContestoCassa.Impostazioni.Sale?.Sale ?? new())

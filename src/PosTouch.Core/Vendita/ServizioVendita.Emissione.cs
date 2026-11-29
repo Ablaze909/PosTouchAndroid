@@ -116,7 +116,7 @@ namespace PosTouch.Core.Vendita
                         (string.IsNullOrEmpty(err) ? "" : $"⚠️ {err}\n\n") +
                         (avvio ? "Il registratore non risponde al controllo iniziale (si fa una volta, dopo l'avvio dell'app).\n\n"
                                : "Il registratore ha uno scontrino bloccato dalla vendita precedente.\n\n") +
-                        "1. Verificare coperchio e carta\n2. Usare 'FUNZIONI CASSA → RESET RT'\n3. Se persiste, spegnere e riaccendere il registratore");
+                        "1. Verificare coperchio e carta\n2. Usare '💰 FUNZIONI → RESET RT'\n3. Se persiste, spegnere e riaccendere il registratore");
                 }
                 _ultimaVenditaFallita = false;
             }

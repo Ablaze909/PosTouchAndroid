@@ -2,6 +2,7 @@ using PosTouch.App.Dialoghi;
 using PosTouch.App.Servizi;
 using PosTouch.Core.Modelli;
 using PosTouch.Core.Vendita;
+using PosTouch.Core.Sale;
 
 namespace PosTouch.App.Pagine
 {
@@ -65,7 +66,9 @@ namespace PosTouch.App.Pagine
             if (scelta == null) return;
             var (sala, numero, nome) = scelta.Value;
             // destinazione occupata: i due tavoli si scambiano, lo si dice prima (con i totali)
-            var occupato = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.Occupato && t.SalaId == sala && t.Numero == numero && t.Id != _sessione.Tavolo.Id);
+            TavoloAperto occupato;
+            try { occupato = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.Occupato && t.SalaId == sala && t.Numero == numero && t.Id != _sessione.Tavolo.Id); }
+            catch (Exception ex) { await MessaggioBox.Errore("SPOSTA", $"Archivio tavoli non leggibile:\n{ex.Message}"); return; }
             if (occupato != null && !await MessaggioBox.Domanda("🔀 TAVOLO OCCUPATO",
                     $"{nome} è occupato (€ {occupato.TotaleCent / 100m:N2}).\n\nI due tavoli si SCAMBIANO:\n" +
                     $"• {_sessione.Titolo} (€ {Carrello.TotaleCent / 100m:N2}) → {nome}\n• {nome} → {_sessione.Titolo}\n\nContinuare?")) return;
@@ -80,11 +83,13 @@ namespace PosTouch.App.Pagine
         private async void OnUnisci(object sender, EventArgs e)
         {
             if (_sessione == null || CombinazioneAperta() || Attesa.IsVisible) return;
-            var ids = await SceltaTavoloBox.Unisci(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero);
+            List<long> ids;
+            try { ids = await SceltaTavoloBox.Unisci(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero); }
+            catch (Exception ex) { await MessaggioBox.Errore("UNISCI CONTI", ex.Message); return; }
             if (ids == null || ids.Count == 0) return;
             _timerBozza?.Stop();
             try { _sessione.Unisci(ids); }
-            catch (Exception ex) { await MessaggioBox.Errore("UNISCI CONTI", ex.Message); return; }
+            catch (Exception ex) { ProgrammaBozza(); await MessaggioBox.Errore("UNISCI CONTI", ex.Message); return; }   // il salvataggio automatico riparte
             await MessaggioBox.Info("🔗 CONTI UNITI", $"{ids.Count} tavolo/i uniti in {_sessione.Titolo}.");
         }
     }

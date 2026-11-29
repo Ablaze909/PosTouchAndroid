@@ -128,11 +128,11 @@ namespace PosTouch.App.Dialoghi
         {
             var pagina = PaginaAttiva();
             // nel mezzo di un cambio pagina può non esserci ancora una pagina: si aspetta un poco (prima la risposta era "NO")
-            for (int i = 0; pagina == null && i < dialogo.AttesaPaginaMs / 100; i++) { await Task.Delay(100); pagina = PaginaAttiva(); }
+            for (long i = 0; pagina == null && i < dialogo.AttesaPaginaMs / 100; i++) { await Task.Delay(100); pagina = PaginaAttiva(); }
             var tipo = dialogo.GetType();
-            if (pagina == null) { PosTouch.Core.Diagnostica.LogManager.Error($"Dialogo {tipo.Name} non mostrato: nessuna pagina"); return dialogo.ValoreAnnullato; }
+            if (pagina == null) { PosTouch.Core.Diagnostica.LogManager.Error($"Dialogo {tipo.Name} non mostrato: nessuna pagina"); dialogo.AnnullaDaFuori(); return dialogo.ValoreAnnullato; }
             // doppio tocco: il secondo dialogo uguale è "annullato" (prima per le scelte valeva la PRIMA voce, es. il primo fattorino)
-            if (dialogo.UnicoPerTipo && _aperti.Contains(tipo)) return dialogo.ValoreAnnullato;
+            if (dialogo.UnicoPerTipo && _aperti.Contains(tipo)) { dialogo.AnnullaDaFuori(); return dialogo.ValoreAnnullato; }   // chiuso subito: i suoi timer si fermano
 
             _aperti.Add(tipo);
             var indietroPrecedente = pagina.IndietroDialogo;

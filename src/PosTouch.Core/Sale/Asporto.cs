@@ -60,6 +60,18 @@ namespace PosTouch.Core.Sale
         public int Ordini { get; set; }
         public DateTime? UltimoOrdine { get; set; }
 
+        /// <summary>"Via Roma 1, Scafati" → (via, comune): l'indirizzo dell'ordine è già unito, la scheda li vuole separati.</summary>
+        public static (string via, string comune) DividiIndirizzo(string indirizzo)
+        {
+            indirizzo = (indirizzo ?? "").Trim();
+            int i = indirizzo.LastIndexOf(',');
+            if (i <= 0 || i == indirizzo.Length - 1) return (indirizzo, "");
+            string dopo = indirizzo.Substring(i + 1).Trim();
+            // dopo la virgola un numero civico ("Via Roma, 12") non è un comune
+            if (dopo.Length == 0 || char.IsDigit(dopo[0])) return (indirizzo, "");
+            return (indirizzo.Substring(0, i).Trim(), dopo);
+        }
+
         public string IndirizzoCompleto => string.Join(", ", new[] { Via, Comune }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()));
 
         public string DettagliIndirizzo

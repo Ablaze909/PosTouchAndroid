@@ -80,7 +80,7 @@ namespace PosTouch.App.Dialoghi
         }
 
         private void AggiornaPin(bool nuovo) =>
-            _pinTesto.Text = _pinNuovo != null ? "●●●● (nuovo, tocca per cambiare)" : nuovo ? "Tocca per impostare il PIN" : "●●●● (tocca per cambiare)";
+            _pinTesto.Text = _pinNuovo != null ? "●●●● (nuovo, tocca per cambiare)" : nuovo || !_o.HaPin ? "Nessun PIN: tocca per impostarlo" : "●●●● (tocca per cambiare)";
 
         private async Task ChiediPinAsync()
         {
@@ -144,6 +144,11 @@ namespace PosTouch.App.Dialoghi
                 Chiudi(true);
             }
             catch (ArgumentException ex) { await MessaggioBox.Avviso("OPERATORE", ex.Message); }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Elimina operatore: {ex}");
+                await MessaggioBox.Errore("OPERATORE", $"Operatore non eliminato:\n{ex.Message}");
+            }
         }
 
         public override void Indietro() { _nome.Unfocus(); Chiudi(false); }

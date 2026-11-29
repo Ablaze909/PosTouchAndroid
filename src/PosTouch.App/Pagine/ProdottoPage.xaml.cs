@@ -206,6 +206,16 @@ namespace PosTouch.App.Pagine
                     "Il prezzo è € 0,00.\n\nIn vendita verrà chiesto il prezzo ad ogni battitura. Continuare?"))
                 return;
 
+            // articolo usato come COPERTO da una sala: togliendogli il tipo, ai tavoli si aggiungerebbe un articolo qualunque
+            if (_p.IsCoperto && _tipo != TipoArticolo.Coperto && _p.Id > 0)
+            {
+                var sale = (ContestoCassa.Impostazioni.Sale?.Sale ?? new List<PosTouch.Core.Configurazione.Sala>()).Where(x => x.CopertoProdottoId == _p.Id).Select(x => x.Nome).ToList();
+                if (sale.Count > 0)
+                {
+                    await MessaggioBox.Avviso("COPERTO IN USO", $"Questo articolo è il COPERTO di: {string.Join(", ", sale)}.\n\nScegli prima un altro coperto per quelle sale (SALE E TAVOLI), poi cambia il tipo.");
+                    return;
+                }
+            }
             _p.VenditaAPeso = _tipo == TipoArticolo.Peso;
             _p.IsCoperto = _tipo == TipoArticolo.Coperto;
             _p.UnitaPeso = Unita[Math.Max(0, SceltaUnita.Indice)];

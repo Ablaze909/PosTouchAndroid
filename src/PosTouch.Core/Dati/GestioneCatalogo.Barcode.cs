@@ -39,7 +39,7 @@ namespace PosTouch.Core.Dati
         }
 
         /// <summary>Nessun barcode di questo articolo può essere già di un altro (articoli eliminati sul PC esclusi).</summary>
-        private static void ControllaBarcodeLiberi(SqliteConnection conn, SqliteTransaction tx, int id, string principale, List<BarcodeConfezione> altri)
+        private void ControllaBarcodeLiberi(SqliteConnection conn, SqliteTransaction tx, int id, string principale, List<BarcodeConfezione> altri)
         {
             var tutti = new List<string>();
             if (principale.Length > 0) tutti.Add(principale);
@@ -57,6 +57,14 @@ namespace PosTouch.Core.Dati
                 chk.Parameters.AddWithValue("$id", id);
                 if (chk.ExecuteScalar() is string altro)
                     throw new ArgumentException($"Il barcode {codice} è già usato da \"{altro}\".");
+                // anche il codice interno di un altro articolo (prima il barcode lo copriva in silenzio)
+                // (solo per i barcode nuovi: uno che l'articolo aveva già non blocca il salvataggio)
+                var prima = _catalogo.TuttiProdotti.FirstOrDefault(p => p.Id == id);
+                bool giaSuo = prima != null && (string.Equals((prima.Barcode ?? "").Trim(), codice, StringComparison.Ordinal)
+                                               || prima.BarcodeAggiuntivi?.Any(x => string.Equals((x.Barcode ?? "").Trim(), codice, StringComparison.Ordinal)) == true);
+                var conCodice = giaSuo ? null : _catalogo.TuttiProdotti.FirstOrDefault(p => p.Id != id && string.Equals((p.Codice ?? "").Trim(), codice, StringComparison.Ordinal));
+                if (conCodice != null)
+                    throw new ArgumentException($"Il barcode {codice} è il codice interno di \"{conCodice.Descrizione}\".");
             }
         }
 

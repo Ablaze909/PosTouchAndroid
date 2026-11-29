@@ -70,7 +70,9 @@ namespace PosTouch.App.Pagine
             ChkUsaTavoli.IsChecked = _cat.UsaTavoli;
             ChkUsaAsporto.IsChecked = _cat.UsaAsporto;
             ChkUsaPalmare.IsChecked = _cat.UsaPalmare;
-            RigaUsaAsporto.IsVisible = ContestoCassa.Impostazioni.Sale.Asporto?.Abilita == true || !_cat.UsaAsporto;   // se spenta resta visibile per riaccenderla
+            RigaUsaAsporto.IsVisible = ContestoCassa.Impostazioni.Sale.Asporto?.Abilita == true || !_cat.UsaAsporto;
+            var sl = ContestoCassa.Impostazioni.Sale;
+            RigaUsaTavoli.IsVisible = (sl.AbilitaSale && sl.Sale.Count > 0) || sl.AbilitaContiClienti || !_cat.UsaTavoli;   // come Asporto   // se spenta resta visibile per riaccenderla
             RigaFinePasto.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaSale || _cat.FinePasto;
             RigaSubito.IsVisible = ContestoCassa.Impostazioni.Sale.AbilitaPortate || _cat.Subito;   // se già attivo resta visibile per poterlo togliere
             // aliquota diversa (es. 0% dal PC): resta come voce sua, salvando non diventa 10%
@@ -195,7 +197,7 @@ namespace PosTouch.App.Pagine
             bool tavoliAccesi = sale != null && ((sale.AbilitaSale && sale.Sale.Count > 0) || sale.AbilitaContiClienti);
             bool asportoAcceso = sale?.Asporto?.Abilita == true;
             if (!_cat.UsaBanco && !(_cat.UsaTavoli && tavoliAccesi) && !(_cat.UsaAsporto && asportoAcceso)
-                && !await MessaggioBox.Domanda("REPARTO NASCOSTO", "Questo reparto non comparirà né al banco, né ai tavoli, né all'asporto.\n(I suoi articoli si vendono solo col barcode.)\n\nSalvare così?")) return;
+                && !await MessaggioBox.Domanda("REPARTO NASCOSTO", "Questo reparto non comparirà né al banco, né ai tavoli, né all'asporto.\n(Il reparto non si vede in vendita; i suoi articoli si vendono ancora col barcode.\nPer bloccarli del tutto, rendi la categoria NASCOSTA.)\n\nSalvare così?")) return;
             _cat.Attiva = SwAttiva.IsToggled || _cat.Id == 0;
             try
             {

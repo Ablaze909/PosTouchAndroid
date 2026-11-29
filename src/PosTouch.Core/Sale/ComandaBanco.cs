@@ -54,7 +54,9 @@ namespace PosTouch.Core.Sale
         /// Documento uscito: accoda le comande per uscita (e il ticket eliminacode se scelto).
         /// Restituisce gli avvisi da mostrare (uscite senza stampante), mai eccezioni.
         /// </summary>
-        public List<string> Invia(IEnumerable<RigaScontrino> righe, int eliminacode)
+        /// <param name="ticketForzato">documento NON stampato (salva senza scontrino/stampa) con il numero in appendice:
+        /// il cliente non riceverebbe il numero → ticket sulla PRECONTI</param>
+        public List<string> Invia(IEnumerable<RigaScontrino> righe, int eliminacode, bool ticketForzato = false)
         {
             var avvisi = new List<string>();
             if (eliminacode <= 0) return avvisi;
@@ -94,7 +96,7 @@ namespace PosTouch.Core.Sale
                     });
                 }
 
-                if (st.TicketEliminacodeSuTermica)
+                if (st.TicketEliminacodeSuTermica || ticketForzato)
                 {
                     var pre = st.Di(ConfigStampe.SalaBanco).Preconto;
                     if (pre.Assegnata)

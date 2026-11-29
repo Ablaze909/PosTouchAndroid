@@ -41,6 +41,7 @@ namespace PosTouch.Core.Stampa
         public EscPos Vuota() => Testo("");
         public EscPos Linea(char c = '=') => Testo(new string(c, Colonne));
         public EscPos Grassetto(bool on) { _b.AddRange(on ? BOLD_ON : BOLD_OFF); return this; }
+        /// <summary>Attenzione: GS ! 0x10 è in realtà doppia LARGHEZZA (nome storico, uguale al PC).</summary>
         public EscPos DoppiaAltezza() { _b.AddRange(DOUBLE_HEIGHT); return this; }
         public EscPos Normale() { _b.AddRange(NORMAL_SIZE); return this; }
         public EscPos Centro() { _b.AddRange(CENTER); return this; }

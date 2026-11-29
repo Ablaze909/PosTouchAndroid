@@ -137,6 +137,13 @@ namespace PosTouch.Core.Fiscale
         {
             // Manuale pag 3: <numero>O
             bool ok = await NonCriticoAsync($"{numero}O");
+            // un rifiuto in ritardo di "O" non va attribuito alla prima riga: si aspetta un poco e si raccolgono i byte arrivati
+            if (_stream != null)
+            {
+                await Task.Delay(250);
+                for (int i = 0; i < 8 && _stream.DataAvailable; i++) await ControllaXoffAsync();
+                if (_xoffRicevuto && !_nakRicevuto) { _xoffRicevuto = false; await SendCommandAsync("K"); _xoffRicevuto = false; }
+            }
             _rifiutoVisto = false;   // da qui inizia lo scontrino: contano solo i rifiuti delle sue righe
             return ok;
         }
@@ -217,30 +224,42 @@ namespace PosTouch.Core.Fiscale
             return false;
         }
 
-        private async Task PrimaDellaChiusuraAsync()
+        /// <summary>
+        /// Prima della chiusura: i byte di controllo arrivati intanto si guardano (prima si buttavano: l'XOFF in ritardo
+        /// dell'ultima riga, letto dal 40F dell'appendice, faceva chiudere lo scontrino senza quella riga). false = non chiudere.
+        /// </summary>
+        private async Task<bool> PrimaDellaChiusuraAsync()
         {
-            if (_stream == null) return;
+            if (_stream == null) return true;
+            for (int i = 0; i < 8 && _stream.DataAvailable; i++) await ControllaXoffAsync();
+            if (_rifiutoVisto || _nakRicevuto)
+            {
+                UltimoErrore = "Il registratore ha rifiutato una riga (risposta arrivata in ritardo)";
+                LogManager.Error("RT3i: rifiuto visto subito prima della chiusura: scontrino NON chiuso");
+                return false;
+            }
             await SvuotaStreamAsync();
+            return true;
         }
 
         public async Task<bool> ChiudiContantiAsync(int importoCent)
         {
             // Manuale pag 5-6: 1000H1T chiude con €10.00 contanti con resto
-            await PrimaDellaChiusuraAsync();
+            if (!await PrimaDellaChiusuraAsync()) return false;
             return await SendCommandAsync($"{importoCent}H1T");
         }
         
         public async Task<bool> ChiudiContantiAutoAsync()
         {
             // 1T = chiusura contanti senza importo
-            await PrimaDellaChiusuraAsync();
+            if (!await PrimaDellaChiusuraAsync()) return false;
             return await SendCommandAsync(ComandiRT.PagamentoContanti);
         }
 
         public async Task<bool> ChiudiCartaCreditoAsync()
         {
             // Manuale pag 5: 3T = carta credito
-            await PrimaDellaChiusuraAsync();
+            if (!await PrimaDellaChiusuraAsync()) return false;
             return await SendCommandAsync(ComandiRT.PagamentoCarta);
         }
 
@@ -253,7 +272,7 @@ namespace PosTouch.Core.Fiscale
         public async Task<bool> ChiudiMistoAsync(int contantiCent, int cartaCent)
         {
             // Primo tender: contanti (parziale — importo < totale, scontrino resta aperto)
-            await PrimaDellaChiusuraAsync();
+            if (!await PrimaDellaChiusuraAsync()) return false;
             bool ok1 = await SendCommandAsync($"{contantiCent}H1T");
             if (!ok1)
             {

@@ -92,7 +92,7 @@ namespace PosTouch.App.Pagine
         }
 
         private async void OnStatistiche(object sender, TappedEventArgs e)
-            => await MessaggioBox.Info("📊 STATISTICHE", "Le statistiche arriveranno nella prossima versione.\n\nGli incassi del giorno sono in 💰 FUNZIONI → INCASSI DI OGGI IN CASSA.");
+            => await MessaggioBox.Info("📊 STATISTICHE", "Le statistiche arriveranno nella prossima versione.\n\nGli incassi del giorno sono in Funzioni Cassa → INCASSI DI OGGI IN CASSA (in vendita: 💰 FUNZIONI).");
 
         private async void OnDocumenti(object sender, TappedEventArgs e)
             => await MessaggioBox.Info("📄 DOCUMENTI", "L'elenco documenti (ristampe, annulli, resi) arriverà nella prossima versione.");
@@ -113,7 +113,7 @@ namespace PosTouch.App.Pagine
         private async void OnEsci(object sender, TappedEventArgs e)
         {
             if (!await MessaggioBox.Domanda("ESCI", "Chiudere POS Touch?")) return;
-            // uscita dalla porta: si riordinano gli archivi (niente viene cancellato), al massimo qualche secondo.
+            // uscita dalla porta: si riordinano gli archivi (niente viene cancellato), di solito pochi secondi (al massimo circa un minuto).
             // Se l'app si chiude in un altro modo questa volta si salta, e si rifà alla prossima uscita.
             try
             {

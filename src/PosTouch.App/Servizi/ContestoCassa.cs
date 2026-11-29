@@ -86,6 +86,8 @@ namespace PosTouch.App.Servizi
                 string db = System.IO.Path.Combine(cartella, "operatori.db"), suff = $".rotto-{DateTime.Now:yyyyMMdd-HHmmss}";
                 foreach (var f in new[] { db, db + "-wal", db + "-shm" })
                     try { if (System.IO.File.Exists(f)) System.IO.File.Move(f, f + suff, overwrite: true); } catch { }
+                // spostamento non riuscito: riaprire lo stesso file rovinato non serve, l'avvio mostra il motivo
+                if (System.IO.File.Exists(db)) throw new InvalidOperationException($"operatori.db rovinato e non spostabile: {ex.Message}", ex);
                 AvvisiAvvio.Add("L'archivio degli OPERATORI era rovinato ed è stato messo da parte.\nGli operatori (e i fattorini) vanno ricreati in Back office → OPERATORI.");
                 return new ArchivioOperatori(cartella);
             }
@@ -110,7 +112,13 @@ namespace PosTouch.App.Servizi
             PosTouch.Core.Sale.Portate.CategoriaSubito = id => Catalogo.TutteCategorie.Any(c => c.Id == id && c.Subito);
             PosTouch.Core.Sale.Portate.CategoriaFinePasto = id => Catalogo.TutteCategorie.Any(c => c.Id == id && c.FinePasto);
             try { Catalogo.Carica(); }
-            catch (Exception ex) { LogManager.Error($"Catalogo non caricato: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Catalogo non caricato: {ex.Message}");
+                // prima solo nel log: la cassa partiva senza articoli e nessuno capiva perché
+                if (Catalogo.Presente)
+                    AvvisiAvvio.Add($"Il CATALOGO (articoli e categorie) non si è caricato:\n{ex.Message}\n\nImportalo di nuovo da IMPOSTAZIONI → ⚙️ AVANZATE → 📥 IMPORTA CATALOGO, o chiama l'assistenza (c'è una copia .bak).");
+            }
 
             GestioneCatalogo = new GestioneCatalogo(Catalogo);
             Carrello.RisolviProdotto = id => Catalogo.ProdottoDa(id);   // ricalcolo combinazioni
@@ -149,7 +157,7 @@ namespace PosTouch.App.Servizi
                 string altre = ferme > 1 ? $"\nIn coda per questa stampante: {ferme} stampe (escono in ordine appena torna).\n" : "\n";
                 await PosTouch.App.Dialoghi.MessaggioBox.Avviso("🖨️ STAMPA NON RIUSCITA",
                     $"{job.Descrizione}\n\nStampante {job.Stampante} ({job.IP}:{job.Porta}) non raggiungibile:\n{PosTouch.Core.Diagnostica.ErroriRete.Traduci(job.UltimoErrore)}\n" + altre +
-                    "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi.\nControlla la stampante o apri 💰 FUNZIONI → CODA STAMPE (o 🖨️ CODA in Sale): RIPROVA o DEVIA.");
+                    "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi (per 6 ore, poi solo a mano).\nControlla la stampante o apri 💰 FUNZIONI → CODA STAMPE (o 🖨️ CODA in Sale): RIPROVA o DEVIA.");
             }
             finally { _avvisiStampa.Remove(chiave); }
         }

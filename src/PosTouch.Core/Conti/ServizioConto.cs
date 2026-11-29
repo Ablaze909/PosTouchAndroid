@@ -78,7 +78,7 @@ namespace PosTouch.Core.Conti
 
                 var pre = cfg.StampantePreconti(salaId);
                 if (!pre.Assegnata)
-                    return EsitoConto.Errore("STAMPANTE NON IMPOSTATA", "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🖨️ STAMPE.");
+                    return EsitoConto.Errore("STAMPANTE NON IMPOSTATA", "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.");
                 preso = await AccessoStampanti.PrendiAsync(pre.IP, pre.Porta, TimeSpan.FromSeconds(10));
                 ipPreso = pre.IP; portaPresa = pre.Porta;
                 if (!preso) return EsitoConto.Errore("STAMPANTE OCCUPATA", "La stampante sta eseguendo un'altra stampa.\nRiprovare tra qualche secondo.");
@@ -118,8 +118,11 @@ namespace PosTouch.Core.Conti
             catch (Exception ex)
             {
                 LogManager.Error($"Conto: errore imprevisto: {ex}");
-                // l'invio ha un suo catch (Incerto): qui si arriva solo prima di mandare il conto alla stampante
-                return NonStampabile(EsitoConto.Errore("ERRORE STAMPA CONTO", PosTouch.Core.Diagnostica.ErroriRete.Testo(ex)));
+                // l'invio ha un suo catch (Incerto): qui si arriva solo prima di mandare il conto alla stampante.
+                // Errore dell'archivio (numero conto): SALVA SENZA STAMPA fallirebbe allo stesso modo → solo RIPROVA
+                bool archivio = ex is Microsoft.Data.Sqlite.SqliteException || ex.InnerException is Microsoft.Data.Sqlite.SqliteException;
+                var err = EsitoConto.Errore("ERRORE STAMPA CONTO", PosTouch.Core.Diagnostica.ErroriRete.Testo(ex));
+                return archivio ? err : NonStampabile(err);
             }
             finally
             {
@@ -133,7 +136,13 @@ namespace PosTouch.Core.Conti
         /// <summary>SALVA SENZA STAMPA (come il PC): il conto prende il suo numero e si registra come non stampato.</summary>
         public EsitoConto SalvaNonStampato(List<RigaScontrino> righe)
         {
-            int numero = _archivio.ProssimoNumeroConto();
+            int numero;
+            try { numero = _archivio.ProssimoNumeroConto(); }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Conto senza stampa: numero non assegnato: {ex.Message}");
+                return EsitoConto.Errore("CONTO NON SALVATO", "Non è stato possibile salvare il conto (archivio non disponibile).\n\nLo scontrino resta a video: riprova tra poco.");
+            }
             LogManager.Warning($"Conto N. {numero} salvato SENZA STAMPA: €{righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) / 100m:F2}");
             var e = Registra(righe, numero, DateTime.Now, false);
             if (e.Stato == StatoConto.Stampato) { e.Titolo = "CONTO SALVATO"; e.Messaggio = $"Conto N. {numero} salvato, NON stampato."; }

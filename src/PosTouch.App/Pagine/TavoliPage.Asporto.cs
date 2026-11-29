@@ -205,7 +205,7 @@ namespace PosTouch.App.Pagine
             bool consegne = CfgAsporto.AbilitaConsegna || voci.Any(v => v.Consegna);
             // ogni 10 s: si ridisegna solo se cambia qualcosa
             string firma = $"{consegne}|{_ordine}|{_giorno}|{_mostraPagati}|" + string.Join(";", voci.Select(v =>
-                $"{v.TavoloId}:{v.Consegna}:{v.Orario:HHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.Pagato}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
+                $"{v.TavoloId}:{v.Consegna}:{v.Orario:yyyyMMddHHmm}:{v.Nome}:{v.Sotto}:{v.TotaleCent}:{v.Pagato}:{v.DaComandare}:{v.Preconto}:{v.ErroreStampa}"));
             int ritiri = voci.Count(v => !v.Consegna && !v.Pagato), cons = voci.Count(v => v.Consegna && !v.Pagato);
             string giorno = _giorno == 0 ? "oggi" : _giorno == 1 ? "domani" : "tutti";
             _info.Text = consegne ? $"Asporto ({giorno}) — {ritiri} ritiri · {cons} consegne da evadere" : $"Asporto ({giorno}) — {ritiri} ritiri da evadere";

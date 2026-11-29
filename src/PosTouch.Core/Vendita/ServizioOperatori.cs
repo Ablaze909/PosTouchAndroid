@@ -98,7 +98,7 @@ namespace PosTouch.Core.Vendita
             var r = _vendite.Riepilogo(t);
             r.Movimenti = _archivio.Movimenti(t.Id);
             try { r.SospesiContantiCent = RettificaSospesiOperatore?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now, t.OperatoreId) ?? RettificaSospesi?.Invoke(t.Apertura, t.Chiusura ?? DateTime.Now) ?? 0; }
-            catch (Exception ex) { Diagnostica.LogManager.Warning($"Sospesi fattorini nel turno: {ex.Message}"); }
+            catch (Exception ex) { Diagnostica.LogManager.Warning($"Sospesi fattorini nel turno: {ex.Message}"); r.SospesiNonLetti = true; }
             return r;
         }
 
