@@ -16,6 +16,7 @@ namespace PosTouch.App.Servizi
             long creata = sw.ElapsedMilliseconds;
             (pagina as Controlli.PaginaPos)?.Prepara();   // tema pronto prima di andare a schermo: un solo disegno
             long tema = sw.ElapsedMilliseconds - creata;
+            if (pagina is ContentPage cp) Controlli.Comparsa.Entra(cp.Content);
             await da.Navigation.PushAsync(pagina, animated: false);
             (pagina as Controlli.PaginaPos)?.BloccaTocchi();   // il 2° tocco (es. sul tavolo) non batte un articolo sulla pagina nuova
             // tempi di apertura nel log (IMPOSTAZIONI → CONDIVIDI LOG): per trovare le schermate lente sul dispositivo vero
@@ -26,6 +27,9 @@ namespace PosTouch.App.Servizi
         public static Task<bool> Chiudi(Page pagina) => Esegui(async () =>
         {
             var nav = pagina.Navigation;
+            // la pagina sotto ricompare morbida
+            var stack = nav.NavigationStack;
+            if (stack.Count >= 2 && stack[stack.Count - 2] is ContentPage sotto) Controlli.Comparsa.Entra(sotto.Content);
             await nav.PopAsync(animated: false);
             (nav.NavigationStack.LastOrDefault() as Controlli.PaginaPos)?.BloccaTocchi();
         });

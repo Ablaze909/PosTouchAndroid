@@ -79,9 +79,10 @@ namespace PosTouch.App.Controlli
             return new Border
             {
                 HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center,
-                BackgroundColor = t.Scheda, StrokeThickness = 0,
+                // bordo sottile al posto dell'ombra sfumata: l'ombra su Android si ricalcola come immagine a ogni
+                // cambio di misura/trasparenza (finestre a scatti sui processori base); il velo scuro dietro basta a staccarla
+                BackgroundColor = t.Scheda, Stroke = new SolidColorBrush(t.Bordo), StrokeThickness = 1,
                 StrokeShape = new RoundRectangle { CornerRadius = 18 },
-                Shadow = new Shadow { Brush = new SolidColorBrush(Colors.Black), Opacity = 0.35f, Radius = 20, Offset = new Point(0, 8) },
                 Padding = new Thickness(padding),
                 Content = contenuto
             };
@@ -232,9 +233,9 @@ namespace PosTouch.App.Controlli
         {
             var t = T;
             b.BackgroundColor = t.Scheda;
-            b.Stroke = null; b.StrokeThickness = 0;
+            b.Stroke = new SolidColorBrush(t.Bordo); b.StrokeThickness = 1;   // niente ombra sfumata (vedi Scheda)
             b.StrokeShape = new RoundRectangle { CornerRadius = 18 };
-            b.Shadow = new Shadow { Brush = new SolidColorBrush(Colors.Black), Opacity = 0.35f, Radius = 20, Offset = new Point(0, 8) };
+            b.Shadow = null;
         }
 
         /// <summary>Un elemento appena entrato in una finestra: tasti grigi → secondari, verdi → verde OK; col tema Scuro sfondi chiari e testi scuri invertiti.</summary>

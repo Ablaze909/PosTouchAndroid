@@ -173,20 +173,41 @@ namespace PosTouch.App.Pagine
             // impostazioni o misura dei tasti; durante la combinazione i gusti si creano al momento
             List<View> tasti;
             var chiave = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, _latoTasto);
-            if (chiave != _chiaveCacheTasti) { _cacheTasti.Clear(); _chiaveCacheTasti = chiave; }
+            if (chiave != _chiaveCacheTasti) { _cacheTasti.Clear(); _griglieCategoria.Clear(); _chiaveCacheTasti = chiave; }
             // prezzi sui tasti del listino del conto: una cache per listino; i preferiti cambiano anche con la modalità
             var chiaveCategoria = (_categoriaCorrente == IdPreferiti ? IdPreferiti - 100 * ((int)ModoAttuale + 1) : _categoriaCorrente, Carrello.Listino);
-            if (_combinazione != null) tasti = articoli.Select(CreaTastoArticolo).ToList();
-            else if (!_cacheTasti.TryGetValue(chiaveCategoria, out tasti))
-                _cacheTasti[chiaveCategoria] = tasti = articoli.Select(CreaTastoArticolo).ToList();
-
-            GrigliaArticoli.BatchBegin();   // un solo ricalcolo della griglia invece di uno per tasto
-            try
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            if (_combinazione != null)
             {
-                GrigliaArticoli.Children.Clear();
-                foreach (var t in tasti) GrigliaArticoli.Children.Add(t);
+                // gusti della combinazione: creati al momento nella griglia di servizio
+                tasti = articoli.Select(CreaTastoArticolo).ToList();
+                GrigliaArticoli.BatchBegin();   // un solo ricalcolo della griglia invece di uno per tasto
+                try
+                {
+                    GrigliaArticoli.Children.Clear();
+                    foreach (var t in tasti) GrigliaArticoli.Children.Add(t);
+                }
+                finally { GrigliaArticoli.BatchCommit(); }
+                if (!ReferenceEquals(ScrollArticoli.Content, GrigliaArticoli)) ScrollArticoli.Content = GrigliaArticoli;
             }
-            finally { GrigliaArticoli.BatchCommit(); }
+            else
+            {
+                // una griglia GIÀ PRONTA per categoria (e listino): cambiare categoria = mostrarne un'altra,
+                // senza staccare e rimisurare tutti i tasti ogni volta
+                if (!_griglieCategoria.TryGetValue(chiaveCategoria, out var griglia))
+                {
+                    if (!_cacheTasti.TryGetValue(chiaveCategoria, out tasti))
+                        _cacheTasti[chiaveCategoria] = tasti = articoli.Select(CreaTastoArticolo).ToList();
+                    griglia = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, AlignContent = Microsoft.Maui.Layouts.FlexAlignContent.Start, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Start };
+                    foreach (var t in tasti) griglia.Children.Add(t);
+                    _griglieCategoria[chiaveCategoria] = griglia;
+                }
+                if (!ReferenceEquals(ScrollArticoli.Content, griglia)) ScrollArticoli.Content = griglia;
+            }
+            Dispatcher.Dispatch(() =>
+            {
+                if (sw.ElapsedMilliseconds > 100) PosTouch.Core.Diagnostica.LogManager.Info($"⏱ CATEGORIA: {sw.ElapsedMilliseconds} ms ({articoli.Count} articoli)");
+            });
 
             MessaggioVuoto.IsVisible = articoli.Count == 0;
             MessaggioVuoto.Text = catalogo.Categorie.Count == 0
@@ -198,6 +219,7 @@ namespace PosTouch.App.Pagine
         }
 
         private readonly Dictionary<(int categoria, int listino), List<View>> _cacheTasti = new();
+        private readonly Dictionary<(int categoria, int listino), FlexLayout> _griglieCategoria = new();
         private (int, int, double) _chiaveCacheTasti = (-1, -1, -1);
 
         private View CreaTastoArticolo(Prodotto p)
