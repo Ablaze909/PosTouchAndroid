@@ -66,6 +66,7 @@ namespace PosTouch.App.Dialoghi
             AggiornaTitolo();
             _errore2.IsVisible = false;
             _passo.Content = _passo2;
+            Dissolvenza(_passo);   // passaggio cliente → orario morbido
             Dimensiona(_riquadro, 680, 640);
             if (_orarioPronto)
             {

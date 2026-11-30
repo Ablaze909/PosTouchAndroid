@@ -85,8 +85,23 @@ namespace PosTouch.App.Dialoghi
             Loaded += (s, e) => { TastieraSchermo.Cambiata -= AdattaTastiera; TastieraSchermo.Cambiata += AdattaTastiera; };
             Unloaded += (s, e) => TastieraSchermo.Cambiata -= AdattaTastiera;
             AdattaTastiera();
-            // ordine nuovo: si scrive subito il nome (in modifica la tastiera si apre solo toccando il campo)
-            if (_cliente == null) Loaded += (s, e) => Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(80), () => _campo?.Focus());
+            // la tastiera NON si apre da sola (salita della tastiera + rimpaginazione proprio mentre la scheda compare:
+            // sembrava lenta): si apre toccando il campo del cliente.
+            // Comparsa morbida (0,12 s): il disegno della scheda non si vede "a pezzi"
+            _riquadro.Opacity = 0;
+            Loaded += (s, e) => Dissolvenza(_riquadro);
+        }
+
+        /// <summary>Dissolvenza breve in entrata; comunque visibile entro 0,4 s (animazioni di Android spente o interrotte).</summary>
+        private void Dissolvenza(VisualElement v)
+        {
+            try
+            {
+                v.Opacity = 0;
+                _ = v.FadeTo(1, 120, Easing.CubicOut);
+                Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(400), () => v.Opacity = 1);
+            }
+            catch { v.Opacity = 1; }
         }
 
         private void AdattaTastiera()
@@ -121,7 +136,9 @@ namespace PosTouch.App.Dialoghi
             _icona.Text = StileFinestre.IcoPersona;
             AggiornaTitolo();
             DisegnaAttuale();
+            bool cambio = _passo.Content != null && _passo.Content != _passo1;
             _passo.Content = _passo1;
+            if (cambio) Dissolvenza(_passo);
             _errore1.IsVisible = false;
             Dimensiona(_riquadro, 680, 560);
         }
