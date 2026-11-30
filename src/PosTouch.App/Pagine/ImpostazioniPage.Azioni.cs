@@ -253,6 +253,38 @@ namespace PosTouch.App.Pagine
                                           "Sceglilo di nuovo in 🍽️ SALE E STAMPE, altrimenti ai tavoli verrebbe aggiunto l'articolo sbagliato.");
         }
 
+        private async void OnSalvaLog(object sender, EventArgs e)
+        {
+            try
+            {
+                var nome = await Task.Run(ManutenzioneDati.SalvaLogInDownload);
+                if (nome == null) { await MessaggioBox.Info("LOG", "Nessun log presente."); return; }
+                await MessaggioBox.Successo("💾 LOG SALVATO", $"File salvato nella cartella Download:\n\n{nome}\n\nPrendilo col cavo USB dal PC (Download) o col file manager.");
+            }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Salva log: {ex}");
+                await MessaggioBox.Errore("LOG", $"Log NON salvato:\n{ex.Message}\n\nUsa ⏱ VEDI TEMPI e fai una foto.");
+            }
+        }
+
+        private async void OnVediTempi(object sender, EventArgs e)
+        {
+            try
+            {
+                var righe = await Task.Run(() => ManutenzioneDati.RigheTempi(25));
+                if (righe.Count == 0)
+                {
+                    await MessaggioBox.Info("⏱ TEMPI", "Nessun tempo nel log.\n\nMetti il livello di log su INFO, salva, usa l'app (cambia sala, apri asporto e impostazioni) e riprova.");
+                    return;
+                }
+                // solo ora e testo: la riga intera non ci sta a schermo
+                var testo = string.Join("\n", righe.Select(r => { int i = r.IndexOf("⏱"); string ora = r.Length >= 19 ? r.Substring(11, 8) : ""; return $"{ora} {r.Substring(i)}"; }));
+                await MessaggioBox.Info("⏱ TEMPI (ultimi)", testo);
+            }
+            catch (Exception ex) { await MessaggioBox.Errore("⏱ TEMPI", ex.Message); }
+        }
+
         private async void OnCondividiLog(object sender, EventArgs e)
         {
             try

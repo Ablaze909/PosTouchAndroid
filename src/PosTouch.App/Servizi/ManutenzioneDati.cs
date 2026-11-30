@@ -132,5 +132,62 @@ namespace PosTouch.App.Servizi
             }
             return copia;
         }
+
+        /// <summary>
+        /// 💾 Copia del log nella cartella Download del dispositivo (si prende col cavo USB o col file manager).
+        /// Restituisce il nome del file salvato.
+        /// </summary>
+        public static string SalvaLogInDownload()
+        {
+            var copia = CopiaLog();
+            if (copia == null) return null;
+            string nome = Path.GetFileName(copia);
+#if ANDROID
+            if (OperatingSystem.IsAndroidVersionAtLeast(29))
+            {
+                var resolver = Android.App.Application.Context.ContentResolver;
+                var valori = new Android.Content.ContentValues();
+                valori.Put(Android.Provider.MediaStore.IMediaColumns.DisplayName, nome);
+                valori.Put(Android.Provider.MediaStore.IMediaColumns.MimeType, "text/plain");
+                valori.Put(Android.Provider.MediaStore.IMediaColumns.RelativePath, Android.OS.Environment.DirectoryDownloads);
+                var uri = resolver.Insert(Android.Provider.MediaStore.Downloads.ExternalContentUri, valori)
+                          ?? throw new IOException("La cartella Download non è disponibile.");
+                using var dest = resolver.OpenOutputStream(uri) ?? throw new IOException("Impossibile scrivere nella cartella Download.");
+                using var src = File.OpenRead(copia);
+                src.CopyTo(dest);
+                return nome;
+            }
+#pragma warning disable CS0618
+            string cartella = Android.OS.Environment.GetExternalStoragePublicDirectory(Android.OS.Environment.DirectoryDownloads)?.AbsolutePath
+                              ?? throw new IOException("La cartella Download non è disponibile.");
+#pragma warning restore CS0618
+            File.Copy(copia, Path.Combine(cartella, nome), true);
+            return nome;
+#else
+            return nome;
+#endif
+        }
+
+        /// <summary>⏱ Ultime righe dei tempi (sale, asporto, aperture pagine) per vederle a schermo e fotografarle.</summary>
+        public static List<string> RigheTempi(int max = 30)
+        {
+            LogManager.Svuota();
+            string percorso = LogManager.Percorso;
+            var righe = new List<string>();
+            if (percorso == null) return righe;
+            foreach (var f in new[] { percorso + ".1", percorso })
+            {
+                if (!File.Exists(f)) continue;
+                try
+                {
+                    using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var r = new StreamReader(fs);
+                    string l;
+                    while ((l = r.ReadLine()) != null) if (l.Contains("⏱")) righe.Add(l);
+                }
+                catch { }
+            }
+            return righe.Skip(Math.Max(0, righe.Count - max)).ToList();
+        }
     }
 }
