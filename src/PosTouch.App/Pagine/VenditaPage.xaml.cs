@@ -332,7 +332,12 @@ namespace PosTouch.App.Pagine
             tap.Tapped += async (s, e) =>
             {
                 Premuto(vista);   // effetto breve e fisso: si vede anche se l'azione dura pochi millesimi
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                int finestre = Dialoghi.Dialogo.Mostrati;
                 await azione();
+                // tocchi lenti nel log (le azioni con una finestra di mezzo risultano lunghe: si guardano quelle senza)
+                if (sw.ElapsedMilliseconds > 150 && finestre == Dialoghi.Dialogo.Mostrati)
+                    PosTouch.Core.Diagnostica.LogManager.Info($"⏱ TOCCO vendita: {sw.ElapsedMilliseconds} ms");
             };
             vista.GestureRecognizers.Add(tap);
         }

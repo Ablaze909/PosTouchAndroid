@@ -109,6 +109,9 @@ namespace PosTouch.App.Dialoghi
     {
         private static readonly List<Type> _aperti = new List<Type>();
 
+        /// <summary>Quante finestre sono state aperte finora (per i tempi dei tocchi: quelli con una finestra in mezzo non contano).</summary>
+        public static int Mostrati { get; private set; }
+
         /// <summary>Pagina attualmente in primo piano (dove aprire il dialogo).</summary>
         private static PaginaPos PaginaAttiva()
         {
@@ -126,6 +129,7 @@ namespace PosTouch.App.Dialoghi
         /// </summary>
         public static async Task<T> Mostra<T>(DialogoBase<T> dialogo)
         {
+            Mostrati++;
             var pagina = PaginaAttiva();
             // nel mezzo di un cambio pagina può non esserci ancora una pagina: si aspetta un poco (prima la risposta era "NO")
             for (long i = 0; pagina == null && i < dialogo.AttesaPaginaMs / 100; i++) { await Task.Delay(100); pagina = PaginaAttiva(); }

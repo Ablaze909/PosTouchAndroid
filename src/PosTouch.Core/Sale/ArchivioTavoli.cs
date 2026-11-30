@@ -34,7 +34,10 @@ namespace PosTouch.Core.Sale
             var c = new SqliteConnection(_connString);
             c.Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=30000; PRAGMA foreign_keys=ON;";
+            // NORMAL (standard Android con WAL): il file resta sempre integro anche senza corrente; si può perdere solo
+            // l'ultimo salvataggio se la corrente salta in quell'istante. FULL costava 0,5–1 s a salvataggio sulle eMMC economiche.
+            // Vendite e operatori restano FULL (si scrivono di rado).
+            cmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=30000; PRAGMA foreign_keys=ON;";
             cmd.ExecuteNonQuery();
             return c;
         }
@@ -272,6 +275,18 @@ namespace PosTouch.Core.Sale
         /// così uno storno non si perde se l'app viene chiusa prima di uscire dal tavolo.</param>
         public void Salva(TavoloAperto t, IList<RigaScontrino> righe, IEnumerable<JobStampa> stampe = null, IEnumerable<StornoRegistrato> storni = null,
                           bool liberaSeVuoto = false, IEnumerable<RigaScontrino> storniPendenti = null)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { SalvaInterno(t, righe, stampe, storni, liberaSeVuoto, storniPendenti); }
+            finally
+            {
+                if (sw.ElapsedMilliseconds > 100)
+                    LogManager.Info($"⏱ SALVA {t?.SalaId}:{t?.Numero}: {sw.ElapsedMilliseconds} ms ({righe?.Count ?? 0} righe)");
+            }
+        }
+
+        private void SalvaInterno(TavoloAperto t, IList<RigaScontrino> righe, IEnumerable<JobStampa> stampe, IEnumerable<StornoRegistrato> storni,
+                                  bool liberaSeVuoto, IEnumerable<RigaScontrino> storniPendenti)
         {
             lock (_lock)
             {
