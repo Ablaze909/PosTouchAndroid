@@ -13,7 +13,7 @@ namespace PosTouch.App.Pagine
 
         private string _firmaSchede;
 
-        private void CostruisciSchede()
+        private void CostruisciSchede(List<TavoloAperto> aperti)
         {
             // ogni 10 s: si ridisegna solo se è cambiato qualcosa (sala attiva, sale, stampe in errore, deviazioni)
             // anche con le comande spente, se in coda c'è ancora qualcosa (lo spooler continua a mandarlo)
@@ -21,8 +21,7 @@ namespace PosTouch.App.Pagine
             bool deviata = ContestoCassa.Spooler.Deviazioni().Count > 0;
             bool mostraCoda = Cfg.AbilitaComande || inErrore > 0 || deviata;
             // pallino: 🟢 almeno un tavolo/conto occupato, 🔴 tutti occupati, niente se la sala è libera
-            List<TavoloAperto> aperti;
-            try { aperti = ContestoCassa.Tavoli.Aperti(); } catch { aperti = new List<TavoloAperto>(); }
+            aperti ??= new List<TavoloAperto>();   // letti una volta sola, fuori dal disegno
             var pallini = Sale().ToDictionary(x => x.Id, x => Pallino(x, aperti));
             string firma = string.Join("|", _salaCorrente, ContestoCassa.VersioneImpostazioni, Cfg.AbilitaComande, inErrore, deviata,
                                        string.Join(",", Sale().Select(x => x.Id + ":" + x.Nome + ":" + pallini[x.Id])));

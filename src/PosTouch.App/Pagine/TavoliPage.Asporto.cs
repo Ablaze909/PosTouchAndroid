@@ -158,12 +158,13 @@ namespace PosTouch.App.Pagine
             var l = new List<VoceAsporto>();
             // ordini pagati con un'aggiunta aperta: si vede UNA sola scheda (l'aggiunta), con già pagato e da pagare
             var conAggiunta = new Dictionary<long, OrdineAsporto>();
-            foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AggiuntaDi > 0))
+            var apertiAsporto = ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato).ToList();   // una lettura sola
+            foreach (var t in apertiAsporto.Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Asporto?.AggiuntaDi > 0))
             {
                 var o = ContestoCassa.Tavoli.OrdineRegistro(t.Asporto.AggiuntaDi);
                 if (o != null) conAggiunta[o.TavoloId] = o;
             }
-            foreach (var t in ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato))
+            foreach (var t in apertiAsporto)
             {
                 var a = t.Asporto ?? new DatiAsporto();
                 // OGGI comprende anche gli ordini ancora aperti dei giorni prima (rimasti indietro: vanno visti e chiusi)
@@ -222,6 +223,7 @@ namespace PosTouch.App.Pagine
             _asportoInCorso = true;
             _asportoDaRifare = false;
             int giro = ++_giroAsporto;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             List<VoceAsporto> voci;
             int sospesi;
             try
@@ -237,7 +239,10 @@ namespace PosTouch.App.Pagine
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Elenco asporto: {ex.Message}"); return; }
             finally { _asportoInCorso = false; }
             if (giro != _giroAsporto || !_vistaAsporto.IsVisible) return;
+            long lettura = sw.ElapsedMilliseconds;
             MostraAsporto(voci, sospesi);
+            if (sw.ElapsedMilliseconds > 150)
+                PosTouch.Core.Diagnostica.LogManager.Info($"⏱ ASPORTO: {sw.ElapsedMilliseconds} ms (lettura {lettura} ms, {voci.Count} ordini)");
             if (_asportoDaRifare) CostruisciAsporto();
         }
 

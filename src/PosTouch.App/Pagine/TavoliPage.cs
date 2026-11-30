@@ -30,12 +30,6 @@ namespace PosTouch.App.Pagine
         }
 
         private readonly Grid _schede = new Grid { ColumnSpacing = 0 };
-        private readonly FlexLayout _griglia = new FlexLayout
-        {
-            Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
-            JustifyContent = Microsoft.Maui.Layouts.FlexJustify.Center,
-            AlignContent = Microsoft.Maui.Layouts.FlexAlignContent.Start
-        };
         private readonly Label _info = new Label { FontSize = 14, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#263238"), VerticalOptions = LayoutOptions.Center };
         private Button _coda;
         private int _salaCorrente;
@@ -66,7 +60,7 @@ namespace PosTouch.App.Pagine
             var radice = new Grid { RowDefinitions = { new(new GridLength(48)), new(GridLength.Auto), new(GridLength.Star) } };
             radice.Add(testa, 0, 0);
             radice.Add(infoBar, 0, 1);
-            _scrollGriglia = new ScrollView { Content = _griglia, Margin = new Thickness(10, 6, 10, 10) };
+            _scrollGriglia = new ScrollView { Margin = new Thickness(10, 6, 10, 10) };
             radice.Add(_scrollGriglia, 0, 2);
             radice.Add(_vistaAsporto, 0, 2);
             Content = radice;
@@ -164,8 +158,7 @@ namespace PosTouch.App.Pagine
             double lato = width < 1100 ? 130 : Math.Clamp(Math.Floor(area / perRiga) - 12, 130, 180);
             if (Math.Abs(lato - LatoSlot) > 2)
             {
-                LatoSlot = lato;
-                _firmaTavoli = null;   // ridisegna con la misura nuova
+                LatoSlot = lato;   // le mappe si rifanno con la misura nuova (Lato diverso)
                 Aggiorna();
             }
         }
@@ -176,19 +169,36 @@ namespace PosTouch.App.Pagine
         /// Rinfresco (timer ogni 10 s, spooler): un errore del database non deve aprire un messaggio ogni 10 secondi
         /// né chiudere l'app. Si scrive nel log una volta e si riprova al giro dopo.
         /// </summary>
-        private void Aggiorna()
+        private bool _aggiornaInCorso, _aggiornaDaRifare;
+        private int _salaDisegnata = -1;
+
+        /// <summary>Lettura dal database in background, poi disegno solo di ciò che è cambiato. Tempi nel log se lento.</summary>
+        private async void Aggiorna()
         {
+            if (_aggiornaInCorso) { _aggiornaDaRifare = true; return; }   // un giro alla volta: quello chiesto nel frattempo si rifà subito dopo
+            _aggiornaInCorso = true;
+            _aggiornaDaRifare = false;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                CostruisciSchede();
-                CostruisciTavoli();
+                var dati = await Task.Run(LeggiDati);
+                long lettura = sw.ElapsedMilliseconds;
+                bool cambioSala = _salaDisegnata != _salaCorrente;
+                CostruisciSchede(dati.Aperti);
+                CostruisciTavoli(dati);
+                _salaDisegnata = _salaCorrente;
                 _erroreSegnalato = false;
+                long tot = sw.ElapsedMilliseconds;
+                if (cambioSala || tot > 150)
+                    PosTouch.Core.Diagnostica.LogManager.Info($"⏱ SALE: {(cambioSala ? "cambio sala" : "rinfresco")} {tot} ms (lettura {lettura} ms, tavoli ridisegnati {_ultimiRifatti})");
             }
             catch (Exception ex)
             {
                 if (!_erroreSegnalato) PosTouch.Core.Diagnostica.LogManager.Error($"Mappa tavoli non aggiornata: {ex}");
                 _erroreSegnalato = true;
             }
+            finally { _aggiornaInCorso = false; }
+            if (_aggiornaDaRifare && _visibile) Aggiorna();
         }
 
     }

@@ -11,47 +11,91 @@ namespace PosTouch.App.Pagine
     {
         // ══════════════ griglia tavoli (CaricaGrigliaSlot del PC) ══════════════
 
-        private string _firmaTavoli;
+        /// <summary>
+        /// Mappa già disegnata di una sala: resta in memoria, così il cambio sala è immediato.
+        /// Al rinfresco si rifà solo il riquadro del tavolo che è cambiato (prima si ridisegnava tutta la sala).
+        /// </summary>
+        private sealed class MappaSala
+        {
+            public FlexLayout Griglia;
+            public string[] Firme;
+            public double Lato;
+            public int Versione;
+            public readonly Dictionary<int, Label> Tempi = new Dictionary<int, Label>();
+        }
+        private readonly Dictionary<int, MappaSala> _mappe = new Dictionary<int, MappaSala>();
 
-        private void CostruisciTavoli()
+        /// <summary>Dati letti dal database FUORI dal thread grafico (lo schermo non si blocca durante la lettura).</summary>
+        private sealed class DatiMappa
+        {
+            public List<TavoloAperto> Aperti = new List<TavoloAperto>();
+            public HashSet<string> Errori = new HashSet<string>();
+        }
+
+        private static DatiMappa LeggiDati()
+        {
+            var d = new DatiMappa();
+            d.Aperti = ContestoCassa.Tavoli.Aperti();
+            d.Errori = ContestoCassa.Tavoli.TavoliConErroreStampa();
+            return d;
+        }
+
+        private FlexLayout NuovaGriglia() => new FlexLayout
+        {
+            Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap,
+            JustifyContent = Microsoft.Maui.Layouts.FlexJustify.Center,
+            AlignContent = Microsoft.Maui.Layouts.FlexAlignContent.Start
+        };
+
+        /// <summary>Riquadro di un tavolo: cambia solo se cambia questa stringa (i minuti si aggiornano a parte).</summary>
+        private static string FirmaSlot(int numero, TavoloAperto t, bool errore) => t == null ? $"{numero}|libero|{errore}"
+            : $"{numero}|{t.TotaleCent}|{t.Preconto}|{t.PortataCorrente}|{t.PortataMassima}|{t.DaComandare}|{t.StorniDaInviare}|{t.NomeCliente}|{t.FinePasto}|{Fermo(t)}|{t.Apertura:yyyyMMddHHmm}|{errore}";
+
+        private void CostruisciTavoli(DatiMappa d)
         {
             var sala = Sale().FirstOrDefault(x => x.Id == _salaCorrente);
             bool asporto = sala?.Id == ConfigSale.SalaAsporto;
             _scrollGriglia.IsVisible = _legenda.IsVisible = !asporto;
             _vistaAsporto.IsVisible = _filtriAsporto.IsVisible = asporto;
             if (asporto) { CostruisciAsporto(); return; }
-            if (sala == null) { _griglia.Children.Clear(); _firmaTavoli = null; _info.Text = "Nessuna sala configurata: IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🍽️ SALE E TAVOLI"; return; }
-            var aperti = ContestoCassa.Tavoli.Aperti().Where(t => t.SalaId == sala.Id && t.Occupato).ToDictionary(t => t.Numero);
-            var errori = ContestoCassa.Tavoli.TavoliConErroreStampa();
+            if (sala == null) { _scrollGriglia.Content = null; _mappe.Clear(); _info.Text = "Nessuna sala configurata: IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🍽️ SALE E TAVOLI"; return; }
+            var aperti = d.Aperti.Where(t => t.SalaId == sala.Id && t.Occupato).GroupBy(t => t.Numero).ToDictionary(g => g.Key, g => g.First());
+            int n = Math.Max(1, sala.NumeroTavoli);
 
-            // aggiornamento ogni 10 s: si ridisegna solo se qualcosa è cambiato davvero (prestazioni)
-            string firma = $"{sala.Id}|{sala.NumeroIniziale}|{sala.NumeroTavoli}|{string.Join(",", errori)}|" +
-                           string.Join(";", aperti.Values.OrderBy(t => t.Numero).Select(t =>
-                               $"{t.Numero}:{t.TotaleCent}:{t.Preconto}:{t.PortataCorrente}:{t.PortataMassima}:{t.DaComandare}:{t.StorniDaInviare}:{t.NomeCliente}:{t.FinePasto}:{Fermo(t)}"));
-            // i minuti non sono nella firma (prima si rifaceva tutta la mappa ogni minuto): si aggiorna solo il testo
-            if (firma == _firmaTavoli && _griglia.Children.Count > 0)
+            _mappe.TryGetValue(sala.Id, out var m);
+            bool tutta = m == null || m.Firme.Length != n || Math.Abs(m.Lato - LatoSlot) > 0.5 || m.Versione != ContestoCassa.VersioneImpostazioni;
+            if (tutta)
             {
-                foreach (var (numero, et) in _etichetteTempi)
-                    if (aperti.TryGetValue(numero, out var ta)) { var testo = StrisciaTempi(ta); if (testo != null && et.Text != testo) et.Text = testo; }
-                return;
+                m = new MappaSala { Griglia = NuovaGriglia(), Firme = new string[n], Lato = LatoSlot, Versione = ContestoCassa.VersioneImpostazioni };
+                _mappe[sala.Id] = m;
             }
-            _firmaTavoli = firma;
-            _etichetteTempi.Clear();
-
-            _griglia.BatchBegin();
-            _griglia.Children.Clear();
-            for (int k = 0; k < Math.Max(1, sala.NumeroTavoli); k++)
+            _etichetteTempi = m.Tempi;   // le etichette dei minuti create da qui in poi sono di questa sala
+            int rifatti = 0;
+            if (tutta) m.Griglia.BatchBegin();
+            for (int k = 0; k < n; k++)
             {
                 int numero = sala.NumeroIniziale + k;
                 aperti.TryGetValue(numero, out var t);
-                bool errore = t != null && errori.Contains($"{sala.Id}:{numero}");
-                _griglia.Add(sala.Id == ConfigSale.SalaConti ? SlotConto(sala, numero, t) : SlotTavolo(sala, numero, t, errore));
+                bool errore = t != null && d.Errori.Contains($"{sala.Id}:{numero}");
+                string f = FirmaSlot(numero, t, errore);
+                if (!tutta && m.Firme[k] == f) continue;
+                m.Firme[k] = f;
+                m.Tempi.Remove(numero);
+                var slot = sala.Id == ConfigSale.SalaConti ? SlotConto(sala, numero, t) : SlotTavolo(sala, numero, t, errore);
+                if (tutta) m.Griglia.Add(slot); else m.Griglia.Children[k] = slot;
+                rifatti++;
             }
-            _griglia.BatchCommit();
+            if (tutta) m.Griglia.BatchCommit();
+            // minuti dei tavoli non ridisegnati
+            foreach (var (numero, et) in m.Tempi)
+                if (aperti.TryGetValue(numero, out var ta)) { var testo = StrisciaTempi(ta); if (testo != null && et.Text != testo) et.Text = testo; }
+            if (!ReferenceEquals(_scrollGriglia.Content, m.Griglia)) _scrollGriglia.Content = m.Griglia;
+            _ultimiRifatti = rifatti;
             _info.Text = sala.Id == ConfigSale.SalaConti
                 ? $"Conti sospesi — {aperti.Count} / {sala.NumeroTavoli} occupati"
                 : $"{sala.Nome} — {aperti.Count} / {sala.NumeroTavoli} tavoli occupati";
         }
+        private int _ultimiRifatti;
 
         private static string Euro(int cent) => $"€ {cent / 100m:N2}";
         private static Label Testo(string t, double size, string colore, bool grassetto = false, double sopra = 0) => new Label
@@ -141,7 +185,7 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>"1h 20 · VAI 8'": da quanto è aperto e l'ultimo evento (ordine o VAI). Cambia una volta al minuto.</summary>
-        private readonly Dictionary<int, Label> _etichetteTempi = new Dictionary<int, Label>();
+        private Dictionary<int, Label> _etichetteTempi = new Dictionary<int, Label>();
         private Label EtichettaTempi(int numero, Label l) { _etichetteTempi[numero] = l; return l; }
 
         private static string StrisciaTempi(TavoloAperto t)

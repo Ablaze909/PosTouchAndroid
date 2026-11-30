@@ -11,10 +11,15 @@ namespace PosTouch.App.Servizi
         /// <summary>Restituisce false se la navigazione non è avvenuta (un'altra era in corso o errore).</summary>
         public static Task<bool> Apri(Page da, Func<Page> crea) => Esegui(async () =>
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var pagina = crea();
+            long creata = sw.ElapsedMilliseconds;
             (pagina as Controlli.PaginaPos)?.Prepara();   // tema pronto prima di andare a schermo: un solo disegno
+            long tema = sw.ElapsedMilliseconds - creata;
             await da.Navigation.PushAsync(pagina, animated: false);
             (pagina as Controlli.PaginaPos)?.BloccaTocchi();   // il 2° tocco (es. sul tavolo) non batte un articolo sulla pagina nuova
+            // tempi di apertura nel log (IMPOSTAZIONI → CONDIVIDI LOG): per trovare le schermate lente sul dispositivo vero
+            PosTouch.Core.Diagnostica.LogManager.Info($"⏱ APRI {pagina.GetType().Name}: {sw.ElapsedMilliseconds} ms (costruzione {creata}, tema {tema}, a schermo {sw.ElapsedMilliseconds - creata - tema})");
         });
 
         /// <summary>Restituisce false se la pagina non è stata chiusa (un'altra navigazione era in corso o errore).</summary>

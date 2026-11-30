@@ -21,8 +21,11 @@ namespace PosTouch.App.Pagine
 
         public ImpostazioniPage()
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             InitializeComponent();
+            long xaml = sw.ElapsedMilliseconds;
             Carica(ContestoCassa.Impostazioni);
+            PosTouch.Core.Diagnostica.LogManager.Info($"⏱ IMPOSTAZIONI: schermata {xaml} ms, valori {sw.ElapsedMilliseconds - xaml} ms");
             MostraScheda(0);
             var cat = ContestoCassa.Catalogo;
             InfoCatalogo.Text = cat.Presente
