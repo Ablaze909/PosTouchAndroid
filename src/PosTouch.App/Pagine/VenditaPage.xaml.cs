@@ -335,9 +335,15 @@ namespace PosTouch.App.Pagine
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 int finestre = Dialoghi.Dialogo.Mostrati;
                 await azione();
-                // tocchi lenti nel log (le azioni con una finestra di mezzo risultano lunghe: si guardano quelle senza)
-                if (sw.ElapsedMilliseconds > 150 && finestre == Dialoghi.Dialogo.Mostrati)
-                    PosTouch.Core.Diagnostica.LogManager.Info($"⏱ TOCCO vendita: {sw.ElapsedMilliseconds} ms");
+                long logica = sw.ElapsedMilliseconds;
+                // tocchi lenti nel log (le azioni con una finestra di mezzo risultano lunghe: si guardano quelle senza).
+                // "disegno" = da fine azione al primo momento libero dello schermo (impaginazione delle righe ecc.)
+                if (finestre == Dialoghi.Dialogo.Mostrati)
+                    vista.Dispatcher.Dispatch(() =>
+                    {
+                        if (sw.ElapsedMilliseconds > 150)
+                            PosTouch.Core.Diagnostica.LogManager.Info($"⏱ TOCCO vendita: {sw.ElapsedMilliseconds} ms (azione {logica}, disegno {sw.ElapsedMilliseconds - logica})");
+                    });
             };
             vista.GestureRecognizers.Add(tap);
         }

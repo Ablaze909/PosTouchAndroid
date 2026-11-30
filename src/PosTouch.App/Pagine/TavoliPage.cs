@@ -54,8 +54,12 @@ namespace PosTouch.App.Pagine
             bool giaInPila = _unica != null && da.Navigation.NavigationStack.Contains(_unica);
             if (_unica == null || giaInPila || _versioneUnica != ContestoCassa.VersioneImpostazioni)
             {
+                try { _unica?.DisconnectHandlers(); } catch { }   // la vecchia (impostazioni cambiate) libera le sue viste
                 _unica = new TavoliPage();
                 _versioneUnica = ContestoCassa.VersioneImpostazioni;
+                // chiusa la pagina, Android NON butta le sue viste: al ritorno in sala ricompare subito
+                // (prima le ricostruiva ogni volta: ~1 s "a schermo" anche con la pagina già pronta)
+                HandlerProperties.SetDisconnectPolicy(_unica, HandlerDisconnectPolicy.Manual);
             }
             return _unica;
         }
