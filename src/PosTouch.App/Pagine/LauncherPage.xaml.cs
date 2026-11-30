@@ -45,6 +45,7 @@ namespace PosTouch.App.Pagine
             AggiornaOra();
             _orologio.Start();
             if (!_deviazioniControllate) { _deviazioniControllate = true; Dispatcher.Dispatch(async () => await ControllaDeviazioniAsync()); }
+            if (!_venditaPreparata) { _venditaPreparata = true; Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(800), PreparaVendita); }
             if (ContestoCassa.AvvisiAvvio.Count > 0)
             {
                 var avvisi = ContestoCassa.AvvisiAvvio.ToList();
@@ -54,6 +55,25 @@ namespace PosTouch.App.Pagine
         }
 
         private static bool _deviazioniControllate;
+        private static bool _venditaPreparata;
+
+        /// <summary>
+        /// Schermata di vendita costruita (anche le viste Android) mentre si guarda la pagina iniziale:
+        /// il primo VENDITA non aspetta più ~2,5 s. Se non riesce, si costruisce come prima al primo tocco.
+        /// </summary>
+        private void PreparaVendita()
+        {
+            try
+            {
+                if (Navigation.NavigationStack.LastOrDefault() != this || Handler?.MauiContext == null) return;   // si è già andati altrove
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var v = ContestoCassa.PaginaVendita;
+                v.Prepara();
+                if (v.Handler == null) v.ToPlatform(Handler.MauiContext);
+                PosTouch.Core.Diagnostica.LogManager.Info($"⏱ VENDITA preparata all'avvio: {sw.ElapsedMilliseconds} ms");
+            }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Vendita non preparata all'avvio: {ex.Message}"); }
+        }
 
         /// <summary>ControllaDeviazioniSalvate del PC: all'avvio chiede se le stampanti deviate funzionano di nuovo.</summary>
         private static async Task ControllaDeviazioniAsync()

@@ -55,7 +55,13 @@ namespace PosTouch.App.Dialoghi
         {
             _inPasso2 = true;
             _passo2Dal = Environment.TickCount64;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool primaVolta = _passo2 == null;
             _passo2 ??= CostruisciPasso2();
+            long costruzione = sw.ElapsedMilliseconds;
+            // tempo fino a schermata disegnata (log ⏱ per trovare la parte lenta sul dispositivo)
+            Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(1), () =>
+                PosTouch.Core.Diagnostica.LogManager.Info($"⏱ ASPORTO ORARIO a schermo: {sw.ElapsedMilliseconds} ms (costruzione {costruzione}{(primaVolta ? "" : ", già pronta")})"));
             _icona.Text = "\U000F0150";   // orologio
             AggiornaTitolo();
             _errore2.IsVisible = false;
@@ -186,8 +192,10 @@ namespace PosTouch.App.Dialoghi
             var orarioPrima = _orario;
             int passo = Passo;
             List<FasciaOraria> fasce;
+            var swF = System.Diagnostics.Stopwatch.StartNew();
             try { fasce = await Task.Run(() => Fasce(giorno)); }
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Fasce asporto: {ex}"); fasce = new List<FasciaOraria>(); }
+            if (swF.ElapsedMilliseconds > 100) PosTouch.Core.Diagnostica.LogManager.Info($"⏱ ASPORTO FASCE: lettura {swF.ElapsedMilliseconds} ms ({fasce.Count} fasce)");
             if (giro != _caricamento) return;   // nel frattempo si è cambiato giorno di nuovo
             try
             {

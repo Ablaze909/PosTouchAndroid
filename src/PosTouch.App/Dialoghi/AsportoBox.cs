@@ -40,6 +40,9 @@ namespace PosTouch.App.Dialoghi
         /// <param name="tavoloId">Ordine in modifica (non conta nella sua fascia), 0 se nuovo.</param>
         public AsportoBox(DatiAsporto dati, long tavoloId)
         {
+            var swApri = System.Diagnostics.Stopwatch.StartNew();
+            Dispatcher?.DispatchDelayed(TimeSpan.FromMilliseconds(1), () =>
+                PosTouch.Core.Diagnostica.LogManager.Info($"⏱ ASPORTO SCHEDA CLIENTE a schermo: {swApri.ElapsedMilliseconds} ms"));
             _d = dati?.Copia() ?? new DatiAsporto();
             if (!Cfg.AbilitaConsegna && tavoloId == 0) _d.Consegna = false;   // un ordine già fatto non cambia tipo da solo
             _tavoloId = tavoloId;

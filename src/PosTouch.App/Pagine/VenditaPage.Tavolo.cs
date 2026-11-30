@@ -227,9 +227,14 @@ namespace PosTouch.App.Pagine
             }
         }
 
+        /// <summary>
+        /// Uscita dal tavolo: la lista si stacca dallo scontrino, così riordino delle portate e svuotamento non si vedono
+        /// riga per riga. Prima la si ricollegava a una COPIA delle righe: Android le rimisurava tutte (con 70 righe
+        /// ~0,8 s di ritorno in sala); staccata non costa nulla (la pagina sta per lasciare il posto alla sala).
+        /// </summary>
         private void CongelaLista()
         {
-            if (ListaRighe.ItemsSource is not List<RigaScontrino>) ListaRighe.ItemsSource = Carrello.Righe.ToList();
+            if (ListaRighe.ItemsSource != null) ListaRighe.ItemsSource = null;
         }
 
         private void ScongelaLista() => ListaRighe.ItemsSource = Carrello.Righe;
