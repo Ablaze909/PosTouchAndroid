@@ -48,7 +48,7 @@ namespace PosTouch.App.Pagine
             _codice = new Entry
             {
                 Placeholder = "▮▮ Leggi il barcode del foglio consegna (o scrivi il numero della consegna) e premi Invio",
-                FontSize = 17, BackgroundColor = Colors.Transparent, IsTextPredictionEnabled = false, IsSpellCheckEnabled = false, ReturnType = ReturnType.Search
+                FontSize = 17, BackgroundColor = Colors.Transparent, TextColor = Ui.C("#111111"), PlaceholderColor = Ui.C("#90A4AE"), IsTextPredictionEnabled = false, IsSpellCheckEnabled = false, ReturnType = ReturnType.Search
             };
             _codice.Completed += async (s, e) =>
             {

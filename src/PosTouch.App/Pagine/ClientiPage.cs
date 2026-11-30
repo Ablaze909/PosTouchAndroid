@@ -38,7 +38,7 @@ namespace PosTouch.App.Pagine
             nuovo.WidthRequest = 130; chiudi.WidthRequest = 120;
             testa.Add(nuovo, 1, 0); testa.Add(chiudi, 2, 0);
 
-            _cerca = new Entry { Placeholder = "🔍 Cerca per nome o telefono...", FontSize = 17, BackgroundColor = Colors.Transparent, IsTextPredictionEnabled = false };
+            _cerca = new Entry { Placeholder = "🔍 Cerca per nome o telefono...", FontSize = 17, BackgroundColor = Colors.Transparent, TextColor = Ui.C("#111111"), PlaceholderColor = Ui.C("#90A4AE"), IsTextPredictionEnabled = false };
             _cerca.TextChanged += (s, e) => Programma();
             var barra = Ui.Riquadro(_cerca, "#FFFFFF", 10, new Thickness(12, 0), "#CFD8DC", 1);
             barra.Margin = new Thickness(14, 12, 14, 4);

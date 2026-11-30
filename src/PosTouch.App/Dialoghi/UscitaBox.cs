@@ -17,7 +17,7 @@ namespace PosTouch.App.Dialoghi
         public UscitaBox(Uscita originale)
         {
             _u = originale.Copia();
-            _nome = new Entry { Text = _u.Nome, FontSize = 22, MaxLength = 20, BackgroundColor = Ui.C("#FAFAFA"), Keyboard = Keyboard.Text };
+            _nome = new Entry { Text = _u.Nome, FontSize = 22, MaxLength = 20, BackgroundColor = Ui.C("#FAFAFA"), TextColor = Ui.C("#111111"), PlaceholderColor = Ui.C("#9E9E9E"), Keyboard = Keyboard.Text };
             _escludiAltre = new CheckBox { IsChecked = _u.EscludiAltre, Color = Ui.C("#00897B") };
             _escludiInAltre = new CheckBox { IsChecked = _u.EscludiInAltre, Color = Ui.C("#00897B") };
 

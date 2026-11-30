@@ -30,6 +30,8 @@ namespace PosTouch.Core.Sale
         public bool DaFattorino { get; set; }
         /// <summary>Pagato in cassa PRIMA di uscire (pagamento in anticipo): consegna "PAGATA IN ANTICIPO" anche se poi affidata.</summary>
         public bool Anticipo { get; set; }
+        /// <summary>Aggiunte incassate DOPO (dal fattorino o al rientro) su un ordine pagato in anticipo: "ANTICIPO + € x".</summary>
+        public int AggiuntaDopoCent { get; set; }
         /// <summary>Pagato ma non ancora uscito.</summary>
         public bool DaEvadere => Pagato && !Evaso;
     }
@@ -60,6 +62,7 @@ namespace PosTouch.Core.Sale
             AggiungiColonna(c, "AsportoOrdini", "Fattorino", "TEXT NOT NULL DEFAULT ''");
             AggiungiColonna(c, "AsportoOrdini", "DaFattorino", "INTEGER NOT NULL DEFAULT 0");
             AggiungiColonna(c, "AsportoOrdini", "Anticipo", "INTEGER NOT NULL DEFAULT 0");
+            AggiungiColonna(c, "AsportoOrdini", "AggiuntaDopoCent", "INTEGER NOT NULL DEFAULT 0");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS AsportoProgressivo (Id INTEGER PRIMARY KEY CHECK (Id = 1), Numero INTEGER NOT NULL DEFAULT 0, Data TEXT NOT NULL DEFAULT '');
                               INSERT OR IGNORE INTO AsportoProgressivo (Id, Numero, Data) VALUES (1, 0, '')");
             Esegui(c, null, @"CREATE TABLE IF NOT EXISTS Clienti (
@@ -143,7 +146,10 @@ namespace PosTouch.Core.Sale
             // chi la porta: il fattorino dei soldi della differenza, o quello a cui l'aggiunta era affidata (incassata al rientro)
             int fid = daFattorino ? t.FattorinoId : t.Asporto.AffidatoId;
             string fnome = daFattorino ? t.FattorinoNome : t.Asporto.AffidatoNome;
+            // pagata in negozio prima che l'ordine esca = anticipo anche lei; altrimenti è la parte incassata dopo
+            bool anticipo = !t.EvasoOra && !daFattorino;
             Esegui(c, tx, @"UPDATE AsportoOrdini SET TotaleCent = TotaleCent + $tot,
+                                   AggiuntaDopoCent = AggiuntaDopoCent + $dopo,
                                    Riepilogo = CASE WHEN Riepilogo = '' THEN $rie ELSE Riepilogo || char(10) || $rie END,
                                    Evaso = $ev,
                                    FattorinoId = CASE WHEN $f > 0 THEN $f ELSE FattorinoId END,
@@ -151,7 +157,8 @@ namespace PosTouch.Core.Sale
                                    DaFattorino = CASE WHEN $df = 1 THEN 1 ELSE DaFattorino END
                             WHERE TavoloId = $o",
                    ("$tot", t.TotaleCent), ("$rie", "+ " + (t.RiepilogoPagato ?? "").Replace("\n", "\n+ ")), ("$ev", t.EvasoOra || daFattorino ? 1 : 0),
-                   ("$f", fid), ("$fn", fnome ?? ""), ("$df", daFattorino ? 1 : 0), ("$o", t.Asporto.AggiuntaDi));
+                   ("$f", fid), ("$fn", fnome ?? ""), ("$df", daFattorino ? 1 : 0), ("$o", t.Asporto.AggiuntaDi),
+                   ("$dopo", anticipo ? 0 : t.TotaleCent));
             RegistraSospeso(c, tx, t, OperatoreAdesso());
         }
 
@@ -240,7 +247,7 @@ namespace PosTouch.Core.Sale
             }
         }
 
-        private const string ColonneOrdine = "TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo, SenzaOrario, Evaso, FattorinoId, Fattorino, DaFattorino, Anticipo";
+        private const string ColonneOrdine = "TavoloId, Numero, Consegna, Orario, Nome, Indirizzo, Telefono, Pagato, TotaleCent, Riepilogo, SenzaOrario, Evaso, FattorinoId, Fattorino, DaFattorino, Anticipo, AggiuntaDopoCent";
 
         private static OrdineAsporto LeggiOrdine(SqliteDataReader r, DateTime riserva) => new OrdineAsporto
         {
@@ -248,7 +255,7 @@ namespace PosTouch.Core.Sale
             Orario = TavoloAperto.LeggiData(r.GetString(3)) ?? riserva, Nome = r.GetString(4), Indirizzo = r.GetString(5),
             Telefono = r.GetString(6), Pagato = r.GetInt32(7) == 1, TotaleCent = r.GetInt32(8), Riepilogo = r.GetString(9),
             SenzaOrario = r.GetInt32(10) == 1, Evaso = r.GetInt32(11) == 1, FattorinoId = r.GetInt32(12), Fattorino = r.GetString(13),
-            DaFattorino = r.GetInt32(14) == 1, Anticipo = r.GetInt32(15) == 1
+            DaFattorino = r.GetInt32(14) == 1, Anticipo = r.GetInt32(15) == 1, AggiuntaDopoCent = r.GetInt32(16)
         };
 
         /// <summary>Pagati ma non ancora usciti, anche dei giorni prima (rimasti indietro: vanno visti e chiusi).</summary>

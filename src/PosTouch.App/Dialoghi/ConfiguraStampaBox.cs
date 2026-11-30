@@ -18,7 +18,7 @@ namespace PosTouch.App.Dialoghi
         private readonly ParametriStampa _p;
         private readonly Func<List<string>> _elencoIP;
         private readonly Func<List<string>, Task> _salvaIP;
-        private readonly CampoScelta _stampante = new CampoScelta { Titolo = "Stampante", Colonne = 2, FontSize = 20 };
+        private readonly CampoScelta _stampante = new CampoScelta { Titolo = "Stampante", Colonne = 2, FontSize = 20, SfondoChiaro = true };
         private readonly Label _saltoFinale = Numero(), _saltoIniziale = Numero();
         private readonly Switch _stato = new Switch { OnColor = Ui.C("#26A69A") }, _inversione = new Switch { OnColor = Ui.C("#26A69A") };
         private readonly List<Button> _tagli = new(), _beep = new();

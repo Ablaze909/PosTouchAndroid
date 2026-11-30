@@ -145,6 +145,9 @@ namespace PosTouch.App.Pagine
             public bool DaSaldare;
         }
 
+        /// <summary>Pagata in anticipo con un'aggiunta incassata dopo (dal fattorino o al rientro).</summary>
+        private static bool Misto(VoceAsporto v) => v.Registro?.Anticipo == true && v.Registro.AggiuntaDopoCent > 0;
+
         private List<VoceAsporto> VociAsporto()
         {
             var oggi = FasceAsporto.Giornata(Cfg, DateTime.Now);
@@ -187,7 +190,7 @@ namespace PosTouch.App.Pagine
             if (_soloEvasi)
             {
                 // pagati e già usciti della giornata scelta (quello con un'aggiunta aperta si vede come aggiunta)
-                var daSaldare = ContestoCassa.Tavoli.SospesiAperti().Select(x => x.TavoloId).ToHashSet();
+                var daSaldare = ContestoCassa.Tavoli.OrdiniDaSaldare();
                 var da0 = giorno ?? oggi.AddDays(-1);
                 var a0 = giorno?.AddDays(1) ?? oggi.AddDays(7);
                 foreach (var o in ContestoCassa.Tavoli.OrdiniAsporto(da0.AddMinutes(Cfg.MinutiFineGiornata), a0.AddMinutes(Cfg.MinutiFineGiornata)))
@@ -350,8 +353,9 @@ namespace PosTouch.App.Pagine
                     : v.GiaPagatoCent > 0 ? ($"✓ PAGATO {Importi.Euro(v.GiaPagatoCent)} · DA PAGARE {Importi.Euro(v.TotaleCent)}" + (string.IsNullOrWhiteSpace(v.Fattorino) ? "" : $" · 🛵 {v.Fattorino.ToUpperInvariant()}"), "#FFF8E1", "#E65100")
                     : v.DaEvadere && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"✓ PAGATO · 🛵 {v.Fattorino.ToUpperInvariant()}", "#E8F5E9", "#2E7D32")
                     : v.DaEvadere ? ("✓ PAGATO", "#C8E6C9", "#1B5E20")
-                    : v.DaSaldare ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA SALDARE", "#FFF3E0", "#E65100")
-                    : v.Pagato && v.Consegna && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · " + (v.Registro?.Anticipo == true ? "PAGATA IN ANTICIPO" : "INCASSATA"), "#E3F2FD", "#0D47A1")
+                    : v.DaSaldare ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · " + (Misto(v) ? $"ANTICIPO + {Importi.Euro(v.Registro.AggiuntaDopoCent)} DA SALDARE" : "DA SALDARE"), "#FFF3E0", "#E65100")
+                    : v.Pagato && v.Consegna && !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · " +
+                        (Misto(v) ? $"ANTICIPO + {Importi.Euro(v.Registro.AggiuntaDopoCent)} INCASSATI" : v.Registro?.Anticipo == true ? "PAGATA IN ANTICIPO" : "INCASSATA"), "#E3F2FD", "#0D47A1")
                     : v.Pagato ? (v.Consegna ? "✓ CONSEGNATA" : "✓ RITIRATO", "#E8F5E9", "#2E7D32")
                     : !string.IsNullOrWhiteSpace(v.Fattorino) ? ($"🛵 {v.Fattorino.ToUpperInvariant()} · DA INCASSARE", "#FFF3E0", "#E65100")
                     : v.DaComandare ? ("DA INVIARE", "#FFF3E0", "#E65100")

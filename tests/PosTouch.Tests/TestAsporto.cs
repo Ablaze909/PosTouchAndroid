@@ -209,6 +209,8 @@ namespace PosTouch.Tests
                 Ok(r7.TotaleCent == 4200 && r7.Riepilogo.Contains("Bibita") && r7.Evaso && r7.Fattorino == "MARIO", "aggiunta pagata: confluisce nell'ordine originale");
                 Ok(a.OrdineRegistro(ag.Id) == null, "aggiunta: nessuna riga sua nel registro");
                 Ok(a.SospesiAperti().Any(x => x.TavoloId == ag.Id && x.ContantiCent == 400), "sospeso solo della differenza");
+                Ok(r7.Anticipo && r7.AggiuntaDopoCent == 400, "anticipo + aggiunta incassata dopo: ANTICIPO + € 4,00");
+                Ok(a.OrdiniDaSaldare().Contains(t7.Id), "il sospeso dell'aggiunta risulta sull'ordine principale (DA SALDARE)");
 
                 // aggiunta affidata (differenza incassata al rientro): confluisce col suo fattorino, nessun sospeso
                 var t8 = a.ApriTavolo(ConfigSale.SalaAsporto, a.ProssimoNumeroAsporto());
@@ -227,6 +229,7 @@ namespace PosTouch.Tests
                 var r8 = a.OrdineRegistro(t8.Id);
                 Ok(r8.TotaleCent == 2500 && r8.Evaso && r8.Fattorino == "LUCA" && !r8.DaFattorino && a.SospesiAperti().Count == sospPrima,
                    "aggiunta affidata incassata al rientro: uscita col fattorino, nessun sospeso");
+                Uguale(500, r8.AggiuntaDopoCent, "aggiunta incassata al rientro: parte pagata dopo");
 
                 // clienti
                 var k = new Cliente { Nome = "Esposito Mario", Telefono = "333 123 4567", Via = "Via Roma 12", Comune = "Sant'Antonio Abate", Citofono = "Esposito" };

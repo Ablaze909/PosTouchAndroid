@@ -53,6 +53,7 @@ namespace PosTouch.Core.Sale
             AggiungiColonna(c, "SospesiFattorini", "OperatoreId", "INTEGER NOT NULL DEFAULT 0");
             AggiungiColonna(c, "SospesiFattorini", "OperatoreSaldoId", "INTEGER NOT NULL DEFAULT 0");
             AggiungiColonna(c, "SospesiFattorini", "Conto", "INTEGER NOT NULL DEFAULT 0");   // 1 = conto non fiscale
+            AggiungiColonna(c, "SospesiFattorini", "OrdineId", "INTEGER NOT NULL DEFAULT 0");   // aggiunta: l'ordine principale (0 = se stesso)
         }
 
         /// <summary>Operatore del turno in corso (0 = gestione operatori spenta): lo imposta l'app.</summary>
@@ -64,10 +65,26 @@ namespace PosTouch.Core.Sale
         private static void RegistraSospeso(SqliteConnection c, SqliteTransaction tx, TavoloAperto t, int op)
         {
             if (t.FattorinoId <= 0 || t.Asporto?.Consegna != true) return;   // solo le consegne: un ritiro non ha fattorino
-            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, OperatoreId, Conto)
-                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car, $op, $cto)", ("$op", op), ("$cto", t.ChiusoConConto ? 1 : 0),
+            Esegui(c, tx, @"INSERT INTO SospesiFattorini (TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, OperatoreId, Conto, OrdineId)
+                            VALUES ($t, $n, $d, $f, $fn, $cli, $ind, $con, $car, $op, $cto, $o)", ("$op", op), ("$cto", t.ChiusoConConto ? 1 : 0),
+                   ("$o", t.Asporto?.AggiuntaDi > 0 ? t.Asporto.AggiuntaDi : t.Id),
                    ("$t", t.Id), ("$n", t.Numero), ("$d", DateTime.Now.ToString(FormatoData)), ("$f", t.FattorinoId), ("$fn", t.FattorinoNome ?? ""),
                    ("$cli", t.Asporto?.Nome ?? ""), ("$ind", t.Asporto?.Indirizzo ?? ""), ("$con", t.SospesoContantiCent), ("$car", t.SospesoCartaCent));
+        }
+
+        /// <summary>Ordini (Id dell'ordine principale, anche per i sospesi delle aggiunte) con un sospeso del fattorino ancora da saldare.</summary>
+        public HashSet<long> OrdiniDaSaldare()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "SELECT CASE WHEN OrdineId > 0 THEN OrdineId ELSE TavoloId END FROM SospesiFattorini WHERE Saldato = 0";
+                var l = new HashSet<long>();
+                using var r = cmd.ExecuteReader();
+                while (r.Read()) l.Add(r.GetInt64(0));
+                return l;
+            }
         }
 
         /// <summary>

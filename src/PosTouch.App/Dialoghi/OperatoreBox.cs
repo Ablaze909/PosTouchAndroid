@@ -25,7 +25,7 @@ namespace PosTouch.App.Dialoghi
         {
             _o = originale?.Copia() ?? new Operatore();
             bool nuovo = _o.Id == 0;
-            _nome = new Entry { Text = _o.Nome, FontSize = 20, MaxLength = 20, BackgroundColor = Ui.C("#FAFAFA"), Keyboard = Keyboard.Text };
+            _nome = new Entry { Text = _o.Nome, FontSize = 20, MaxLength = 20, BackgroundColor = Ui.C("#FAFAFA"), TextColor = Ui.C("#111111"), PlaceholderColor = Ui.C("#9E9E9E"), Keyboard = Keyboard.Text };
             _pinTesto = new Label { FontSize = 18, VerticalOptions = LayoutOptions.Center, TextColor = Ui.C("#263238") };
             AggiornaPin(nuovo);
             var pin = Ui.Riquadro(_pinTesto, "#FAFAFA", 8, new Thickness(12, 10), "#B0BEC5", 1);

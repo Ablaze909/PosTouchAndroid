@@ -103,6 +103,8 @@ namespace PosTouch.App.Pagine
             if (!_sessione.IsAsporto || t.Asporto == null) return true;
             var a = t.Asporto;
             if (_sessione.CreatoOra && a.AggiuntaDi == 0) { t.EvasoOra = false; return true; }   // pagamento in anticipo
+            // aggiunta pagata subito su un ordine pagato e non ancora uscito: anticipo anche lei, l'ordine resta PAGATO
+            if (_sessione.CreatoOra && a.AggiuntaDi > 0 && ContestoCassa.Tavoli.OrdineRegistro(a.AggiuntaDi)?.DaEvadere == true) { t.EvasoOra = false; return true; }
             if (!a.Consegna || Cfg.Sale.Asporto?.UsaFattorini != true) return true;
             if (a.AffidatoId > 0) return true;   // rientrata: i soldi sono qui, chiusa e tolta dai suoi "da incassare"
             var f = await ScegliFattorinoAsync($"🛵 CHI PORTA LA CONSEGNA N° {t.Numero}?\n{a.Nome}", chiusura: true);

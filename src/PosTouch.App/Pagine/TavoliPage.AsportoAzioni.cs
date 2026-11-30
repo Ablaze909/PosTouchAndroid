@@ -199,6 +199,7 @@ namespace PosTouch.App.Pagine
                         Consegna = o.Consegna, Orario = o.SenzaOrario ? null : o.Orario, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono,
                         Completo = true, AggiuntaDi = o.TavoloId
                     });
+                    s.CreatoOra = true;   // pagata subito, con l'ordine non ancora uscito = anticipo anche lei
                     // già affidata a un fattorino: l'aggiunta resta sua (porterà anche la differenza)
                     if (o.Consegna && o.FattorinoId > 0 && !o.DaFattorino)
                     {

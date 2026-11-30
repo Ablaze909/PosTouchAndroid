@@ -18,6 +18,10 @@ namespace PosTouch.App.Controlli
         public string Titolo { get; set; } = "Scegli";
         public int Colonne { get; set; } = 3;
 
+        private bool _sfondoChiaro;
+        /// <summary>Campo su sfondo chiaro fisso (es. riquadro crema nelle finestre scure): testo sempre scuro, qualunque tema.</summary>
+        public bool SfondoChiaro { get => _sfondoChiaro; set { _sfondoChiaro = value; Aggiorna(); } }
+
         public static readonly BindableProperty FontSizeProperty =
             BindableProperty.Create(nameof(FontSize), typeof(double), typeof(CampoScelta), 16.0,
                 propertyChanged: (b, o, n) => ((CampoScelta)b)._testo.FontSize = (double)n);
@@ -60,7 +64,8 @@ namespace PosTouch.App.Controlli
         private void Aggiorna()
         {
             _testo.Text = _indice >= 0 ? _voci[_indice] : "Tocca per scegliere";
-            _testo.TextColor = StilePagine.TestoValore(_indice >= 0);   // leggibile anche col tema Scuro
+            _testo.TextColor = _sfondoChiaro ? Ui.C(_indice >= 0 ? "#111111" : "#9E9E9E")
+                             : StilePagine.TestoValore(_indice >= 0);   // leggibile anche col tema Scuro
         }
     }
 }
