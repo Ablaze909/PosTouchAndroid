@@ -147,8 +147,10 @@ namespace PosTouch.App.Pagine
         {
             _mandaPortate = false;
             if (_sessione == null || !_sessione.PortateInAttesa) return true;
+            // domanda spenta nelle impostazioni: si paga senza avanzare le portate
+            if (!Cfg.Sale.ChiediPortateAlPagamento) { LogManager.Info($"{_sessione.Titolo}: pagato con portate in attesa NON avanzate (domanda spenta)"); return true; }
             int s = await SceltaBox.Testi("PORTATE IN ATTESA\nIn cucina ci sono portate che aspettano il VAI.",
-                new[] { "✅ MANDALE CON IL PAGAMENTO", "🗣️ NO, LE AVVISO A VOCE" }, 1);
+                new[] { "⏩ AVANZA LE PORTATE CON IL PAGAMENTO", "🚫 NON AVANZARE LE PORTATE" }, 1);
             if (s < 0) return false;
             _mandaPortate = s == 0;
             if (!_mandaPortate) LogManager.Info($"{_sessione.Titolo}: pagato con portate in attesa NON mandate (via a voce)");

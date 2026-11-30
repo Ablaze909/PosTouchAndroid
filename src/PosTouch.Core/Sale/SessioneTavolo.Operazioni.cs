@@ -162,14 +162,15 @@ namespace PosTouch.Core.Sale
 
         /// <param name="pagamento">riga per il fattorino (<see cref="TestoPagamento"/>); null = "INCASSARE" col totale</param>
         /// <param name="fattorino">nome sul foglio; null = quello del tavolo</param>
-        public async Task<string> FoglioConsegnaAsync(IList<RigaScontrino> righe = null, int copie = 1, string pagamento = null, string fattorino = null)
+        /// <param name="automatico">stampa automatica (chiusura, AFFIDA): senza stampante PRECONTI non si stampa e non si avvisa (scelta)</param>
+        public async Task<string> FoglioConsegnaAsync(IList<RigaScontrino> righe = null, int copie = 1, string pagamento = null, string fattorino = null, bool automatico = false)
         {
             var imp = _impostazioni();
             if (!IsAsporto || Tavolo.Asporto?.Consegna != true) return "Il foglio consegna è solo per le consegne a domicilio.";
             righe ??= Carrello.Fotografia();
             if (!righe.Any(r => r.Tipo == TipoRiga.Prodotto)) return "Non ci sono articoli.";
             var pre = imp.StampantePreconti(Tavolo.SalaId);
-            if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
+            if (!pre.Assegnata) return automatico ? null : "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
             int tot = righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
             // aggiunta a un ordine già pagato: sul foglio anche quello che c'era già (pagato), il totale e "INCASSARE" sono dell'aggiunta
             List<string> giaPagato = null;

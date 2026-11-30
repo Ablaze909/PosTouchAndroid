@@ -92,7 +92,8 @@ namespace PosTouch.Core.Sale
                 {
                     string nomeCentro = Stampe.NomeUscita(g.Key);
                     var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
-                    if (st == null) { esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, VAI {nomeSep} NON stampato: avvisa a voce."); continue; }
+                    // uscita senza stampante = scelta di non stampare: la portata si dà per partita, nessun avviso
+                    if (st == null) { foreach (var r in g) r.VaiPartito = true; LogManager.Info($"VAI {nomeSep} {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)"); continue; }
                     foreach (var r in g) r.VaiPartito = true;
                     var dati = new DatiComanda
                     {
@@ -154,7 +155,7 @@ namespace PosTouch.Core.Sale
                 {
                     string nomeCentro = Stampe.NomeUscita(g.Key);
                     var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
-                    if (st == null) { esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, VAI NON stampato."); continue; }
+                    if (st == null) { foreach (var r in g) { r.Comandata = true; r.VaiPartito = true; } LogManager.Info($"VAI {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)"); continue; }
                     // articoli della portata non ancora trasmessi: partono con il VAI (come il PC), solo se la stampante c'è (regola 12)
                     foreach (var r in g) { r.Comandata = true; r.VaiPartito = true; }
                     Dictionary<string, List<RigaScontrino>> altri = Cfg.StampaRiepilogoAltriCentri ? Stampe.AltriPer(g.Key, gruppi) : null;

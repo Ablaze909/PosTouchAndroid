@@ -35,7 +35,6 @@ namespace PosTouch.Core.Sale
             int coperti = Coperti(righe);   // pagato subito: il carrello è già vuoto, i coperti sono nelle righe vendute
             List<RigaScontrino> flusso = Cfg.AbilitaPortate && !IsAsporto ? FlussoPortate(righe, Tavolo.PortataCorrente, sempreSubito: true) : null;
             var gruppi = nuove.GroupBy(r => r.CentroProduzioneId).ToList();
-            var nonInviate = new List<RigaScontrino>();
 
             foreach (var g in gruppi)
             {
@@ -43,13 +42,8 @@ namespace PosTouch.Core.Sale
                 string nomeCentro = Stampe.NomeUscita(g.Key);
                 if (st == null)
                 {
-                    // righe lasciate "da comandare": partiranno quando la stampante sarà impostata
-                    esito.Avvisi.Add(chiusura
-                        ? $"{nomeCentro}: nessuna stampante impostata, comanda NON stampata ({g.Sum(r => r.Quantita):0.###} pz).\nIl tavolo è chiuso: AVVISA A VOCE il reparto:\n" +
-                          string.Join("\n", g.Select(r => $"• {r.Quantita:0.###} x {r.Descrizione}"))
-                        : $"{nomeCentro}: nessuna stampante impostata, comanda NON stampata ({g.Sum(r => r.Quantita):0.###} pz).\nGli articoli restano da comandare.");
-                    LogManager.Warning($"COMANDA {Titolo}: centro {nomeCentro} senza stampante" + (chiusura ? " (tavolo pagato: articoli NON inviati)" : ""));
-                    nonInviate.AddRange(g);
+                    // uscita impostata su "nessuna stampante" = scelta di non stampare: righe date per comandate, nessun avviso
+                    LogManager.Info($"COMANDA {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)");
                     continue;
                 }
                 // RIORDINO per centro: solo se QUESTO centro ha già ricevuto articoli della stessa portata
@@ -79,9 +73,9 @@ namespace PosTouch.Core.Sale
                 });
             }
 
-            foreach (var r in nuove.Concat(senzaCentro).Except(nonInviate)) SegnaComandata(r);
+            foreach (var r in nuove.Concat(senzaCentro)) SegnaComandata(r);
             esito.ComandeAccodate = stampe.Count;
-            LogManager.Info($"COMANDA {Titolo}: {nuove.Count - nonInviate.Count} righe, {stampe.Count} stampe in coda (Com.{progressivo})");
+            LogManager.Info($"COMANDA {Titolo}: {nuove.Count} righe, {stampe.Count} stampe in coda (Com.{progressivo})");
             return stampe;
         }
 
@@ -201,7 +195,7 @@ namespace PosTouch.Core.Sale
             {
                 var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
                 string nomeCentro = Stampe.NomeUscita(g.Key);
-                if (st == null) { esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, variazione NON stampata."); continue; }
+                if (st == null) { LogManager.Info($"VARIAZIONE {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)"); continue; }
                 var dati = new DatiComanda
                 {
                     NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala, Asporto = DatiAsportoStampa,
@@ -244,7 +238,7 @@ namespace PosTouch.Core.Sale
                     });
                 }
                 else if (stampaStorni && g.Key > 0)
-                    esito.Avvisi.Add($"{nomeCentro}: nessuna stampante impostata, storno NON stampato.");
+                    LogManager.Info($"STORNO {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)");
 
                 foreach (var r in g)
                     registro.Add(new StornoRegistrato

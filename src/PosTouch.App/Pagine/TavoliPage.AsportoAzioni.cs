@@ -134,7 +134,7 @@ namespace PosTouch.App.Pagine
             {
                 ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome);
                 var s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, v.Numero);
-                errore = await s.FoglioConsegnaAsync(null, CfgAsporto.CopieFoglio, fattorino: f.Nome);
+                errore = await s.FoglioConsegnaAsync(null, CfgAsporto.CopieFoglio, fattorino: f.Nome, automatico: true);
             }
             catch (Exception ex)
             {
@@ -261,7 +261,7 @@ namespace PosTouch.App.Pagine
                 {
                     var imp = ContestoCassa.Impostazioni;
                     var pre = imp.StampantePreconti(ConfigSale.SalaAsporto);
-                    if (!pre.Assegnata) errore = "Nessuna stampante PRECONTI impostata: foglio consegna NON stampato.";
+                    if (!pre.Assegnata) { }   // nessuna stampante = scelta di non stampare
                     else
                     {
                         var dati = new DatiAsporto { Consegna = true, Orario = o.Orario, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono };

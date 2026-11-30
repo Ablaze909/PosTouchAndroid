@@ -38,10 +38,14 @@ namespace PosTouch.Core.Sale
             return righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.CentroProduzioneId > 0 && !escluse.Contains(r.CategoriaId)).ToList();
         }
 
-        /// <summary>Numero eliminacode per questo documento (0 = niente comanda). Da chiamare PRIMA di emettere.</summary>
+        /// <summary>
+        /// Numero eliminacode per questo documento (0 = niente comanda). Da chiamare PRIMA di emettere.
+        /// Solo se almeno una comanda esce davvero: uscite con "nessuna stampante" = scelta di non stampare (niente numero né ticket).
+        /// </summary>
         public int Prepara(IEnumerable<RigaScontrino> righe)
         {
-            if (RigheDaComandare(righe).Count == 0) return 0;
+            var st = Stampe;
+            if (!RigheDaComandare(righe).Any(r => st.StampanteUscita(ConfigStampe.SalaBanco, r.CentroProduzioneId) != null)) return 0;
             int n = _archivio.ProssimoEliminacode();
             LogManager.Info($"COMANDA BANCO: eliminacode {n}");
             return n;
@@ -76,11 +80,7 @@ namespace PosTouch.Core.Sale
                 {
                     string nome = st.NomeUscita(g.Key);
                     var par = st.StampanteUscita(ConfigStampe.SalaBanco, g.Key);
-                    if (par == null)
-                    {
-                        avvisi.Add($"{nome}: nessuna stampante per il BANCO, comanda N° {eliminacode:D3} NON stampata.");
-                        continue;
-                    }
+                    if (par == null) { LogManager.Info($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} senza stampante (non si stampa per scelta)"); continue; }
                     Dictionary<string, List<RigaScontrino>> altri = cfg.StampaRiepilogoAltriCentri ? st.AltriPer(g.Key, gruppi) : null;
                     var dati = new DatiComanda
                     {
@@ -96,7 +96,7 @@ namespace PosTouch.Core.Sale
                     });
                 }
 
-                if (st.TicketEliminacodeSuTermica || ticketForzato)
+                if (stampe.Count > 0 && (st.TicketEliminacodeSuTermica || ticketForzato))
                 {
                     var pre = st.Di(ConfigStampe.SalaBanco).Preconto;
                     if (pre.Assegnata)
@@ -105,7 +105,7 @@ namespace PosTouch.Core.Sale
                             Tipo = TipoJob.Comanda, Descrizione = $"TICKET N° {eliminacode:D3}", Stampante = "PRECONTI", IP = pre.IP, Porta = pre.Porta, ControlloStato = pre.ControlloStato,
                             Dati = Finitura.Applica(LayoutComanda.TicketEliminacode(eliminacode, imp.IntestazioneConto1, DateTime.Now), pre, cfg.CicalinoComande)
                         });
-                    else avvisi.Add($"Ticket eliminacode N° {eliminacode:D3} non stampato: nessuna stampante PRECONTI per il banco.");
+                    else LogManager.Info($"TICKET N° {eliminacode:D3}: nessuna stampante PRECONTI per il banco (non si stampa per scelta)");
                 }
 
                 if (stampe.Count > 0)

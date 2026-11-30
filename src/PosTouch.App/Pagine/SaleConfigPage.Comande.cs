@@ -40,6 +40,7 @@ namespace PosTouch.App.Pagine
                 Children =
                 {
                     Spunta("Abilita portate (caselle INIZIO / SEGUE sotto lo scontrino e ⏩ AVANZA al tavolo)", _c.AbilitaPortate, x => _c.AbilitaPortate = x),
+                    Spunta("Al pagamento chiedi se avanzare le portate in attesa (spenta = si paga senza avanzarle)", _c.ChiediPortateAlPagamento, x => _c.ChiediPortateAlPagamento = x),
                     Spunta("Abilita 🔀 SPOSTA tavolo", _c.AbilitaSpostaTavolo, x => _c.AbilitaSpostaTavolo = x),
                     Spunta("Abilita 🔗 UNISCI conti", _c.AbilitaUnisciConti, x => _c.AbilitaUnisciConti = x),
                     new Label { Text = "Separatori portate, in ordine (separati da virgola):", FontSize = 15 },
