@@ -26,6 +26,7 @@ namespace PosTouch.App.Pagine
             long xaml = sw.ElapsedMilliseconds;
             Carica(ContestoCassa.Impostazioni);
             PosTouch.Core.Diagnostica.LogManager.Info($"⏱ IMPOSTAZIONI: schermata {xaml} ms, valori {sw.ElapsedMilliseconds - xaml} ms");
+            StaccaSchedeNascoste();
             MostraScheda(0);
             var cat = ContestoCassa.Catalogo;
             InfoCatalogo.Text = cat.Presente
@@ -43,9 +44,33 @@ namespace PosTouch.App.Pagine
         private void OnTabAvanzate(object sender, EventArgs e) => MostraScheda(3);
         private void OnTabSaleStampe(object sender, EventArgs e) => MostraScheda(4);
 
+        // schede non ancora mostrate: staccate dalla pagina, così all'apertura si disegna solo la prima (prima tutte e 5: ~1,7 s)
+        private Grid _radiceSchede;
+        private readonly HashSet<View> _staccati = new HashSet<View>();
+
+        private void StaccaSchedeNascoste()
+        {
+            try
+            {
+                _radiceSchede = PannelloConnessioni.Parent as Grid;
+                if (_radiceSchede == null) return;
+                foreach (var p in new View[] { PannelloVendita, PannelloSicurezza, PannelloAvanzate, PannelloSaleStampe })
+                    if (p.Parent == _radiceSchede && _radiceSchede.Remove(p)) _staccati.Add(p);
+            }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Impostazioni, schede: {ex.Message}"); }
+        }
+
+        private void AttaccaScheda(View p)
+        {
+            if (!_staccati.Remove(p) || _radiceSchede == null) return;
+            _radiceSchede.Add(p);   // Grid.Row resta quello del XAML; tema applicato dalla pagina all'aggiunta
+            PaginaPos.RendiSpunteToccabili(p);
+        }
+
         private void MostraScheda(int n)
         {
             var pannelli = new View[] { PannelloConnessioni, PannelloVendita, PannelloSicurezza, PannelloAvanzate, PannelloSaleStampe };
+            if (n >= 0 && n < pannelli.Length) AttaccaScheda(pannelli[n]);
             var schede = new[] { TabConnessioni, TabVendita, TabSicurezza, TabAvanzate, TabSaleStampe };
             for (int i = 0; i < pannelli.Length; i++)
             {

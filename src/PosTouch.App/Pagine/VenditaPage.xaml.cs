@@ -283,7 +283,7 @@ namespace PosTouch.App.Pagine
             var sale = ContestoCassa.Impostazioni.Sale;
             if ((sale.AbilitaSale && sale.Sale.Count > 0) || sale.AbilitaContiClienti || sale.Asporto?.Abilita == true)
             {
-                await Navigazione.Apri(this, () => new TavoliPage());
+                await Navigazione.Apri(this, () => TavoliPage.Unica(this));
                 return;
             }
             await Navigazione.Chiudi(this);

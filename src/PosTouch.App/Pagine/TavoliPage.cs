@@ -41,6 +41,25 @@ namespace PosTouch.App.Pagine
 
         private ConfigSale Cfg => ContestoCassa.Impostazioni.Sale;
 
+        private static TavoliPage _unica;
+        private static int _versioneUnica;
+
+        /// <summary>
+        /// Una sola pagina SALE riusata a ogni ritorno in sala: prima se ne costruiva una nuova ogni volta
+        /// (0,5–1 s sul dispositivo) e si perdevano le mappe delle sale già disegnate.
+        /// Se cambiano le impostazioni, o se fosse già aperta sotto, se ne crea una nuova.
+        /// </summary>
+        internal static TavoliPage Unica(Page da)
+        {
+            bool giaInPila = _unica != null && da.Navigation.NavigationStack.Contains(_unica);
+            if (_unica == null || giaInPila || _versioneUnica != ContestoCassa.VersioneImpostazioni)
+            {
+                _unica = new TavoliPage();
+                _versioneUnica = ContestoCassa.VersioneImpostazioni;
+            }
+            return _unica;
+        }
+
         public TavoliPage()
         {
             BackgroundColor = Ui.C("#F5F0EB");

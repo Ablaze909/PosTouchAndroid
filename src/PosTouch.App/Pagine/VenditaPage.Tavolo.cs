@@ -73,7 +73,7 @@ namespace PosTouch.App.Pagine
         {
             if (CombinazioneAperta()) return;
             if (_sessione != null || _modalitaModifica) return;
-            await Navigazione.Apri(this, () => new TavoliPage());
+            await Navigazione.Apri(this, () => TavoliPage.Unica(this));
         }
 
         /// <summary>Chiamato dalla mappa tavoli dopo essere tornati alla vendita.</summary>
@@ -219,7 +219,7 @@ namespace PosTouch.App.Pagine
         {
             var tavolo = _sessione;
             CongelaLista();
-            try { await Navigazione.Apri(this, () => new TavoliPage()); }
+            try { await Navigazione.Apri(this, () => TavoliPage.Unica(this)); }
             finally
             {
                 // se nel frattempo è già stato aperto un altro tavolo non si tocca
