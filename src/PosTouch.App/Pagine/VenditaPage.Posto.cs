@@ -56,17 +56,22 @@ namespace PosTouch.App.Pagine
         /// Banco antracite, tavolo col colore della sua sala, conto cliente azzurro: banda in alto,
         /// riquadro del totale e tasto di uscita ("⬅ SALA" / "⬅ CONTI") dicono sempre dove sei.
         /// </summary>
+        // aspetto della banda già applicato (tema|colore|tasto uscita): si rifà solo se cambia.
+        // Prima a OGNI articolo battuto il tasto uscita cambiava testo due volte ("⬅ SALA" → "‹ SALA") e la pagina si reimpaginava.
+        private string _chiaveBanda;
+
         private void AggiornaPosto()
         {
             AggiornaGiaPagato();
-            string colore, titolo, dettaglio;
+            string colore, titolo, dettaglio, esci;
+            double fontEsci;
             bool nuovo = Tema != Classico;   // temi Scuro/Chiaro: scritte senza emoji, "Tavolo 12" e la sala nel dettaglio
             if (_sessione == null)
             {
                 colore = TavoliPage.ColoreBanco; titolo = nuovo ? "Banco" : "🧾 BANCO"; dettaglio = "Vendita diretta";
                 AvvisoSalvataggio.IsVisible = false;   // al banco non c'è tavolo da salvare
                 BtnFoglioConsegna.IsVisible = false;
-                BtnEsci.Text = "🚪"; BtnEsci.FontSize = 20;
+                esci = "🚪"; fontEsci = 20;
             }
             else
             {
@@ -89,11 +94,17 @@ namespace PosTouch.App.Pagine
                 if (Carrello.Listino > 1) parti.Add($"LISTINO {Carrello.Listino}");   // come il PC: "[Listino 2]"
                 dettaglio = string.Join(" · ", parti);
                 // sempre rosso con bordo bianco (prima: colore della sala, si confondeva con la banda)
-                BtnEsci.Text = _sessione.IsAsporto ? "⬅ ASPORTO" : _sessione.IsContoCliente ? "⬅ CONTI" : "⬅ SALA";
-                BtnEsci.FontSize = 15;
+                esci = _sessione.IsAsporto ? "⬅ ASPORTO" : _sessione.IsContoCliente ? "⬅ CONTI" : "⬅ SALA";
+                fontEsci = 15;
             }
             var c = Color.FromArgb(colore);
-            ApplicaTemaBanda(c);
+            string chiave = $"{Tema}|{colore}|{esci}|{ContestoCassa.VersioneImpostazioni}";
+            if (chiave != _chiaveBanda)
+            {
+                _chiaveBanda = chiave;
+                BtnEsci.Text = esci; BtnEsci.FontSize = fontEsci;
+                ApplicaTemaBanda(c);
+            }
             BandaTitolo.Text = titolo;
             BandaDettaglio.Text = dettaglio;
             // totale nero su chiaro (leggibile con qualsiasi colore di sala): il colore resta nella striscia a sinistra

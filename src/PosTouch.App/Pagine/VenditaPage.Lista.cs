@@ -126,11 +126,14 @@ namespace PosTouch.App.Pagine
                 var r = _daMostrare;
                 _daMostrare = null;
                 if (r == null || !Carrello.Righe.Contains(r)) return;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 // l'articolo accorpato su una riga già presente si mostra lì; se è l'ultima si va proprio in fondo
                 if (ReferenceEquals(r, Carrello.Righe.LastOrDefault()))
                     ListaRighe.ScrollTo(Carrello.Righe.Count - 1, position: ScrollToPosition.End, animate: false);
                 else
                     ListaRighe.ScrollTo(r, position: ScrollToPosition.MakeVisible, animate: false);
+                if (sw.ElapsedMilliseconds > 50)
+                    PosTouch.Core.Diagnostica.LogManager.Info($"⏱ SCORRI scontrino: {sw.ElapsedMilliseconds} ms ({Carrello.Righe.Count} righe)");
             });
         }
 
@@ -144,8 +147,10 @@ namespace PosTouch.App.Pagine
         private void AggiornaTotale()
         {
             if (_combinazione != null && !_combinazione.Presente) EsciDaCombinazione();   // tolta con elimina righe
-            EtichettaTotale.Text = $"€ {Carrello.TotaleEuro:F2}".Replace('.', ',');
-            EtichettaPezzi.Text = $"{Carrello.Pezzi} pz";
+            // scritte cambiate solo se diverse (ogni cambio reimpagina il riquadro del totale)
+            string tot = $"€ {Carrello.TotaleEuro:F2}".Replace('.', ','), pz = $"{Carrello.Pezzi} pz";
+            if (EtichettaTotale.Text != tot) EtichettaTotale.Text = tot;
+            if (EtichettaPezzi.Text != pz) EtichettaPezzi.Text = pz;
             if (_sessione != null) AggiornaPosto();   // coperti, preconto e portata possono cambiare
             if (Carrello.Righe.Count == 0) { _primaVisibile = 0; _ultimaVisibile = 0; }
             // si sta battendo: si sveglia la rete verso RT e stampanti, così scontrino e comanda partono subito
