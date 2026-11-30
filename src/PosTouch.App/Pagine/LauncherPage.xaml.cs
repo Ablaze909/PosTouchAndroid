@@ -69,7 +69,7 @@ namespace PosTouch.App.Pagine
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var v = ContestoCassa.PaginaVendita;
                 v.Prepara();
-                if (v.Handler == null) v.ToPlatform(Handler.MauiContext);
+                if (v.Handler == null) Microsoft.Maui.Platform.ElementExtensions.ToPlatform(v, Handler.MauiContext);
                 PosTouch.Core.Diagnostica.LogManager.Info($"⏱ VENDITA preparata all'avvio: {sw.ElapsedMilliseconds} ms");
             }
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Vendita non preparata all'avvio: {ex.Message}"); }
