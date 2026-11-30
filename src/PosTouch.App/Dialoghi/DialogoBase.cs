@@ -183,7 +183,6 @@ namespace PosTouch.App.Dialoghi
             try
             {
                 pagina.Disappearing += sparita;
-                Comparsa.Entra(dialogo);   // dissolvenza breve: il disegno della finestra non si vede a pezzi
                 pagina.AggiungiLivello(dialogo);
                 return await dialogo.Risultato;
             }

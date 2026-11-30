@@ -173,7 +173,7 @@ namespace PosTouch.App.Pagine
             // impostazioni o misura dei tasti; durante la combinazione i gusti si creano al momento
             List<View> tasti;
             var chiave = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, _latoTasto);
-            if (chiave != _chiaveCacheTasti) { _cacheTasti.Clear(); _griglieCategoria.Clear(); _chiaveCacheTasti = chiave; }
+            if (chiave != _chiaveCacheTasti) { _cacheTasti.Clear(); SvuotaGriglieCategoria(); _chiaveCacheTasti = chiave; }
             // prezzi sui tasti del listino del conto: una cache per listino; i preferiti cambiano anche con la modalità
             var chiaveCategoria = (_categoriaCorrente == IdPreferiti ? IdPreferiti - 100 * ((int)ModoAttuale + 1) : _categoriaCorrente, Carrello.Listino);
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -188,7 +188,7 @@ namespace PosTouch.App.Pagine
                     foreach (var t in tasti) GrigliaArticoli.Children.Add(t);
                 }
                 finally { GrigliaArticoli.BatchCommit(); }
-                if (!ReferenceEquals(ScrollArticoli.Content, GrigliaArticoli)) ScrollArticoli.Content = GrigliaArticoli;
+                MostraGriglia(GrigliaArticoli);
             }
             else
             {
@@ -202,7 +202,7 @@ namespace PosTouch.App.Pagine
                     foreach (var t in tasti) griglia.Children.Add(t);
                     _griglieCategoria[chiaveCategoria] = griglia;
                 }
-                if (!ReferenceEquals(ScrollArticoli.Content, griglia)) ScrollArticoli.Content = griglia;
+                MostraGriglia(griglia);
             }
             Dispatcher.Dispatch(() =>
             {
@@ -220,6 +220,37 @@ namespace PosTouch.App.Pagine
 
         private readonly Dictionary<(int categoria, int listino), List<View>> _cacheTasti = new();
         private readonly Dictionary<(int categoria, int listino), FlexLayout> _griglieCategoria = new();
+
+        // Tutte le griglie già mostrate restano DENTRO la pagina (una sopra l'altra) e se ne accende una sola:
+        // cambiare categoria non stacca/riattacca più le viste (nella 0.38.0 si sostituiva il contenuto dello
+        // scorrimento: più lento di prima, 0,1–0,8 s).
+        private Grid _contenitoreArticoli;
+        private View _grigliaAccesa;
+
+        private void MostraGriglia(View g)
+        {
+            if (_contenitoreArticoli == null)
+            {
+                _contenitoreArticoli = new Grid();
+                ScrollArticoli.Content = null;
+                _contenitoreArticoli.Add(GrigliaArticoli);
+                ScrollArticoli.Content = _contenitoreArticoli;
+                _grigliaAccesa = GrigliaArticoli;
+            }
+            if (ReferenceEquals(g, _grigliaAccesa) && g.IsVisible) return;
+            if (!_contenitoreArticoli.Contains(g)) { g.IsVisible = false; _contenitoreArticoli.Add(g); }
+            if (_grigliaAccesa != null && !ReferenceEquals(_grigliaAccesa, g)) _grigliaAccesa.IsVisible = false;
+            g.IsVisible = true;
+            _grigliaAccesa = g;
+        }
+
+        private void SvuotaGriglieCategoria()
+        {
+            if (_contenitoreArticoli != null)
+                foreach (var g in _griglieCategoria.Values) _contenitoreArticoli.Remove(g);
+            _griglieCategoria.Clear();
+            if (_grigliaAccesa != null && !ReferenceEquals(_grigliaAccesa, GrigliaArticoli)) _grigliaAccesa = null;
+        }
         private (int, int, double) _chiaveCacheTasti = (-1, -1, -1);
 
         private View CreaTastoArticolo(Prodotto p)

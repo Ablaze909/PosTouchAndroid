@@ -88,6 +88,8 @@ namespace PosTouch.App.Dialoghi
             // la tastiera NON si apre da sola (salita della tastiera + rimpaginazione proprio mentre la scheda compare:
             // sembrava lenta): si apre toccando il campo del cliente.
             // Comparsa morbida (0,12 s): il disegno della scheda non si vede "a pezzi"
+            _riquadro.Opacity = 0;
+            Loaded += (s, e) => Dissolvenza(_riquadro);
         }
 
         /// <summary>Dissolvenza breve in entrata; comunque visibile entro 0,4 s (animazioni di Android spente o interrotte).</summary>
