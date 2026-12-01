@@ -205,6 +205,30 @@ namespace PosTouch.App.Pagine
             finally { _azzeraInCorso = false; }
         }
 
+        /// <summary>🧪 Prove di velocità: 1000 clienti e 100 ordini da asporto (50 ritiro, 50 consegna), senza stampe.</summary>
+        private async void OnDatiCarico(object sender, EventArgs e)
+        {
+            if (_azzeraInCorso) return;
+            _azzeraInCorso = true;
+            try
+            {
+                if (!await Accesso.VerificaAsync(Permesso.BackOffice, "DATI DI CARICO")) return;
+                if (!await MessaggioBox.Conferma("🧪 DATI DI CARICO",
+                        "Vengono AGGIUNTI:\n• 1000 clienti\n• 50 asporto RITIRO e 50 CONSEGNA, per le prossime 4 ore, con articoli del catalogo\n\n" +
+                        "Nessuna comanda viene stampata.\nPer toglierli dopo: 🧪 AZZERA DATI DI PROVA.\n\nContinuare?"))
+                    return;
+                await MessaggioBox.Info("🧪 DATI DI CARICO", "Tocca OK e attendi: ci vuole qualche secondo.");
+                var (clienti, ordini) = await Task.Run(() => DatiDiCarico.Crea());
+                await MessaggioBox.Successo("🧪 DATI DI CARICO", $"Creati {clienti} clienti e {ordini} ordini da asporto.");
+            }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Dati di carico: {ex}");
+                await MessaggioBox.Errore("DATI DI CARICO", $"Non completato:\n{ex.Message}");
+            }
+            finally { _azzeraInCorso = false; }
+        }
+
         private async void OnDatiProva(object sender, EventArgs e)
         {
             if (!await Accesso.VerificaAsync(Permesso.BackOffice, "DATI DI PROVA")) return;

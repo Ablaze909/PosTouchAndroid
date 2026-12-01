@@ -319,6 +319,7 @@
                             <Button Text="📥 IMPORTA CATALOGO (pos.db)" BackgroundColor="#37474F" Style="{StaticResource TastoTouch}" Clicked="OnImportaCatalogo" />
                             <Button Text="🧪 CARICA DATI DI PROVA" BackgroundColor="#6A1B9A" Style="{StaticResource TastoTouch}" Clicked="OnDatiProva" Margin="0,8,0,0" />
                             <!-- solo per le prove: svuota movimenti, tavoli, asporto, incassi e progressivi -->
+                            <Button Text="🧪 CARICA DATI DI CARICO (1000 clienti, 100 asporto)" BackgroundColor="#6A1B9A" Style="{StaticResource TastoTouch}" Clicked="OnDatiCarico" Margin="0,8,0,0" />
                             <Button Text="🧪 AZZERA DATI DI PROVA" BackgroundColor="#C62828" Style="{StaticResource TastoTouch}" Clicked="OnAzzeraDatiProva" Margin="0,8,0,0" />
                         </VerticalStackLayout>
                     </Border>
