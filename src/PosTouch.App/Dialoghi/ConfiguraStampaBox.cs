@@ -23,6 +23,9 @@ namespace PosTouch.App.Dialoghi
         private readonly Switch _stato = new Switch { OnColor = Ui.C("#26A69A") }, _inversione = new Switch { OnColor = Ui.C("#26A69A") };
         private readonly List<Button> _tagli = new(), _beep = new();
         private bool _prova;
+        // scritte e tasti −/+ ricolorati col tema dopo che la scheda ha preso i suoi colori (tema chiaro: prima bianco su bianco)
+        private readonly List<Label> _scritte = new();
+        private readonly List<Button> _piuMeno = new();
 
         private ConfiguraStampaBox(string nome, ParametriStampa attuali, Func<List<string>> elencoIP, Func<List<string>, Task> salvaIP)
         {
@@ -36,6 +39,7 @@ namespace PosTouch.App.Dialoghi
                 ColumnSpacing = 24, RowSpacing = 10, Padding = new Thickness(22, 14)
             };
             var titolo = new Label { Text = $"Parametri per: {nome}", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center };
+            _scritte.Add(titolo);
             g.Add(titolo, 0, 0); Grid.SetColumnSpan(titolo, 2);
 
             // stampante + gestione IP
@@ -84,17 +88,34 @@ namespace PosTouch.App.Dialoghi
             };
             Content = riquadro;
             Dimensiona(riquadro, 900);
+            ColoriLeggibili();
             Mostra();
         }
 
         private static Label Numero() => new Label { FontSize = 30, FontAttributes = FontAttributes.Bold, TextColor = Colors.Black, BackgroundColor = Colors.White, WidthRequest = 80, HeightRequest = 56, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
-        private static Label Etichetta(string t) => new Label { Text = t, FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = Colors.White };
+        private Label Etichetta(string t)
+        {
+            var l = new Label { Text = t, FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = Colors.White };
+            _scritte.Add(l);
+            return l;
+        }
+
+        /// <summary>Scritte nel colore del testo del tema (scuro sul chiaro, chiaro sullo scuro); −/+ scuri con il segno bianco.</summary>
+        private void ColoriLeggibili()
+        {
+            var t = StileFinestre.T;
+            foreach (var l in _scritte) l.TextColor = t.Testo;
+            foreach (var b in _piuMeno) { b.BackgroundColor = Ui.C("#37474F"); b.TextColor = Colors.White; }
+            _saltoFinale.BackgroundColor = _saltoIniziale.BackgroundColor = Colors.White;
+            _saltoFinale.TextColor = _saltoIniziale.TextColor = Colors.Black;
+        }
 
         private View Contatore(Label valore, Func<int> leggi, Action<int> scrivi)
         {
             var r = new HorizontalStackLayout { Spacing = 8 };
             var meno = Ui.Tasto("−", "#37474F", "#FFFFFF", 26, 4, (s, e) => { scrivi(Math.Max(0, leggi() - 1)); valore.Text = leggi().ToString(); }, 56); meno.WidthRequest = 70;
             var piu = Ui.Tasto("+", "#37474F", "#FFFFFF", 26, 4, (s, e) => { scrivi(Math.Min(20, leggi() + 1)); valore.Text = leggi().ToString(); }, 56); piu.WidthRequest = 70;
+            _piuMeno.Add(meno); _piuMeno.Add(piu);
             r.Add(meno); r.Add(valore); r.Add(piu);
             return r;
         }
@@ -118,11 +139,12 @@ namespace PosTouch.App.Dialoghi
             for (int i = 0; i < tasti.Count; i++) tasti[i].BackgroundColor = Ui.C(i == scelto ? "#26A69A" : "#37474F");
         }
 
-        private static View Interruttore(Switch sw, string testo)
+        private View Interruttore(Switch sw, string testo)
         {
             var r = new HorizontalStackLayout { Spacing = 6 };
             r.Add(sw);
             var l = new Label { Text = testo, FontSize = 17, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center };
+            _scritte.Add(l);
             Ui.Tocco(l, () => sw.IsToggled = !sw.IsToggled);
             r.Add(l);
             return r;

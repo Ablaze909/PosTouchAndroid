@@ -50,6 +50,9 @@ namespace PosTouch.Tests
             {
                 var cc = new Carrello();
                 var comb = CombinazioneInCorso.Inizia(cc, coppa, new[] { coppa, pist, noc }, out _);
+                var caffe = new Prodotto { Id = 40, Descrizione = "CAFFE'", PrezzoCentesimi = 120, RepartoFiscale = 2, CategoriaId = 5, Attivo = true };
+                Ok(comb.AggiungiGusto(caffe) != null && comb.Mancanti == 2 && cc.FigliDi(comb.Padre).Count == 0,
+                   "tocco veloce su un articolo di prima (non gusto): rifiutato, la combinazione resta da completare");
                 comb.AggiungiGusto(pist); comb.AggiungiGusto(noc); comb.Chiudi();
                 var padre = comb.Padre;
                 Uguale(300, padre.PrezzoCentesimi, "combinazione calcolata 3,00");

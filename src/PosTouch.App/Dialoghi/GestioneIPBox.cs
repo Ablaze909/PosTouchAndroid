@@ -76,7 +76,7 @@ namespace PosTouch.App.Dialoghi
             piede.Add(Ui.Tasto("✅ OK", "#2E7D32", fontSize: 16, altezza: 56, clic: (s, e) => Chiudi(_ip.ToList())), 3, 0);
 
             var tutto = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(16) };
-            tutto.Add(new Label { Text = "Stampanti TCP/IP collegate", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Center });
+            tutto.Add(new Label { Text = "Stampanti TCP/IP collegate", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = StileFinestre.T.Testo, HorizontalOptions = LayoutOptions.Center });
             tutto.Add(corpo);
             tutto.Add(piede);
 
@@ -151,7 +151,7 @@ namespace PosTouch.App.Dialoghi
                 bool sel = ip == _selezionato;
                 var l = new Label
                 {
-                    Text = ip, FontSize = 26, TextColor = Ui.C(sel ? "#FFFFFF" : "#000000"), Padding = new Thickness(8, 4),
+                    Text = ip, FontSize = 26, TextColor = sel ? Colors.White : StileFinestre.T.Testo, Padding = new Thickness(8, 4),
                     BackgroundColor = Ui.C(sel ? "#1565C0" : "#00000000")
                 };
                 Ui.Tocco(l, () =>

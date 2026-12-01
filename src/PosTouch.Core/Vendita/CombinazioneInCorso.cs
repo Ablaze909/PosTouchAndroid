@@ -61,6 +61,9 @@ namespace PosTouch.Core.Vendita
         public string AggiungiGusto(Prodotto gusto)
         {
             if (gusto.IsCombinazione) return "Non puoi selezionare un altro prodotto combinazione come gusto.";
+            // tocco veloce su un tasto della griglia di prima (mentre comparivano i gusti): non è un gusto di questa pizza
+            if (!Gusti.Any(g => g.Id == gusto.Id))
+                return $"{gusto.Descrizione} non è tra i gusti di {Base.Descrizione}.\n\nScegli un gusto tra quelli mostrati.";
             if (Mancanti <= 0)
                 return $"Hai già selezionato tutti i {Totali} gusti.\n\nPremi \"✅ CHIUDI COMBINAZIONE\" per confermare\noppure \"❌ ANNULLA\" per ricominciare.";
             _carrello.AggiungiFiglio(Padre, new RigaScontrino
