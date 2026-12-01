@@ -180,6 +180,7 @@ namespace PosTouch.App.Pagine
                 // griglia classica: tutti i tasti della categoria (tenuti pronti per categoria e listino)
                 ListaArticoli.IsVisible = false;
                 ListaArticoli.ItemsSource = null;
+                _versioneMostrataVeloce = (-1, -1, -1);
                 ScrollArticoli.IsVisible = true;
                 List<View> tasti;
                 var chiave = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, _latoTasto);

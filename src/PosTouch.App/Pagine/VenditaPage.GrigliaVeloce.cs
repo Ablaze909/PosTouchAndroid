@@ -17,6 +17,11 @@ namespace PosTouch.App.Pagine
         private (double lato, int perRiga) _misuraVeloce = (-1, -1);
         private GridItemsLayout _layoutVeloce;
         private bool _scorriVeloceInCima;
+        /// <summary>Sempre la STESSA lista: cambiando categoria se ne cambia il contenuto e Android riusa i tasti già costruiti
+        /// (con una lista nuova li buttava e li rifaceva: 1,3–1,9 s a ogni categoria nella 0.39.0).</summary>
+        private readonly Controlli.ListaRicaricabile<Prodotto> _articoliVeloci = new();
+        private int[] _idMostrati = Array.Empty<int>();
+        private (int catalogo, int impostazioni, int listino) _versioneMostrataVeloce = (-1, -1, -1);
 
         private void MostraArticoliVeloce(List<Prodotto> articoli)
         {
@@ -27,7 +32,15 @@ namespace PosTouch.App.Pagine
 
             PreparaGrigliaVeloce();
             if (!ListaArticoli.IsVisible) ListaArticoli.IsVisible = true;
-            ListaArticoli.ItemsSource = articoli;   // lista nuova: si ricollegano solo i tasti visibili (prezzi del listino attuale)
+            if (!ReferenceEquals(ListaArticoli.ItemsSource, _articoliVeloci)) ListaArticoli.ItemsSource = _articoliVeloci;
+
+            // stessi articoli, stesso listino e catalogo (es. rientro in vendita sulla stessa categoria): niente da rifare
+            var versione = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, Carrello.Listino);
+            var id = articoli.Select(a => a.Id).ToArray();
+            if (versione == _versioneMostrataVeloce && id.AsSpan().SequenceEqual(_idMostrati)) { _scorriVeloceInCima = false; return; }
+            _versioneMostrataVeloce = versione;
+            _idMostrati = id;
+            _articoliVeloci.Ricarica(articoli);   // i tasti già costruiti si ricollegano ai nuovi articoli
             if (_scorriVeloceInCima && articoli.Count > 0)
             {
                 _scorriVeloceInCima = false;
@@ -45,12 +58,35 @@ namespace PosTouch.App.Pagine
             {
                 _layoutVeloce = new GridItemsLayout(_perRiga, ItemsLayoutOrientation.Vertical) { HorizontalItemSpacing = 0, VerticalItemSpacing = 0 };
                 ListaArticoli.ItemsLayout = _layoutVeloce;
+                ListaArticoli.HandlerChanged += (s, e) => ConfiguraRiciclo();
+                ConfiguraRiciclo();
             }
             if (_misuraVeloce == (_latoTasto, _perRiga) && ListaArticoli.ItemTemplate != null) return;
             _misuraVeloce = (_latoTasto, _perRiga);
+            _versioneMostrataVeloce = (-1, -1, -1);   // tasti di misura nuova: tutti da ricollegare
             if (_layoutVeloce.Span != _perRiga) _layoutVeloce.Span = _perRiga;
             double lato = _latoTasto;
             ListaArticoli.ItemTemplate = new DataTemplate(() => CreaCellaVeloce(lato));
+        }
+
+        /// <summary>
+        /// Android tiene da parte al massimo 5 tasti per tipo quando la lista cambia: gli altri li butta e poi li ricostruisce.
+        /// Se ne tengono fino a 120 (una schermata piena), senza animazioni di cambio (dissolvenze inutili e lente).
+        /// </summary>
+        private void ConfiguraRiciclo()
+        {
+#if ANDROID
+            try
+            {
+                if (ListaArticoli.Handler?.PlatformView is AndroidX.RecyclerView.Widget.RecyclerView rv)
+                {
+                    var pool = rv.GetRecycledViewPool();
+                    for (int tipo = 0; tipo < 128; tipo++) pool.SetMaxRecycledViews(tipo, 120);
+                    rv.SetItemAnimator(null);
+                }
+            }
+            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Griglia veloce: riciclo tasti non impostato ({ex.Message})"); }
+#endif
         }
 
         /// <summary>Stesso aspetto del tasto classico (CreaTastoArticolo): i dati si mettono quando il tasto viene collegato.</summary>
