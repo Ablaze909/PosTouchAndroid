@@ -24,6 +24,8 @@ namespace PosTouch.App.Pagine
             string nome = await TestoBox.Chiedi($"NOME USCITA {numero} (es. BAR, CUCINA)");
             if (string.IsNullOrWhiteSpace(nome)) return;
             _c.Uscite.Add(new Uscita { Numero = numero, Nome = nome.Trim().ToUpperInvariant() });
+            // uscita nuova: controllo di stato acceso di base, anche se lo stesso numero aveva parametri di un'uscita eliminata
+            foreach (var s in new[] { _c.Base }.Concat(_c.PerSala.Values).Where(x => x != null)) s.Uscita(numero).ControlloStato = true;
             _c.Uscite = _c.Uscite.OrderBy(u => u.Numero).ToList();
             Disegna();
         }

@@ -84,6 +84,8 @@ namespace PosTouch.Core.Sale
         public int NumeroTavolo { get; set; }
         /// <summary>Controllo di stato della stampante prima di stampare (parametro dell'uscita).</summary>
         public bool ControlloStato { get; set; }
+        /// <summary>Un tentativo si è interrotto a metà invio: parte può essere già uscita, la prossima esce con "RISTAMPA" in testa.</summary>
+        public bool Ristampa { get; set; }
     }
 
     /// <summary>Deviazione forzata (DeviazioniAttive del PC): tutto ciò che va alla stampante Origine esce sulla Destinazione.</summary>

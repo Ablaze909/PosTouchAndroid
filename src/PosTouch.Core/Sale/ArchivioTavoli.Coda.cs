@@ -59,7 +59,7 @@ namespace PosTouch.Core.Sale
                 Esegui(c, tx, @"INSERT OR REPLACE INTO DeviazioniStampa VALUES ($ip, $p, $n, $ipd, $pd, $nd, $data)",
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine), ("$n", d.NomeOrigine),
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", d.NomeDestinazione), ("$data", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")));
-                // tentativi da capo: sulla stampante nuova ha diritto ai suoi 4 tentativi (prima: errore al primo intoppo)
+                // tentativi da capo: sulla stampante nuova ha di nuovo tutti i suoi tentativi (prima: errore al primo intoppo)
                 Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", $"{d.NomeDestinazione} (deviata da {d.NomeOrigine})"),
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine));
@@ -94,7 +94,7 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = $@"SELECT Id, DataCreazione, Tipo, Descrizione, Stampante, IP, Porta, Dati, Stato, Tentativi, UltimoErrore, ControlloStato, SalaId, NumeroTavolo
+                cmd.CommandText = $@"SELECT Id, DataCreazione, Tipo, Descrizione, Stampante, IP, Porta, Dati, Stato, Tentativi, UltimoErrore, ControlloStato, SalaId, NumeroTavolo, IFNULL(Ristampa, 0)
                                      FROM CodaStampa WHERE Stato = 0 {(ancheInErrore ? "OR Stato = 1" : "")} ORDER BY Id";
                 var lista = new List<JobStampa>();
                 using var r = cmd.ExecuteReader();
@@ -109,7 +109,8 @@ namespace PosTouch.Core.Sale
                         UltimoErrore = r.IsDBNull(10) ? null : r.GetString(10),
                         ControlloStato = !r.IsDBNull(11) && r.GetInt32(11) != 0,
                         SalaId = r.IsDBNull(12) ? 0 : r.GetInt32(12),
-                        NumeroTavolo = r.IsDBNull(13) ? 0 : r.GetInt32(13)
+                        NumeroTavolo = r.IsDBNull(13) ? 0 : r.GetInt32(13),
+                        Ristampa = r.GetInt32(14) != 0
                     });
                 return lista;
             }
@@ -117,14 +118,14 @@ namespace PosTouch.Core.Sale
 
         /// <param name="ip">Se indicati (esito di un tentativo), l'errore si scrive solo se la stampa ha ancora quell'IP/porta:
         /// deviata nel frattempo non torna in errore. Restituisce false se non è stato scritto niente.</param>
-        public bool EsitoJob(long id, bool ok, string errore, bool inErrore, string ip = null, int porta = 0)
+        public bool EsitoJob(long id, bool ok, string errore, bool inErrore, string ip = null, int porta = 0, bool inviataInParte = false)
         {
             lock (_lock)
             {
                 using var c = Apri();
                 if (ok) { Esegui(c, null, "DELETE FROM CodaStampa WHERE Id=$id", ("$id", id)); return true; }
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s WHERE Id=$id"
+                cmd.CommandText = "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s" + (inviataInParte ? ", Ristampa=1" : "") + " WHERE Id=$id"
                                   + (ip != null ? " AND IP=$ip AND Porta=$p" : "");
                 cmd.Parameters.AddWithValue("$e", errore ?? "");
                 cmd.Parameters.AddWithValue("$d", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
@@ -138,7 +139,7 @@ namespace PosTouch.Core.Sale
         /// <summary>Rimette in attesa le stampe in errore (tasto RIPROVA).</summary>
         public void RiprovaTutto()
         {
-            // tentativi da capo: dopo RIPROVA ogni stampa ha di nuovo i suoi 4 tentativi prima dell'avviso
+            // tentativi da capo: dopo RIPROVA ogni stampa ha di nuovo tutti i suoi tentativi prima dell'avviso
             lock (_lock) { using var c = Apri(); Esegui(c, null, "UPDATE CodaStampa SET Stato = 0, Tentativi = 0 WHERE Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')"); }   // le vecchie (ieri) NON ripartono: la cucina preparerebbe piatti di ieri
         }
 
@@ -168,8 +169,9 @@ namespace PosTouch.Core.Sale
         /// finché quella non esce). Prima contavano solo quelle in errore: con 3 comande per la cucina spenta la coda
         /// diceva 1 e la mappa segnava un solo tavolo.
         /// </summary>
-        private const string CondizioneFerma = @"(Stato = 1 OR (Stato = 0 AND EXISTS (SELECT 1 FROM CodaStampa e
-                                                  WHERE e.Stato = 1 AND e.IP = CodaStampa.IP AND e.Porta = CodaStampa.Porta AND e.Id < CodaStampa.Id
+        // anche le stampe che hanno già fallito un tentativo (Tentativi > 0): il tavolo si segna subito, non solo dopo l'avviso
+        private const string CondizioneFerma = @"(Stato = 1 OR Tentativi > 0 OR (Stato = 0 AND EXISTS (SELECT 1 FROM CodaStampa e
+                                                  WHERE (e.Stato = 1 OR e.Tentativi > 0) AND e.IP = CodaStampa.IP AND e.Porta = CodaStampa.Porta AND e.Id < CodaStampa.Id
                                                         AND e.DataCreazione >= datetime('now', 'localtime', '-6 hours'))))";
 
         /// <summary>Tavoli con almeno una stampa ferma (in errore o in attesa dietro una in errore): chiave "sala:numero".</summary>

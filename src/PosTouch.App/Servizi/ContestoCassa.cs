@@ -156,7 +156,7 @@ namespace PosTouch.App.Servizi
                 try { ferme = Tavoli.CodaDaStampare(true).Count(j => j.IP == job.IP && j.Porta == job.Porta); } catch { }
                 string altre = ferme > 1 ? $"\nIn coda per questa stampante: {ferme} stampe (escono in ordine appena torna).\n" : "\n";
                 await PosTouch.App.Dialoghi.MessaggioBox.Avviso("🖨️ STAMPA NON RIUSCITA",
-                    $"{job.Descrizione}\n\nStampante {job.Stampante} ({job.IP}:{job.Porta}) non raggiungibile:\n{PosTouch.Core.Diagnostica.ErroriRete.Traduci(job.UltimoErrore)}\n" + altre +
+                    $"{job.Descrizione}\n\nStampante {job.Stampante} ({job.IP}:{job.Porta}):\n{PosTouch.Core.Diagnostica.ErroriRete.Traduci(job.UltimoErrore)}\n" + altre +
                     "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi (per 6 ore, poi solo a mano).\nControlla la stampante o apri 💰 FUNZIONI → CODA STAMPE (o 🖨️ CODA in Sale): RIPROVA o DEVIA.");
             }
             finally { _avvisiStampa.Remove(chiave); }

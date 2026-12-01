@@ -102,6 +102,18 @@ namespace PosTouch.Tests
                 Ok(dopoR.All(j => j.Stato == StatoJob.InAttesa) && dopoR.First(j => j.Descrizione == "C1").Tentativi == 0, "RIPROVA su C3 fa ripartire anche C1 (prima di lei) con i tentativi da capo");
                 Uguale(0, a.ContaInErrore(), "dopo RIPROVA nessuna stampa ferma");
                 foreach (var j in dopoR) a.EliminaJob(j.Id);
+
+                // 🖨️ primo tentativo fallito (non ancora avviso): il tavolo si segna subito; interrotta a metà = RISTAMPA
+                var jt = J("C9", "10.0.0.7"); jt.SalaId = 1; jt.NumeroTavolo = 9;
+                a.AccodaStampe(new[] { jt });
+                var c9 = a.CodaDaStampare(true).Single(j => j.Descrizione == "C9");
+                Ok(!c9.Ristampa && !a.TavoliConErroreStampa().Contains("1:9"), "comanda appena accodata: tavolo non segnato");
+                a.EsitoJob(c9.Id, false, "spenta", false, inviataInParte: true);
+                c9 = a.CodaDaStampare(true).Single(j => j.Descrizione == "C9");
+                Ok(a.TavoliConErroreStampa().Contains("1:9"), "primo tentativo fallito: tavolo segnato subito");
+                Ok(c9.Ristampa && c9.Stato == StatoJob.InAttesa, "invio interrotto a metà: resta in attesa e la prossima esce come RISTAMPA");
+                a.EliminaJob(c9.Id);
+                Ok(!a.TavoliConErroreStampa().Contains("1:9"), "stampata: segno tolto");
             }
             finally
             {

@@ -132,6 +132,7 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "CodaStampa", "SalaId", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "NumeroTavolo", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "ControlloStato", "INTEGER NOT NULL DEFAULT 0");
+                AggiungiColonna(c, "CodaStampa", "Ristampa", "INTEGER NOT NULL DEFAULT 0");
                 CreaSchemaAsporto(c);
                 CreaSchemaSospesi(c);
                 Esegui(c, null, @"CREATE TABLE IF NOT EXISTS DeviazioniStampa (

@@ -16,8 +16,11 @@ namespace PosTouch.Core.Sale
     /// </summary>
     public class SpoolerComande
     {
-        /// <summary>Tentativi ravvicinati (dopo 1, 3 e 6 s) prima di dare l'errore: il Wi-Fi che si risveglia non basta a far fallire la comanda.</summary>
-        public const int MaxTentativi = 4;
+        /// <summary>
+        /// Tentativi prima dell'avviso: 2 (circa 15 s con la stampante spenta; con 4 erano circa 35 s). Già dal primo
+        /// tentativo fallito il tavolo si segna sulla mappa. Il collegamento ha comunque due prove da 3 s ciascuna.
+        /// </summary>
+        public const int MaxTentativi = 2;
         private static readonly int[] AttesaTentativoMs = { 1000, 3000, 6000 };
         private static readonly TimeSpan IntervalloErrori = TimeSpan.FromSeconds(20);
 
@@ -186,7 +189,8 @@ namespace PosTouch.Core.Sale
             try
             {
                 string errore;
-                try { errore = await AccessoStampanti.InviaAsync(job.IP, job.Porta, job.Dati, TimeSpan.FromSeconds(15), job.ControlloStato); }
+                bool inParte = false;
+                try { (errore, inParte) = await AccessoStampanti.InviaConEsitoAsync(job.IP, job.Porta, job.Ristampa ? ConRistampa(job.Dati) : job.Dati, TimeSpan.FromSeconds(15), job.ControlloStato); }
                 catch (Exception ex) { errore = PosTouch.Core.Diagnostica.ErroriRete.Testo(ex); }
 
                 if (errore == null)
@@ -194,18 +198,18 @@ namespace PosTouch.Core.Sale
                     lock (_statoBlocco) { _giaStampate.Add(job.Id); _nonPrimaDi.Remove(chiave); }
                     TogliDallaCoda(job);
                     LogManager.Info($"SPOOLER ✅ {job.Descrizione} → {job.Stampante}");
-                    if (job.Stato == StatoJob.Errore) Cambiato?.Invoke(_archivio.ContaInErrore());
+                    if (job.Stato == StatoJob.Errore || job.Tentativi > 0) Cambiato?.Invoke(_archivio.ContaInErrore());   // il segno sul tavolo va tolto
                     return;
                 }
                 bool giaInErrore = job.Stato == StatoJob.Errore;
                 bool inErrore = giaInErrore || job.Tentativi + 1 >= MaxTentativi;
                 // deviata nel frattempo (IP/porta cambiati): l'esito del vecchio tentativo non la rimette in errore
-                if (!_archivio.EsitoJob(job.Id, false, errore, inErrore, job.IP, job.Porta))
+                if (!_archivio.EsitoJob(job.Id, false, errore, inErrore, job.IP, job.Porta, inParte))
                 {
                     LogManager.Info($"SPOOLER: {job.Descrizione} deviata durante il tentativo, esito ignorato");
                     return;
                 }
-                LogManager.Warning($"SPOOLER ⏳ {job.Descrizione} → {job.Stampante}: {errore} (tentativo {job.Tentativi + 1})");
+                LogManager.Warning($"SPOOLER ⏳ {job.Descrizione} → {job.Stampante}: {errore} (tentativo {job.Tentativi + 1}){(inParte ? " — interrotta a metà: la prossima esce come RISTAMPA" : "")}");
                 if (inErrore && !giaInErrore)
                 {
                     job.UltimoErrore = errore;
@@ -214,6 +218,7 @@ namespace PosTouch.Core.Sale
                 }
                 else if (!inErrore)
                 {
+                    if (job.Tentativi == 0) Cambiato?.Invoke(_archivio.ContaInErrore());   // primo tentativo fallito: tavolo segnato subito
                     // nuovo tentativo a breve, ogni volta un po' più in là
                     int attesa = AttesaTentativoMs[Math.Min(job.Tentativi, AttesaTentativoMs.Length - 1)];
                     lock (_statoBlocco) _nonPrimaDi[chiave] = Environment.TickCount64 + attesa;
@@ -226,6 +231,16 @@ namespace PosTouch.Core.Sale
                 lock (_statoBlocco) { _inVolo.Remove(chiave); _idInVolo.Remove(job.Id); }
                 Sveglia();   // stampante libera: la sua prossima stampa (se c'è) parte subito
             }
+        }
+
+        /// <summary>"*** RISTAMPA ***" grande e centrato in testa: la cucina capisce che è una copia di una comanda uscita a metà.</summary>
+        private static byte[] ConRistampa(byte[] dati)
+        {
+            var testa = new List<byte> { 0x1B, 0x40, 0x1B, 0x61, 0x01, 0x1D, 0x21, 0x11 };   // reset, centrato, doppia altezza e larghezza
+            testa.AddRange(System.Text.Encoding.ASCII.GetBytes("*** RISTAMPA ***\n"));
+            testa.AddRange(new byte[] { 0x1D, 0x21, 0x00, 0x1B, 0x61, 0x00 });                // normale, a sinistra
+            testa.AddRange(dati ?? Array.Empty<byte>());
+            return testa.ToArray();
         }
 
         /// <summary>Stampata: si toglie dalla coda; se il database non risponde resta in memoria che è già uscita (niente doppioni).</summary>
