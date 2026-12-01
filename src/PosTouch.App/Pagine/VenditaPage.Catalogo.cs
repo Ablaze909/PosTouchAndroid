@@ -54,9 +54,10 @@ namespace PosTouch.App.Pagine
         /// Pagina iniziale degli articoli: PREFERITI, o la prima categoria se non ci sono preferiti.
         /// Si torna qui aprendo un tavolo/conto, tornando al banco e a fine scontrino/conto (o ANNULLA).
         /// </summary>
-        private void TornaAllaHome()
+        /// <returns>true se la griglia è stata ridisegnata</returns>
+        private bool TornaAllaHome()
         {
-            if (_combinazione != null) return;   // durante una combinazione restano i gusti
+            if (_combinazione != null) return false;   // durante una combinazione restano i gusti
             var categorie = CategorieVisibili();
             int home = PreferitiVisibili().Any() || categorie.Count == 0 ? IdPreferiti : categorie[0].Id;
             // reparti in cima a ogni ripartenza (prima la colonna restava scorsa in giù da banco a tavoli/asporto)
@@ -65,11 +66,12 @@ namespace PosTouch.App.Pagine
             {
                 _categoriaCorrente = home;
                 CaricaCategorie();   // un'altra modalità: altri reparti
-                return;
+                return true;
             }
-            if (_categoriaCorrente == home) return;
+            if (_categoriaCorrente == home) return false;
             _categoriaCorrente = home;
             MostraArticoli();
+            return true;
         }
 
         private readonly Dictionary<int, Border> _tastiCategoria = new();
@@ -161,8 +163,11 @@ namespace PosTouch.App.Pagine
 
         // ══════════════ COLONNA CENTRO: ARTICOLI ══════════════
 
+        private int _listinoMostrato = -1;   // listino dei prezzi scritti sui tasti
+
         private void MostraArticoli()
         {
+            _listinoMostrato = Carrello.Listino;
             EvidenziaCategoria();
             var catalogo = ContestoCassa.Catalogo;
             var articoli = _combinazione != null ? _combinazione.Gusti.ToList()     // durante la combinazione: solo i gusti

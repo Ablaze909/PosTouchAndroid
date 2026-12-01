@@ -292,13 +292,18 @@ namespace PosTouch.App.Pagine
             {
                 // conto cliente libero: chiedi il nome (come il PC)
                 string nome = null;
-                bool occupato;
-                try { occupato = ContestoCassa.Tavoli.Aperti().Any(t => t.SalaId == sala.Id && t.Numero == numero && t.Occupato); }
-                catch (Exception ex) { await MessaggioBox.Errore("TAVOLO", $"Archivio tavoli non leggibile in questo momento:\n{ex.Message}\n\nRiprova tra poco."); return; }
-                if (sala.Id == ConfigSale.SalaConti && !occupato)
+                // solo i conti cliente devono sapere se il conto è libero (per chiedere il nome): lettura dietro le quinte.
+                // I tavoli normali si aprono subito, senza rileggere l'archivio (prima: sempre, anche 0,4–1 s dopo un'uscita)
+                if (sala.Id == ConfigSale.SalaConti)
                 {
-                    nome = await TestoBox.Chiedi("👤 NOME CLIENTE");
-                    if (string.IsNullOrWhiteSpace(nome)) return;
+                    bool occupato;
+                    try { occupato = await Task.Run(() => ContestoCassa.Tavoli.Aperti().Any(t => t.SalaId == sala.Id && t.Numero == numero && t.Occupato)); }
+                    catch (Exception ex) { await MessaggioBox.Errore("TAVOLO", $"Archivio tavoli non leggibile in questo momento:\n{ex.Message}\n\nRiprova tra poco."); return; }
+                    if (!occupato)
+                    {
+                        nome = await TestoBox.Chiedi("👤 NOME CLIENTE");
+                        if (string.IsNullOrWhiteSpace(nome)) return;
+                    }
                 }
                 // prima torna alla vendita: se la mappa non si chiude (navigazione in corso) il tavolo NON si apre
                 if (!await Navigazione.Chiudi(this)) return;

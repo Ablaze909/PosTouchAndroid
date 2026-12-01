@@ -26,6 +26,7 @@ namespace PosTouch.App.Pagine
         private void CollegaCarrello(SessioneTavolo sessione)
         {
             _tavoloPagato = false;
+            bool eraCombinazione = _combinazione != null;
             _combinazione = null;
             OverlayPagamento.IsVisible = false;   // il popup CASSA non deve restare aperto sull'altro conto
             NascondiResto();
@@ -41,9 +42,12 @@ namespace PosTouch.App.Pagine
             if (_scontrinoEspanso) ApplicaModalitaEspansa(false);
             AggiornaTotale();
             AggiornaModoTavolo();
-            if (BannerCombinazione != null) { BannerCombinazione.IsVisible = false; MostraArticoli(); }
-            // cambio modalità (banco ↔ tavolo/conto ↔ asporto): reparti di quella modalità, dai preferiti e in cima
-            if (GrigliaArticoli != null && _modoCategorie != null) TornaAllaHome();
+            if (BannerCombinazione != null) BannerCombinazione.IsVisible = false;
+            // cambio modalità (banco ↔ tavolo/conto ↔ asporto): reparti di quella modalità, dai preferiti e in cima.
+            // La griglia si prepara UNA volta: prima si ridisegnava sempre qui e poi di nuovo in TornaAllaHome
+            bool ridisegnata = GrigliaArticoli != null && _modoCategorie != null && TornaAllaHome();
+            // via i gusti della combinazione lasciata a metà; listino diverso (banco ↔ tavolo): prezzi dei tasti da rifare
+            if (!ridisegnata && GrigliaArticoli != null && _modoCategorie != null && (eraCombinazione || Carrello.Listino != _listinoMostrato)) MostraArticoli();
         }
 
         private void AggiornaModoTavolo()
