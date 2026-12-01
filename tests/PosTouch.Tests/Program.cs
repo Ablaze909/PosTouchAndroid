@@ -14,6 +14,7 @@ Verifica.Esegui("Correzioni revisione", TestCorrezioni.Esegui);
 if (Environment.GetEnvironmentVariable("POSTOUCH_TEST_DB") != "0")
 {
     Verifica.Esegui("Archivio tavoli (SQLite)", TestArchivio.Esegui);
+    Verifica.Esegui("Mappa: lettura tavoli aperti nuova = vecchia (SQLite)", TestApertiConfronto.Esegui);
     Verifica.Esegui("Asporto: numeri, registro, clienti (SQLite)", TestAsporto.EseguiDb);
     Verifica.Esegui("Import catalogo (SQLite)", TestCatalogo.Esegui);
     Verifica.Esegui("Operatori e turni (SQLite)", TestOperatori.Esegui);

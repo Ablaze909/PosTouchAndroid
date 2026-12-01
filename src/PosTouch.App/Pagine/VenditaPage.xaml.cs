@@ -205,9 +205,10 @@ namespace PosTouch.App.Pagine
             double area = width - sinistra - destra - 8;
             int perRiga = Math.Max(3, (int)(area / 110));
             double lato = Math.Clamp(Math.Floor(area / perRiga) - 6, 90, 150);
-            if (Math.Abs(lato - _latoTasto) > 1)
+            if (Math.Abs(lato - _latoTasto) > 1 || perRiga != _perRiga)
             {
                 _latoTasto = lato;
+                _perRiga = perRiga;
                 MostraArticoli();
             }
         }

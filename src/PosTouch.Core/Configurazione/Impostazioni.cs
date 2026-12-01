@@ -30,6 +30,8 @@ namespace PosTouch.Core.Configurazione
         public bool AbilitaCambioPrezzo { get; set; } = true;
         public bool AbilitaModificaVendita { get; set; } = true;
         public bool MostraStrumentiVendita { get; set; } = true;
+        /// <summary>Griglia articoli che costruisce solo i tasti visibili (cataloghi grandi). Spenta = griglia classica.</summary>
+        public bool GrigliaArticoliVeloce { get; set; } = true;
         public bool RichiestaPrezzoArticoliZero { get; set; } = true;
         public bool BloccoModificaQuantita { get; set; } = false;
         /// <summary>Virgola implicita: i prezzi si battono in centesimi (350 = € 3,50), in vendita e nei tastierini prezzo.</summary>

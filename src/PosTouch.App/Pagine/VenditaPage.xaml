@@ -188,6 +188,9 @@
             <ScrollView x:Name="ScrollArticoli" Grid.Row="1" Margin="2">
                 <FlexLayout x:Name="GrigliaArticoli" Wrap="Wrap" AlignContent="Start" AlignItems="Start" />
             </ScrollView>
+            <!-- griglia veloce: solo i tasti visibili esistono davvero (vedi VenditaPage.GrigliaVeloce.cs) -->
+            <CollectionView x:Name="ListaArticoli" Grid.Row="1" Margin="2" SelectionMode="None" IsVisible="False"
+                            ItemSizingStrategy="MeasureFirstItem" VerticalScrollBarVisibility="Default" />
             <Label x:Name="MessaggioVuoto" Grid.Row="1" HorizontalTextAlignment="Center" VerticalOptions="Center"
                    TextColor="#999999" FontSize="16" Margin="30" IsVisible="False" InputTransparent="True" />
 

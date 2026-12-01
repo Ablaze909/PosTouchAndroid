@@ -97,6 +97,7 @@ namespace PosTouch.App.Pagine
             ChkCambioPrezzo.IsChecked = i.AbilitaCambioPrezzo;
             ChkModificaVendita.IsChecked = i.AbilitaModificaVendita;
             ChkMostraStrumenti.IsChecked = i.MostraStrumentiVendita;
+            ChkGrigliaVeloce.IsChecked = i.GrigliaArticoliVeloce;
             ChkPrezzoZero.IsChecked = i.RichiestaPrezzoArticoliZero;
             ChkBloccoQuantita.IsChecked = i.BloccoModificaQuantita;
             ChkVirgolaImplicita.IsChecked = i.VirgolaImplicita;
@@ -174,6 +175,7 @@ namespace PosTouch.App.Pagine
             n.AbilitaCambioPrezzo = ChkCambioPrezzo.IsChecked;
             n.AbilitaModificaVendita = ChkModificaVendita.IsChecked;
             n.MostraStrumentiVendita = ChkMostraStrumenti.IsChecked;
+            n.GrigliaArticoliVeloce = ChkGrigliaVeloce.IsChecked;
             n.RichiestaPrezzoArticoliZero = ChkPrezzoZero.IsChecked;
             n.BloccoModificaQuantita = ChkBloccoQuantita.IsChecked;
             n.VirgolaImplicita = ChkVirgolaImplicita.IsChecked;
