@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Data.Sqlite;
 
 namespace PosTouch.Core.Sale
@@ -42,6 +43,18 @@ namespace PosTouch.Core.Sale
                 cmd.CommandText = "SELECT DocumentoInCorso FROM TavoliAperti WHERE Id = $t";
                 cmd.Parameters.AddWithValue("$t", tavoloId);
                 return DocumentoInCorso.Leggi(cmd.ExecuteScalar() as string);
+            }
+        }
+
+        /// <summary>UNISCI: errore se uno dei tavoli ha un documento uscito o in corso (controllo PRIMA di toccare qualcosa).</summary>
+        public void ControllaUnibili(IEnumerable<long> tavoli)
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                foreach (long id in tavoli)
+                    if (NomeConDocumento(c, null, id) is string n)
+                        throw new InvalidOperationException($"Il tavolo {n} ha già uno scontrino o un conto USCITO (o forse uscito) ma non è chiuso.\n\nAprilo e chiudilo prima di unirlo.");
             }
         }
 

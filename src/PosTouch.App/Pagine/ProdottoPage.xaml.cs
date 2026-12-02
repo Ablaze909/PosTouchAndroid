@@ -84,8 +84,9 @@ namespace PosTouch.App.Pagine
             }
             CampoDescrizioneLunga.Text = lunga;
             // nome vecchio più lungo di 21: accorciato a parola intera, e lo si dice sopra il campo (si controlla prima di salvare)
-            _breveAccorciata = breve.Length > Prodotto.MaxBreve;
-            CampoDescrizione.Text = _breveAccorciata ? PosTouch.Core.Vendita.ServizioVendita.TagliaAParola(breve, Prodotto.MaxBreve) : breve;
+            bool accorciata = breve.Length > Prodotto.MaxBreve;
+            CampoDescrizione.Text = accorciata ? PosTouch.Core.Vendita.ServizioVendita.TagliaAParola(breve, Prodotto.MaxBreve) : breve;
+            _breveAccorciata = accorciata;   // dopo aver scritto il campo: la sua modifica non deve togliere l'avviso
             CampoBarcode.Text = _p.Barcode;
             DisegnaBarcode();
             ChkPreferito.IsChecked = _p.IsPreferito;
@@ -98,7 +99,12 @@ namespace PosTouch.App.Pagine
             if (string.IsNullOrEmpty(_p.Descrizione)) CampoDescrizione.Focus();
         }
 
-        private void OnAnteprima(object sender, EventArgs e) => Aggiorna();
+        private void OnAnteprima(object sender, EventArgs e)
+        {
+            // nome accorciato all'apertura e poi corretto a mano: via l'avviso
+            if (_breveAccorciata && sender == CampoDescrizione) _breveAccorciata = false;
+            Aggiorna();
+        }
 
         private void Aggiorna()
         {

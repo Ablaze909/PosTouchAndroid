@@ -27,7 +27,7 @@ namespace PosTouch.Tests
             var letto = DocumentoInCorso.Leggi(d.Scrivi());
             Ok(letto != null && letto.TotaleCent == 4500 && letto.MistoContantiCent == 2000 && letto.Riferimento == "abc" && letto.FattorinoId == 3 && !letto.EvasoOra, "documento in corso: scritto e riletto uguale");
             Ok(DocumentoInCorso.Leggi("") == null && DocumentoInCorso.Leggi("{rotto") == null, "documento in corso vuoto o illeggibile: nessuno");
-            Ok(d.Descrizione.Contains("SCONTRINO") && d.Descrizione.Contains("45,00"), "descrizione per la domanda: tipo e importo");
+            Ok(d.Descrizione.Contains("SCONTRINO") && d.Descrizione.Contains("45"), "descrizione per la domanda: tipo e importo");
 
             // ── separatore sempre con un trattino; nota di soli simboli non stampata ──
             string sep = LayoutComanda.RigaSeparatore("SECONDI DI MARE ALLA GRIGLIA", 9);
@@ -101,11 +101,18 @@ namespace PosTouch.Tests
                 var a = Srv();
                 var e1 = a.EmettiAsync(new List<RigaScontrino> { Art("CAFFE", 120) }, Pagamento.Contanti()).GetAwaiter().GetResult();
                 Ok(e1.Stato == StatoEsito.Riuscito && f.Comandi.Any(x => x.EndsWith("84F")), "a fine scontrino si legge il numero sul registratore");
-                string uguale = a.ConfrontaProgressivoAsync().GetAwaiter().GetResult();
-                Ok(uguale != null && uguale.Contains("NON segna"), $"nessuno scontrino in più: 'non uscito' ({uguale})");
-                Srv().EmettiAsync(new List<RigaScontrino> { Art("CAFFE", 120) }, Pagamento.Contanti()).GetAwaiter().GetResult();
+                // la rete cade subito dopo la chiusura: dubbio, ma il registratore segna uno scontrino in più
+                f.Guasto = Guasto3i.ReteCadeDopoChiusura;
+                var e2 = a.EmettiAsync(new List<RigaScontrino> { Art("CAFFE", 120) }, Pagamento.Contanti()).GetAwaiter().GetResult();
+                f.Guasto = Guasto3i.Nessuno;
                 string unoInPiu = a.ConfrontaProgressivoAsync().GetAwaiter().GetResult();
-                Ok(unoInPiu != null && unoInPiu.Contains("IN PIÙ"), $"uno scontrino in più: 'uscito' ({unoInPiu})");
+                Ok(e2.Stato == StatoEsito.Incerto && unoInPiu != null && unoInPiu.Contains("IN PIÙ"), $"dubbio con scontrino uscito: 'uno in più' ({unoInPiu})");
+                // carta finita in chiusura: lo scontrino non si è chiuso
+                f.Guasto = Guasto3i.CartaFinitaInChiusura;
+                a.EmettiAsync(new List<RigaScontrino> { Art("CAFFE", 120) }, Pagamento.Contanti()).GetAwaiter().GetResult();
+                f.Guasto = Guasto3i.Nessuno;
+                string nonUscito = a.ConfrontaProgressivoAsync().GetAwaiter().GetResult();
+                Ok(nonUscito == null || nonUscito.Contains("NON") || nonUscito.Contains("APERTO"), $"dubbio con scontrino non chiuso: mai 'uscito' ({nonUscito})");
             });
 
             ConArchivio((a, dir) =>

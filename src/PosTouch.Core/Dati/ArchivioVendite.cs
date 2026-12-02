@@ -171,7 +171,6 @@ namespace PosTouch.Core.Dati
             alt.ExecuteNonQuery();
         }
 
-        /// <summary>Salva vendita e righe in un'unica transazione. Restituisce l'Id.</summary>
         /// <summary>true se uno scontrino o un conto con questo riferimento è già nello storico.</summary>
         public bool EsisteRiferimento(string riferimento)
         {
@@ -186,6 +185,7 @@ namespace PosTouch.Core.Dati
             }
         }
 
+        /// <summary>Salva vendita e righe in un'unica transazione. Restituisce l'Id.</summary>
         public long Salva(VenditaRegistrata v)
         {
             lock (_lock)

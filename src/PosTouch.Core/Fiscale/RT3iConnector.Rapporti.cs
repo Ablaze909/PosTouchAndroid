@@ -244,7 +244,9 @@ namespace PosTouch.Core.Fiscale
         public Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviRTAsync() => LeggiProgressiviAsync(TIMEOUT_RISPOSTA_MS);
 
         /// <summary>Attesa breve (1,5 s): si usa a fine scontrino, subito prima di chiudere il collegamento.</summary>
-        public Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviVeloceAsync() => LeggiProgressiviAsync(Math.Min(1500, TIMEOUT_RISPOSTA_MS));
+        public Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviVeloceAsync() =>
+            // registratore ancora fermo (XOFF dopo cassetto o appendice): niente domanda, si aspetterebbe il suo XON
+            _xoffRicevuto ? Task.FromResult<(int, int)?>(null) : LeggiProgressiviAsync(Math.Min(1500, TIMEOUT_RISPOSTA_MS));
 
         private async Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviAsync(int attesaMs)
         {

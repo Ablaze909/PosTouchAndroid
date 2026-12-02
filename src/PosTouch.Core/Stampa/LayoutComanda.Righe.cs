@@ -25,7 +25,7 @@ namespace PosTouch.Core.Stampa
                 if (t.StartsWith("*"))
                 {
                     int rientroNota = Math.Max(0, colonne - 1);
-                    string nota = EscPos.Sanitizza(t.Substring(1).Replace('\n', ' ').Trim());
+                    string nota = EscPos.Sanitizza(t.Substring(1).Replace('\n', ' ')).Trim();
                     if (nota.Length == 0) continue;   // nota fatta solo di simboli tolti in stampa: niente "***  ***" vuoto
                     foreach (var riga in ACapo($" *** {nota} *** ", L - rientroNota - 2, L - rientroNota - 2))
                         p.Grassetto(true).Testo(new string(' ', rientroNota), false).Inverso(true).Testo(riga, false).Inverso(false).Grassetto(false).Testo("");

@@ -40,6 +40,8 @@ namespace PosTouch.Core.Sale
         public void Unisci(IEnumerable<long> tavoliId)
         {
             var ids = tavoliId.Where(id => id != Tavolo.Id).Distinct().ToList();
+            // documento uscito o in corso su uno dei tavoli: errore SUBITO, prima di cambiare sconto, portate o tempi
+            _archivio.ControllaUnibili(ids.Append(Tavolo.Id));
             // due tavoli con lo sconto: ne uscirebbero due blocchi sconto (il secondo non ricalcolato) e un totale sbagliato
             int conSconto = (Carrello.Righe.Any(r => r.Tipo == TipoRiga.Sconto) ? 1 : 0) + ids.Count(id => _archivio.Righe(id).Any(r => r.Tipo == TipoRiga.Sconto));
             if (conSconto > 1) throw new InvalidOperationException("Più di un tavolo ha lo sconto: togli lo sconto dagli altri tavoli prima di unirli, poi rifallo sul tavolo unito.");
@@ -53,43 +55,47 @@ namespace PosTouch.Core.Sale
                 mio.Descrizione = $"SCONTO {pcMio / 100m:0.##}% (€ {-mio.PrezzoCentesimi / 100m:N2})";
                 LogManager.Info($"UNISCI {Titolo}: sconto {pcMio / 100m:0.##}% trasformato in € {-mio.PrezzoCentesimi / 100m:N2}");
             }
-            SalvaBozza();
-            // righe di ogni tavolo con la SUA portata (calcolata sul tavolo da solo), prima di spostarle
-            var mie = Carrello.Righe.ToList();
-            SegnaVaiGiaPartiti(mie, Tavolo.PortataCorrente);
-            var perTavolo = new List<IList<RigaScontrino>> { mie };
-            var aperti = _archivio.Aperti();
+            List<RigaScontrino> unite;
             int portataMinima = Tavolo.PortataCorrente;
             var daAvvisare = new List<(string da, List<RigaScontrino> righe)>();
-            foreach (long id in ids)
+            try
             {
-                var r = _archivio.Righe(id);
-                foreach (var sc in r.Where(x => x.Tipo == TipoRiga.Sconto && x.ScontoPercentualeCent.HasValue))
+                SalvaBozza();
+                // righe di ogni tavolo con la SUA portata (calcolata sul tavolo da solo), prima di spostarle
+                var mie = Carrello.Righe.ToList();
+                SegnaVaiGiaPartiti(mie, Tavolo.PortataCorrente);
+                var perTavolo = new List<IList<RigaScontrino>> { mie };
+                var aperti = _archivio.Aperti();
+                foreach (long id in ids)
                 {
-                    sc.Descrizione = $"SCONTO {sc.ScontoPercentualeCent.Value / 100m:0.##}% (€ {-sc.PrezzoCentesimi / 100m:N2})";
-                    sc.ScontoPercentualeCent = null;
+                    var r = _archivio.Righe(id);
+                    foreach (var sc in r.Where(x => x.Tipo == TipoRiga.Sconto && x.ScontoPercentualeCent.HasValue))
+                    {
+                        sc.Descrizione = $"SCONTO {sc.ScontoPercentualeCent.Value / 100m:0.##}% (€ {-sc.PrezzoCentesimi / 100m:N2})";
+                        sc.ScontoPercentualeCent = null;
+                    }
+                    Portate.Assegna(r, Carrello.SeparatoriPortate);
+                    var altro = aperti.FirstOrDefault(t => t.Id == id);
+                    int sua = altro?.PortataCorrente ?? 0;
+                    if (altro != null)
+                    {
+                        // tempi e tazzina: valgono i più recenti / basta che uno dei tavoli abbia il fine pasto
+                        if (altro.UltimoOrdine > (Tavolo.UltimoOrdine ?? DateTime.MinValue)) Tavolo.UltimoOrdine = altro.UltimoOrdine;
+                        if (altro.UltimoVai > (Tavolo.UltimoVai ?? DateTime.MinValue)) Tavolo.UltimoVai = altro.UltimoVai;
+                        Tavolo.FinePasto |= altro.FinePasto;
+                    }
+                    SegnaVaiGiaPartiti(r, sua);
+                    portataMinima = Math.Min(portataMinima, sua);
+                    perTavolo.Add(r);
+                    if (altro != null) daAvvisare.Add((NomeDi(altro), r.Where(x => x.Tipo == TipoRiga.Prodotto && x.Comandata && x.CentroProduzioneId > 0).Select(x => x.Copia()).ToList()));
                 }
-                Portate.Assegna(r, Carrello.SeparatoriPortate);
-                var altro = aperti.FirstOrDefault(t => t.Id == id);
-                int sua = altro?.PortataCorrente ?? 0;
-                if (altro != null)
-                {
-                    // tempi e tazzina: valgono i più recenti / basta che uno dei tavoli abbia il fine pasto
-                    if (altro.UltimoOrdine > (Tavolo.UltimoOrdine ?? DateTime.MinValue)) Tavolo.UltimoOrdine = altro.UltimoOrdine;
-                    if (altro.UltimoVai > (Tavolo.UltimoVai ?? DateTime.MinValue)) Tavolo.UltimoVai = altro.UltimoVai;
-                    Tavolo.FinePasto |= altro.FinePasto;
-                }
-                SegnaVaiGiaPartiti(r, sua);
-                portataMinima = Math.Min(portataMinima, sua);
-                perTavolo.Add(r);
-                if (altro != null) daAvvisare.Add((NomeDi(altro), r.Where(x => x.Tipo == TipoRiga.Prodotto && x.Comandata && x.CentroProduzioneId > 0).Select(x => x.Copia()).ToList()));
+                // lista unita calcolata PRIMA di toccare l'archivio: se qualcosa va storto non si perde niente
+                unite = UnioneTavoli.Unisci(perTavolo, Carrello.SeparatoriPortate);
+                _archivio.UnisciTavoli(Tavolo.Id, ids);
             }
-            // lista unita calcolata PRIMA di toccare l'archivio: se qualcosa va storto non si perde niente
-            var unite = UnioneTavoli.Unisci(perTavolo, Carrello.SeparatoriPortate);
-            try { _archivio.UnisciTavoli(Tavolo.Id, ids); }
             catch
             {
-                // unione non fatta: lo sconto del tavolo torna in percentuale com'era (prima restava trasformato in euro)
+                // unione non fatta (archivio): lo sconto del tavolo torna in percentuale com'era (prima restava in euro)
                 if (scontoMio != null && scontoPrima.pc.HasValue)
                 {
                     scontoMio.ScontoPercentualeCent = scontoPrima.pc;

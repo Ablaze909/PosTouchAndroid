@@ -244,7 +244,17 @@ namespace PosTouch.App.Pagine
             {
                 // ordine già uscito: niente aggiunta (soldi e fattorini di due consegne diverse), ma un ordine nuovo già compilato
                 var o = v.Registro;
-                await NuovoAsportoAsync(o.Consegna, new DatiAsporto { Consegna = o.Consegna, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono });
+                var dati = new DatiAsporto { Consegna = o.Consegna, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono };
+                // scheda cliente (citofono, piano, note, storico ordini) ritrovata dal telefono, se c'è
+                try
+                {
+                    string tel = (o.Telefono ?? "").Replace(" ", "");
+                    var k = tel.Length < 5 ? null : (await Task.Run(() => ContestoCassa.Tavoli.CercaClienti(tel, 5)))
+                        .FirstOrDefault(c => (c.Telefono ?? "").Replace(" ", "") == tel);
+                    if (k != null) { dati.DaCliente(k); dati.Consegna = o.Consegna; }
+                }
+                catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Nuovo ordine stesso cliente: scheda non letta: {ex.Message}"); }
+                await NuovoAsportoAsync(o.Consegna, dati);
                 return;
             }
             if (k != 1) return;

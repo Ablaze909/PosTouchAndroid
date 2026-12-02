@@ -61,7 +61,8 @@ namespace PosTouch.App.Pagine
         /// All'apertura del tavolo e prima di ogni documento. true = si continua normalmente (nessun segno, o NON uscito);
         /// false = gestito qui (tavolo chiuso e ritorno in sala, oppure lasciato com'è).
         /// </summary>
-        private async Task<bool> ControllaDocumentoInCorsoAsync()
+        /// <param name="primaDelDocumento">chiamato da CASSA/CONTO: se l'archivio non si legge ci si ferma (non si rischia il doppio)</param>
+        private async Task<bool> ControllaDocumentoInCorsoAsync(bool primaDelDocumento = false)
         {
             var s = _sessione;
             if (s?.Tavolo == null) return true;
@@ -78,7 +79,9 @@ namespace PosTouch.App.Pagine
             catch (Exception ex)
             {
                 LogManager.Warning($"Controllo documento in corso: {ex.Message}");
-                return true;
+                if (!primaDelDocumento) return true;
+                await MessaggioBox.Errore("ARCHIVIO TAVOLI", $"Non riesco a controllare se per questo tavolo un documento è già uscito:\n{ex.Message}\n\nRiprova tra qualche secondo.");
+                return false;
             }
             if (d == null || !ReferenceEquals(s, _sessione)) return true;
 
@@ -90,13 +93,15 @@ namespace PosTouch.App.Pagine
             if (registrato)
             {
                 // registrato nello storico = uscito di sicuro: il tavolo si chiude, niente domanda
-                await MessaggioBox.Info("⚠️ DOCUMENTO GIÀ USCITO",
-                    $"Per {chi} alle {d.Ora:HH:mm} è USCITO:\n{d.Descrizione}\n\nL'app si era chiusa prima di chiudere il tavolo: ora si chiude (niente secondo documento).{diverso}");
+                // "incassato" e non "uscito": può essere anche una vendita salvata senza scontrino o un conto senza stampa
+                await MessaggioBox.Info("⚠️ GIÀ INCASSATO",
+                    $"Per {chi} alle {d.Ora:HH:mm} risulta già INCASSATO:\n{d.Descrizione}\n\nL'app si era chiusa prima di chiudere il tavolo: ora si chiude (niente secondo documento).{diverso}");
                 if (!await ChiudiRecuperatoAsync(d, giaRegistrato: true)) await TornaAllaSalaAsync();   // mai restare a pagarlo di nuovo
                 return false;
             }
             bool uscito = await MessaggioBox.DomandaFiscale("⚠️ DOCUMENTO DA VERIFICARE",
                 $"Alle {d.Ora:HH:mm} per {chi} stava uscendo:\n{d.Descrizione}\n\nma l'app si è chiusa prima di finire.{diverso}\n\nÈ stato STAMPATO?");
+            if (!ReferenceEquals(s, _sessione)) return false;   // nel frattempo la pagina è passata ad altro: si rifà alla riapertura
             if (!uscito)
             {
                 LogManager.Warning($"Documento in corso su {s.NomeTavolo}: NON uscito (risposta dell'operatore)");
@@ -123,7 +128,7 @@ namespace PosTouch.App.Pagine
                 Pagamento pag = conto ? null
                     : d.Metodo == MetodiPagamento.Carta ? Pagamento.Carta()
                     : d.Metodo == MetodiPagamento.Misto ? Pagamento.Misto(d.MistoContantiCent)
-                    : Pagamento.Contanti(d.VersatoCent);
+                    : Pagamento.Contanti();   // il resto è già stato dato: il versato non serve (e non deve bloccare la registrazione)
                 if (!giaRegistrato)
                 {
                     if (conto)

@@ -144,6 +144,7 @@ namespace PosTouch.Core.Vendita
             _ultimoDaRegistrare = null;
             var e = new Emissione { Cfg = _impostazioni(), Pagamento = pag, Eliminacode = eliminacode };
 
+            InizioProgressivo();
             var stop = Valida(e, righe);
             if (stop != null) return stop;
             _ultimoDaRegistrare.Riferimento = riferimento ?? "";
@@ -195,7 +196,7 @@ namespace PosTouch.Core.Vendita
                 v.Riferimento = riferimento ?? "";
                 _ultimoDaRegistrare = null;
                 _ultimaVenditaFallita = true;   // la prossima vendita controlla prima il registratore
-                _progressivoNoto = null;
+                _progressivoNoto = _progressivoPrima = null;
                 LogManager.Warning($"Scontrino {riferimento} confermato USCITO alla riapertura del tavolo: registrato €{v.TotaleCentesimi / 100m:F2} {v.MetodoPagamento}");
                 return RegistraEsito(v, null, StatoEsito.Riuscito);
             }

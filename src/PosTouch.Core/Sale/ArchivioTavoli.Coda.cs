@@ -137,15 +137,15 @@ namespace PosTouch.Core.Sale
         }
 
         /// <summary>
-        /// Subito prima di mandare una stampa: "in invio", scritto in modo sicuro (FULL) dietro le quinte. Porta su memoria
-        /// anche il salvataggio del tavolo che l'ha creata: se salta la corrente durante l'invio, al riavvio la comanda
-        /// c'è ancora ed esce come RISTAMPA.
+        /// Subito prima di mandare una stampa: "in invio". Se l'app viene chiusa durante l'invio, al riavvio la comanda
+        /// esce come RISTAMPA. Scrittura veloce: quella sicura (FULL) teneva occupato l'archivio fino a 1 s per comanda
+        /// e rallentava il ritorno in sala.
         /// </summary>
         public void SegnaInInvio(long id)
         {
             lock (_lock)
             {
-                using var c = Apri(sicuro: true);
+                using var c = Apri();
                 Esegui(c, null, "UPDATE CodaStampa SET InInvio = 1 WHERE Id = $id", ("$id", id));
             }
         }

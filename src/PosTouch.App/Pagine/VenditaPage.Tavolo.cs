@@ -170,7 +170,7 @@ namespace PosTouch.App.Pagine
         private async Task<bool> DocumentoNonGiaEmessoAsync()
         {
             if (_sessione?.Tavolo == null) return true;
-            if (!await ControllaDocumentoInCorsoAsync()) return false;
+            if (!await ControllaDocumentoInCorsoAsync(primaDelDocumento: true)) return false;
             DateTime? quando;
             try { quando = await Task.Run(() => ContestoCassa.Tavoli.DocumentoEmesso(_sessione.Tavolo.Id)); }
             catch (Exception ex) { LogManager.Warning($"Controllo documento emesso: {ex.Message}"); return true; }
