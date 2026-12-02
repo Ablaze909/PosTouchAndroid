@@ -26,13 +26,16 @@ namespace PosTouch.App.Pagine
                 }
             }));
             var stili = new Grid { ColumnSpacing = 10, RowSpacing = 8, ColumnDefinitions = { new(new GridLength(240)), new(GridLength.Star) } };
-            for (int i = 0; i < 4; i++) stili.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            for (int i = 0; i < 5; i++) stili.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             stili.Add(new Label { Text = "Stile articoli:", FontSize = 16, VerticalOptions = LayoutOptions.Center }, 0, 0);
             stili.Add(InBox(Scelta("Stile articoli in comanda", Stili, Math.Clamp(_c.StileComandaProdotto - 1, 0, 11), i => _c.StileComandaProdotto = i + 1)), 1, 0);
             stili.Add(new Label { Text = "Stile separatori portata:", FontSize = 16, VerticalOptions = LayoutOptions.Center }, 0, 1);
             stili.Add(InBox(Scelta("Stile separatori", Stili, Math.Clamp(_c.StileComandaSeparatore - 1, 0, 11), i => _c.StileComandaSeparatore = i + 1)), 1, 1);
-            stili.Add(new Label { Text = "Cicalino comande:", FontSize = 16, VerticalOptions = LayoutOptions.Center }, 0, 2);
-            stili.Add(InBox(Scelta("Cicalino", Cicalini, Math.Clamp(_c.CicalinoComande, 0, 4), i => _c.CicalinoComande = i)), 1, 2);
+            stili.Add(new Label { Text = "Stile varianti e gusti:", FontSize = 16, VerticalOptions = LayoutOptions.Center }, 0, 2);
+            stili.Add(InBox(Scelta("Stile varianti e gusti", Stili, Math.Clamp(_c.StileComandaVariante - 1, 0, 11), i => _c.StileComandaVariante = i + 1)), 1, 2);
+            stili.Add(new Label { Text = "Cicalino comande:", FontSize = 16, VerticalOptions = LayoutOptions.Center }, 0, 3);
+            stili.Add(InBox(Scelta("Cicalino", Cicalini, Math.Clamp(_c.CicalinoComande, 0, 4), i => _c.CicalinoComande = i)), 1, 3);
+            stili.Add(Ui.Tasto("🎨 TEST STILI STAMPA", "#6A1B9A", fontSize: 16, altezza: 50, clic: async (s, e) => await TestStiliAsync()), 1, 4);
             v.Add(Card(stili));
             v.Add(Card(new VerticalStackLayout
             {
@@ -51,6 +54,21 @@ namespace PosTouch.App.Pagine
                 }
             }));
             return v;
+        }
+
+        /// <summary>🎨 Stampa i 12 stili numerati e un esempio di comanda con gli stili scelti (anche non ancora salvati).</summary>
+        private async Task TestStiliAsync()
+        {
+            var stampanti = ContestoCassa.Impostazioni.Stampe?.StampantiConNome() ?? new List<PosTouch.Core.Configurazione.StampanteRete>();
+            if (stampanti.Count == 0) { await MessaggioBox.Avviso("TEST STILI", "Nessuna stampante in Gestione porte TCP/IP."); return; }
+            int k = await SceltaBox.Testi("🎨 TEST STILI: su quale stampante?", stampanti.Select(s => s.Nome).ToList(), 1);
+            if (k < 0 || k >= stampanti.Count) return;
+            var st = stampanti[k];
+            var dati = PosTouch.Core.Stampa.Finitura.Applica(
+                PosTouch.Core.Stampa.LayoutComanda.ProvaStili(_c.StileComandaProdotto, _c.StileComandaVariante, _c.StileComandaSeparatore),
+                new ParametriStampa { IP = st.IP, Porta = st.Porta }, 0);
+            string errore = await PosTouch.Core.Stampa.AccessoStampanti.InviaAsync(st.IP, st.Porta, dati, TimeSpan.FromSeconds(10));
+            if (errore != null) await MessaggioBox.Errore("TEST STILI", $"{st.Nome}:\n{PosTouch.Core.Stampa.ErroriStampa.Breve(errore)}");
         }
     }
 }

@@ -56,6 +56,16 @@ namespace PosTouch.Tests
                 Righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "MARGHERITA", Quantita = 2, PrezzoCentesimi = 600, CentroProduzioneId = 1 } }
             };
             string testo = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(d, 8, 4, 0, true));
+
+            // gusti e varianti allineati sotto il nome (articolo 2×2: "1  " = 6 colonne; variante larghezza 1 = 6 spazi)
+            var dg = new DatiComanda { NomeCentro = "PIZZERIA", NomeTavolo = "TAVOLO 5", NomeSala = "SALA", Quando = giorno.AddHours(20),
+                Righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PIZZA 2 GUSTI", Quantita = 1, CentroProduzioneId = 1, VariantiTesto = "½ DIAVOLA|+ BUFALA" } } };
+            string tg = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(dg, 8, 4, 0, false, 5));
+            Ok(tg.Contains("1  PIZZA 2 GUSTI") && tg.Contains("      + BUFALA") && !tg.Contains("       + BUFALA"), "varianti rientrate sotto il nome dell'articolo");
+            var sep = LayoutComanda.ProvaStili(8, 5, 4);
+            Ok(sep.Length > 200, "test stili: si costruisce");
+            Ok(LayoutComanda.RigaSeparatore("SEGUE 2", 4).Length * 2 <= 48 && LayoutComanda.RigaSeparatore("SEGUE", 4) == "---------SEGUE---------",
+               "SEGUE 2 sta su una riga (niente trattino a capo), SEGUE resta con 9 trattini");
             Ok(testo.Contains("ORE 20:15") && testo.Contains("ESPOSITO MARIO") && testo.Contains("Via Roma 12") && testo.Contains("Tel. 333 1234567") && testo.Contains("pizze tagliate"),
                "comanda: orario, cliente, indirizzo, telefono e nota");
             d.Asporto.Orario = giorno.AddDays(1).AddHours(20);

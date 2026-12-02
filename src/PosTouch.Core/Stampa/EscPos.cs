@@ -38,6 +38,8 @@ namespace PosTouch.Core.Stampa
         public EscPos() { _b.AddRange(INIT); }
 
         public EscPos Testo(string testo) { _b.AddRange(Cp858(Sanitizza(testo) + "\n")); return this; }
+        /// <summary>Testo senza andare a capo (es. rientro prima di un testo in negativo).</summary>
+        public EscPos Testo(string testo, bool aCapo) { _b.AddRange(Cp858(Sanitizza(testo) + (aCapo ? "\n" : ""))); return this; }
         public EscPos Vuota() => Testo("");
         public EscPos Linea(char c = '=') => Testo(new string(c, Colonne));
         public EscPos Grassetto(bool on) { _b.AddRange(on ? BOLD_ON : BOLD_OFF); return this; }
@@ -51,6 +53,13 @@ namespace PosTouch.Core.Stampa
         public EscPos Inverso(bool on) { _b.AddRange(on ? REVERSE_ON : REVERSE_OFF); return this; }
 
         /// <summary>ApplyStyleAsync del PC: 1=normale 2=bold 3=2xAlt 4=2xAlt+bold 5=2xLarg 6=2xLarg+bold 7=2x2 8=2x2+bold 9=3x3 10=3x3+bold 11=3xAlt 12=3xLarg.</summary>
+        /// <summary>Nomi degli stili 1–12 (numeri come sul PC; GS ! 0x10 = doppia LARGHEZZA).</summary>
+        public static readonly string[] NomiStili = { "1 Normale", "2 Grassetto", "3 Doppia larghezza", "4 Doppia larghezza + grassetto", "5 Doppia altezza",
+            "6 Doppia altezza + grassetto", "7 Doppia (2×2)", "8 Doppia (2×2) + grassetto", "9 Tripla (3×3)", "10 Tripla + grassetto", "11 Tripla larghezza", "12 Tripla altezza" };
+
+        /// <summary>Quante colonne occupa un carattere nello stile (per rientri e righe che non vanno a capo).</summary>
+        public static int LarghezzaStile(int id) => id switch { 3 or 4 or 7 or 8 => 2, 9 or 10 or 11 => 3, _ => 1 };
+
         public EscPos Stile(int id)
         {
             Normale(); Grassetto(false);

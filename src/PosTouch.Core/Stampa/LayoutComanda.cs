@@ -56,16 +56,56 @@ namespace PosTouch.Core.Stampa
         // ══════════════ COMANDA / RIORDINO ══════════════
 
         /// <summary>StampaVariantiComanda del PC: gusti/varianti sotto l'articolo; "*testo" = nota evidenziata.</summary>
-        private static void Varianti(EscPos p, RigaScontrino r, int stileVariante)
+        /// <param name="colonne">rientro in colonne di carta: gusti e varianti partono sotto il nome dell'articolo</param>
+        private static void Varianti(EscPos p, RigaScontrino r, int stileVariante, int colonne = 1)
         {
             if (string.IsNullOrEmpty(r.VariantiTesto)) return;
             foreach (var parte in r.VariantiTesto.Split('|'))
             {
                 var t = parte.Trim();
                 if (t.Length == 0) continue;
-                if (t.StartsWith("*")) p.Grassetto(true).Inverso(true).Testo($" *** {t.Substring(1).Trim()} *** ").Inverso(false).Grassetto(false);
-                else p.Stile(stileVariante).Testo($" {t}").ResetStile();
+                if (t.StartsWith("*")) p.Grassetto(true).Testo(new string(' ', Math.Max(0, colonne - 1)), false).Inverso(true).Testo($" *** {t.Substring(1).Trim()} *** ", false).Inverso(false).Grassetto(false).Testo("");
+                else p.Stile(stileVariante).Testo(new string(' ', Math.Max(1, colonne / EscPos.LarghezzaStile(stileVariante))) + t).ResetStile();
             }
+        }
+
+        /// <summary>Riga articolo ("prefisso" + quantità + descrizione) e sotto i suoi gusti/varianti allineati al nome.</summary>
+        private static void Articolo(EscPos p, RigaScontrino r, string prefisso, int stileProdotto, int stileVariante)
+        {
+            string testa = $"{prefisso}{Qta(r)}  ";
+            p.Stile(stileProdotto).Testo(testa + r.Descrizione).ResetStile();
+            Varianti(p, r, stileVariante, Math.Min(L / 2, testa.Length * EscPos.LarghezzaStile(stileProdotto)));
+        }
+
+        /// <summary>
+        /// 🎨 TEST STILI STAMPA (come sul PC): i 12 stili numerati e un esempio di comanda con gli stili scelti adesso,
+        /// per decidere guardando la carta.
+        /// </summary>
+        public static byte[] ProvaStili(int stileProdotto, int stileVariante, int stileSeparatore)
+        {
+            var p = new EscPos();
+            p.Centro().Grassetto(true).DoppiaDimensione().Testo("TEST STILI").Normale().Grassetto(false).Sinistra().Testo(Trattini);
+            for (int id = 1; id <= 12; id++)
+                p.Stile(id).Testo($"{id:00} {EscPos.NomiStili[id - 1].Substring(EscPos.NomiStili[id - 1].IndexOf(' ') + 1)}").ResetStile();
+            p.Testo(Trattini);
+            p.Centro().Grassetto(true).Testo($"ESEMPIO COMANDA: articoli {stileProdotto}, varianti {stileVariante}, separatori {stileSeparatore}").Grassetto(false).Sinistra();
+            p.Testo(Trattini);
+            Articolo(p, new RigaScontrino { Descrizione = "MARGHERITA", Quantita = 2, VariantiTesto = "+ MOZZARELLA DI BUFALA|SENZA BASILICO|*BEN COTTA" }, "", stileProdotto, stileVariante);
+            Articolo(p, new RigaScontrino { Descrizione = "PIZZA 2 GUSTI", Quantita = 1, VariantiTesto = "½ DIAVOLA|½ CAPRICCIOSA|+ PEPERONCINO" }, "", stileProdotto, stileVariante);
+            p.Stile(stileSeparatore).Centro().Testo(RigaSeparatore("SEGUE", stileSeparatore)).ResetStile().Sinistra();
+            Articolo(p, new RigaScontrino { Descrizione = "TAGLIATA", Quantita = 1, VariantiTesto = "MEDIA COTTURA" }, "", stileProdotto, stileVariante);
+            p.Stile(stileSeparatore).Centro().Testo(RigaSeparatore("SEGUE 2", stileSeparatore)).ResetStile().Sinistra();
+            Articolo(p, new RigaScontrino { Descrizione = "TIRAMISU'", Quantita = 2 }, "", stileProdotto, stileVariante);
+            return p.Byte();
+        }
+
+        /// <summary>---------SEGUE 2--------- : trattini (al massimo 9 per lato) quanti ne stanno su una riga nello stile scelto.</summary>
+        public static string RigaSeparatore(string nome, int stile)
+        {
+            int spazio = L / EscPos.LarghezzaStile(stile);
+            int trattini = Math.Clamp((spazio - nome.Length) / 2, 1, 9);
+            var t = new string('-', trattini);
+            return t + nome + t;
         }
 
         /// <summary>Asporto: ORE grande sotto il numero, poi cliente, indirizzo, telefono e note.</summary>
@@ -144,13 +184,12 @@ namespace PosTouch.Core.Stampa
                         }
                         else
                         {
-                            p.Stile(stileSeparatore).Centro().Testo("---------" + nome + "---------").ResetStile().Sinistra();
+                            p.Stile(stileSeparatore).Centro().Testo(RigaSeparatore(nome, stileSeparatore)).ResetStile().Sinistra();
                         }
                     }
                     else if (art.CentroProduzioneId == d.CentroId)
                     {
-                        p.Stile(stileProdotto).Testo($"{Qta(art)}  {art.Descrizione}").ResetStile();
-                        Varianti(p, art, stileVariante);
+                        Articolo(p, art, "", stileProdotto, stileVariante);
                     }
                     else
                     {
@@ -165,16 +204,14 @@ namespace PosTouch.Core.Stampa
                     // ordine completo: prima quello già mandato, poi le aggiunte ben separate
                     foreach (var r in accorpa ? Accorpa(d.Precedenti) : Esplodi(d.Precedenti))
                     {
-                        p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
-                        Varianti(p, r, stileVariante);
+                        Articolo(p, r, "", stileProdotto, stileVariante);
                     }
                     if (d.Righe.Count > 0)
                         p.Normale().Grassetto(true).Centro().Testo("+++++ AGGIUNTI +++++").Grassetto(false).Sinistra();
                 }
                 foreach (var r in accorpa ? Accorpa(d.Righe) : Esplodi(d.Righe))
                 {
-                    p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
-                    Varianti(p, r, stileVariante);
+                    Articolo(p, r, "", stileProdotto, stileVariante);
                 }
 
                 if (d.AltriCentri != null && d.AltriCentri.Count > 0)
@@ -215,8 +252,7 @@ namespace PosTouch.Core.Stampa
                 p.Normale().Testo(Trattini);
                 foreach (var r in accorpa ? Accorpa(d.Righe) : Esplodi(d.Righe))
                 {
-                    p.Stile(stileProdotto).Testo($"{Qta(r)}  {r.Descrizione}").ResetStile();
-                    Varianti(p, r, stileVariante);
+                    Articolo(p, r, "", stileProdotto, stileVariante);
                 }
                 p.Normale().Testo(Trattini);
                 p.Grassetto(true).Testo($"Pezzi: {Pezzi(d.Righe)}").Grassetto(false);
@@ -261,8 +297,7 @@ namespace PosTouch.Core.Stampa
 
             foreach (var r in d.Righe.Where(x => x.Tipo == TipoRiga.Prodotto))
             {
-                p.Stile(stileProdotto).Testo($"- {Qta(r)}  {r.Descrizione}").ResetStile();
-                Varianti(p, r, stileVariante);
+                Articolo(p, r, "- ", stileProdotto, stileVariante);
                 p.Testo("      ^^^ STORNATO ^^^");
             }
 
@@ -296,8 +331,7 @@ namespace PosTouch.Core.Stampa
 
             foreach (var r in d.Righe.Where(x => x.Tipo == TipoRiga.Prodotto))
             {
-                p.Stile(stileProdotto).Testo($" {Qta(r)}  {r.Descrizione}").ResetStile();
-                Varianti(p, r, stileVariante);
+                Articolo(p, r, " ", stileProdotto, stileVariante);
             }
 
             if (d.AltriCentri != null && d.AltriCentri.Count > 0)
