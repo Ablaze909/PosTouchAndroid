@@ -50,7 +50,9 @@ namespace PosTouch.Tests
             var righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, ProdottoId = 1, Descrizione = "PIZZA PROSCIUTTO COTTO E FUNGHI CHAMPIGNON FRESCHI", Quantita = 1, PrezzoCentesimi = 900 } };
             string conto = System.Text.Encoding.Latin1.GetString(LayoutConto.Crea(righe, 1, "PIZZERIA", "", "", true, t0, piede: new List<string> { new string('A', 47) + "€" }));
             Ok(conto.Contains("FRESCHI") && !conto.Contains("..."), "conto: descrizione lunga a capo a parola intera");
-            Ok(conto.Split('\n').Where(r => r.Contains("PIZZA") || r.Contains("FRESCHI")).All(r => r.Length <= 48), "conto: le righe dell'articolo stanno nella carta");
+            // righe dell'articolo contate dalla quantità ("1x "): prima ci sono i comandi di allineamento della stampante
+            Ok(conto.Split('\n').Where(r => r.Contains("PIZZA") || r.Contains("FRESCHI"))
+                    .All(r => (r.Contains("1x ") ? r.Substring(r.IndexOf("1x ")) : r).Length <= 48), "conto: le righe dell'articolo stanno nella carta");
             Ok(!conto.Contains(new string('A', 47) + "euro"), "messaggio di cortesia con € tagliato alla riga");
 
             // ── scontrino: taglio a parola intera ──
