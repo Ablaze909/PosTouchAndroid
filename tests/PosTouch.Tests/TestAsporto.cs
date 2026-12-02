@@ -69,6 +69,10 @@ namespace PosTouch.Tests
             Ok(tdl.Contains("1  PIZZA PROSCIUTTO COTTO E FUNGHI") && !tdl.Contains("PROSC. FUNGHI"), "uscita con descrizione lunga: stampa la lunga su una riga");
             var conto = PosTouch.Core.Stampa.LayoutConto.ConDescrizioneLunga(dlu.Righe);
             Ok(conto[0].Descrizione == "PIZZA PROSCIUTTO COTTO E FUNGHI" && dlu.Righe[0].Descrizione == "PROSC. FUNGHI", "conto con la lunga senza toccare le righe originali");
+            var imp0 = new PosTouch.Core.Configurazione.Impostazioni();
+            string tc = System.Text.Encoding.Latin1.GetString(PosTouch.Core.Stampa.LayoutConto.Crea(dlu.Righe, 1, "PIZZERIA", "", "", true, giorno, piede: imp0.PiedeConto()));
+            Ok(tc.Contains("SI PREGA DI RITIRARE") && tc.Contains("LO SCONTRINO FISCALE ALLA CASSA") && tc.IndexOf("SI PREGA") > tc.LastIndexOf("/"),
+               "messaggio di cortesia di base in fondo al conto");
             var sep = LayoutComanda.ProvaStili(8, 5, 4);
             Ok(sep.Length > 200, "test stili: si costruisce");
             var lunga = new DatiComanda { NomeCentro = "PIZZERIA", NomeTavolo = "TAVOLO 5", NomeSala = "SALA", Quando = giorno.AddHours(20),

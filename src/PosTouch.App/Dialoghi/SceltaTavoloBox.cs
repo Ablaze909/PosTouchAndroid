@@ -20,21 +20,25 @@ namespace PosTouch.App.Dialoghi
         private readonly Dictionary<long, TavoloAperto> _selezionati = new Dictionary<long, TavoloAperto>();
         private readonly List<TavoloAperto> _aperti;
 
-        private SceltaTavoloBox(bool unisci, int sala, int numero)
+        private SceltaTavoloBox(bool unisci, int sala, int numero, string conto = null)
         {
             _unisci = unisci; _salaCorrente = _salaVista = sala; _numeroCorrente = numero;
             _aperti = ContestoCassa.Tavoli.Aperti().Where(t => t.Occupato).ToList();
             var cfg = ContestoCassa.Impostazioni.Sale;
             string nome = cfg.SalaDa(sala)?.Nome ?? "";
+            // conto cliente: si sceglie un tavolo delle sale (si parte dalla prima)
+            if (conto != null) _salaVista = cfg.Sale.FirstOrDefault()?.Id ?? sala;
 
             var titolo = new Label
             {
-                Text = unisci ? $"🔗 Seleziona i tavoli da unire nel TAVOLO {numero} ({nome}):" : $"🔀 Sposta TAVOLO {numero} ({nome}) verso:",
+                Text = unisci ? $"🔗 Seleziona i tavoli da unire nel TAVOLO {numero} ({nome}):"
+                     : conto != null ? $"🔀 Sposta il CONTO {conto} sul tavolo:" : $"🔀 Sposta TAVOLO {numero} ({nome}) verso:",
                 FontSize = 17, FontAttributes = FontAttributes.Bold, TextColor = Ui.C("#37474F"), HorizontalOptions = LayoutOptions.Center
             };
             var legenda = new Label
             {
-                Text = unisci ? "🟧 occupato   🟩 selezionato   🟦 destinazione   ⬜ libero" : "🟩 libero   🟥 occupato (scambio)   🟦 corrente",
+                Text = unisci ? "🟧 occupato   🟩 selezionato   🟦 destinazione   ⬜ libero"
+                     : conto != null ? "🟩 libero   🟥 occupato (il conto si unisce al tavolo)" : "🟩 libero   🟥 occupato (scambio)   🟦 corrente",
                 FontSize = 13, TextColor = Ui.C("#607D8B"), HorizontalOptions = LayoutOptions.Center
             };
             var azioni = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 10 };
@@ -108,6 +112,10 @@ namespace PosTouch.App.Dialoghi
 
         public static async Task<(int sala, int numero, string nome)?> Sposta(int sala, int numero)
             => await Dialogo.Mostra(new SceltaTavoloBox(false, sala, numero)) is ValueTuple<int, int, string> r ? r : null;
+
+        /// <summary>🔀 SPOSTA CONTO: tavolo di una sala dove va il conto cliente.</summary>
+        public static async Task<(int sala, int numero, string nome)?> SpostaConto(int numero, string conto)
+            => await Dialogo.Mostra(new SceltaTavoloBox(false, PosTouch.Core.Configurazione.ConfigSale.SalaConti, numero, conto)) is ValueTuple<int, int, string> r ? r : null;
 
         public static async Task<List<long>> Unisci(int sala, int numero)
             => await Dialogo.Mostra(new SceltaTavoloBox(true, sala, numero)) as List<long>;

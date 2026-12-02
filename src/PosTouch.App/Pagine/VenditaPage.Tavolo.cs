@@ -65,7 +65,7 @@ namespace PosTouch.App.Pagine
             AggiornaBarraPortate();
             bool inSala = tavolo && !_sessione.IsContoCliente && !_sessione.IsAsporto;   // come il PC: sposta/unisci solo per i tavoli delle sale
             BtnClienteAsporto.IsVisible = tavolo && _sessione.IsAsporto;
-            BtnSposta.IsVisible = inSala && sale.AbilitaSpostaTavolo;
+            BtnSposta.IsVisible = (inSala && sale.AbilitaSpostaTavolo) || (tavolo && _sessione.IsContoCliente && sale.AbilitaSpostaConto && sale.AbilitaSale);
             BtnUnisci.IsVisible = inSala && sale.AbilitaUnisciConti;
             SistemaRigaTasti();
             SistemaBarraTavolo();
@@ -88,7 +88,10 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>ChiediCoperti del PC: tavolo nuovo con l'articolo coperto impostato per la sala.</summary>
-        private async Task ChiediCopertiAsync(SessioneTavolo s)
+        private Task ChiediCopertiAsync(SessioneTavolo s) => ChiediCopertiAsync(s, null);
+
+        /// <param name="titolo">testo della domanda (null = "QUANTI COPERTI?")</param>
+        private async Task ChiediCopertiAsync(SessioneTavolo s, string titolo)
         {
             int id = s.Sala?.CopertoProdottoId ?? 0;
             if (id <= 0) return;
@@ -99,7 +102,7 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Avviso("COPERTO NON TROVATO", $"L'articolo coperto della sala {s.Sala?.Nome} non c'è più nel catalogo.\n\nScegli di nuovo il coperto in 🍽️ SALE E STAMPE.");
                 return;
             }
-            var n = await TastierinoPrezzo.ChiediQuantita($"🍽️ QUANTI COPERTI?\n{_sessione?.NomeTavolo}", interi: true);
+            var n = await TastierinoPrezzo.ChiediQuantita(titolo ?? $"🍽️ QUANTI COPERTI?\n{_sessione?.NomeTavolo}", interi: true);
             if (n == null || n <= 0) return;
             if (Carrello.Aggiungi(coperto, Math.Max(1, (int)n.Value), null, false) == null)
                 await MessaggioBox.Avviso("COPERTI", Carrello.UltimoErrore);

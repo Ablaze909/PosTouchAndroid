@@ -153,6 +153,16 @@
                         <Border Style="{StaticResource Box}" Margin="0,6,0,0">
                             <Entry x:Name="CampoIntest3" FontSize="18" Placeholder="Riga 3" BackgroundColor="Transparent" />
                         </Border>
+                        <Label Text="Messaggio di cortesia (centrato in fondo a conto e preconto):" FontSize="15" Margin="0,12,0,0" />
+                        <Border Style="{StaticResource Box}" Margin="0,6,0,0">
+                            <Entry x:Name="CampoPiede1" FontSize="16" Placeholder="Riga 1 (vuota = non stampata)" BackgroundColor="Transparent" MaxLength="48" />
+                        </Border>
+                        <Border Style="{StaticResource Box}" Margin="0,6,0,0">
+                            <Entry x:Name="CampoPiede2" FontSize="16" Placeholder="Riga 2" BackgroundColor="Transparent" MaxLength="48" />
+                        </Border>
+                        <Border Style="{StaticResource Box}" Margin="0,6,0,0">
+                            <Entry x:Name="CampoPiede3" FontSize="16" Placeholder="Riga 3" BackgroundColor="Transparent" MaxLength="48" />
+                        </Border>
                         <HorizontalStackLayout Margin="0,15,0,0">
                             <CheckBox x:Name="ChkAccorpaConto" Color="#4CAF50" />
                             <Label Text="🔗 Accorpa righe uguali sul conto" Style="{StaticResource Spunta}" />

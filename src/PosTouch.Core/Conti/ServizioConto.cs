@@ -95,7 +95,7 @@ namespace PosTouch.Core.Conti
                 var quando = DateTime.Now;
                 var dati = Finitura.Applica(LayoutConto.Crea(cfg.DescrizioneLungaConto ? LayoutConto.ConDescrizioneLunga(righe) : righe, numero, cfg.IntestazioneConto1, cfg.IntestazioneConto2, cfg.IntestazioneConto3,
                                             cfg.AccorpaRigheConto, quando, stampaNumero: cfg.StampaNumeroConto, varianti: cfg.VariantiSuConto, eliminacode: eliminacode,
-                                            coperti: cfg.StampaMediaPerCoperto ? Coperti(righe, cfg.Sale?.SalaDa(salaId)?.CopertoProdottoId ?? 0) : 0, cliente: cliente),
+                                            coperti: cfg.StampaMediaPerCoperto ? Coperti(righe, cfg.Sale?.SalaDa(salaId)?.CopertoProdottoId ?? 0) : 0, cliente: cliente, piede: cfg.PiedeConto()),
                                             pre, cfg.Sale.CicalinoComande);
                 try
                 {

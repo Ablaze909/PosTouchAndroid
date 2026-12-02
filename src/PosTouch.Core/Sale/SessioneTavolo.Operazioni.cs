@@ -206,7 +206,7 @@ namespace PosTouch.Core.Sale
             var pre = imp.StampantePreconti(Tavolo.SalaId);
             if (!pre.Assegnata) return "Nessuna stampante PRECONTI impostata.\n\nImpostala in IMPOSTAZIONI → 🍽️ SALE E STAMPE → 🖨️ OPZIONI DI STAMPA.";
             var dati = Finitura.Applica(LayoutConto.Crea(imp.DescrizioneLungaConto ? LayoutConto.ConDescrizioneLunga(righe) : righe, 0, imp.IntestazioneConto1, imp.IntestazioneConto2, imp.IntestazioneConto3, imp.AccorpaRigheConto, DateTime.Now, varianti: imp.VariantiSuConto,
-                                        coperti: imp.StampaMediaPerCoperto ? Coperti(righe) : 0, cliente: RigheClienteConto),
+                                        coperti: imp.StampaMediaPerCoperto ? Coperti(righe) : 0, cliente: RigheClienteConto, piede: imp.PiedeConto()),
                                         pre, imp.Sale.CicalinoComande);
             string errore = await AccessoStampanti.InviaAsync(pre.IP, pre.Porta, dati, TimeSpan.FromSeconds(10), pre.ControlloStato);
             if (errore != null) return $"Impossibile stampare su {pre.Descrizione}.\n{errore}\n\nPreconto NON stampato.";

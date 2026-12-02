@@ -92,6 +92,8 @@ namespace PosTouch.Core.Configurazione
         /// <summary>Al pagamento di un tavolo con portate in attesa: chiedere se avanzarle (false = si paga senza avanzarle, nessuna domanda).</summary>
         public bool ChiediPortateAlPagamento { get; set; } = true;
         public bool AbilitaSpostaTavolo { get; set; } = true;
+        /// <summary>🔀 SPOSTA CONTO: un conto cliente passa su un tavolo di sala (il cliente si siede).</summary>
+        public bool AbilitaSpostaConto { get; set; }
         public bool AbilitaUnisciConti { get; set; } = true;
         public List<string> SeparatoriPortate { get; set; } = new List<string> { "SEGUE", "SEGUE 2", "SEGUE 3" };
 

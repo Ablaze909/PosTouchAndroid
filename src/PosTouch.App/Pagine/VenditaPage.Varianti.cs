@@ -60,6 +60,7 @@ namespace PosTouch.App.Pagine
         private async void OnSposta(object sender, EventArgs e)
         {
             if (_sessione == null || CombinazioneAperta() || Attesa.IsVisible) return;
+            if (_sessione.IsContoCliente) { await SpostaContoAsync(); return; }
             (int sala, int numero, string nome)? scelta;
             try { scelta = await SceltaTavoloBox.Sposta(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero); }
             catch (Exception ex) { await MessaggioBox.Errore("SPOSTA", ex.Message); return; }

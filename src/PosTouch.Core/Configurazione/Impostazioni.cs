@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using System.IO;
 using System.Text.Json;
@@ -55,6 +57,11 @@ namespace PosTouch.Core.Configurazione
         public string IntestazioneConto1 { get; set; } = "RISTORANTE";
         public string IntestazioneConto2 { get; set; } = "";
         public string IntestazioneConto3 { get; set; } = "";
+        /// <summary>Messaggio di cortesia centrato in fondo a conto e preconto (righe vuote non stampate).</summary>
+        public string PiedeConto1 { get; set; } = "SI PREGA DI RITIRARE";
+        public string PiedeConto2 { get; set; } = "LO SCONTRINO FISCALE ALLA CASSA";
+        public string PiedeConto3 { get; set; } = "";
+        public List<string> PiedeConto() => new[] { PiedeConto1, PiedeConto2, PiedeConto3 }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).ToList();
         public bool AccorpaRigheConto { get; set; } = true;
         /// <summary>Stampa "Conto N. x" in fondo al conto (sul PC non c'era: predefinito spento).</summary>
         public bool StampaNumeroConto { get; set; } = false;

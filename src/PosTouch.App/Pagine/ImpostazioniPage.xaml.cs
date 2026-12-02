@@ -110,6 +110,9 @@ namespace PosTouch.App.Pagine
             CampoIntest1.Text = i.IntestazioneConto1;
             CampoIntest2.Text = i.IntestazioneConto2;
             CampoIntest3.Text = i.IntestazioneConto3;
+            CampoPiede1.Text = i.PiedeConto1;
+            CampoPiede2.Text = i.PiedeConto2;
+            CampoPiede3.Text = i.PiedeConto3;
             ChkAccorpaConto.IsChecked = i.AccorpaRigheConto;
             ChkNumeroConto.IsChecked = i.StampaNumeroConto;
             ChkMediaCoperto.IsChecked = i.StampaMediaPerCoperto;
@@ -190,6 +193,9 @@ namespace PosTouch.App.Pagine
             n.IntestazioneConto1 = (CampoIntest1.Text ?? "").Trim();
             n.IntestazioneConto2 = (CampoIntest2.Text ?? "").Trim();
             n.IntestazioneConto3 = (CampoIntest3.Text ?? "").Trim();
+            n.PiedeConto1 = (CampoPiede1.Text ?? "").Trim();   // come lo scrivi (non in maiuscolo)
+            n.PiedeConto2 = (CampoPiede2.Text ?? "").Trim();
+            n.PiedeConto3 = (CampoPiede3.Text ?? "").Trim();
             n.AccorpaRigheConto = ChkAccorpaConto.IsChecked;
             n.StampaNumeroConto = ChkNumeroConto.IsChecked;
             n.StampaMediaPerCoperto = ChkMediaCoperto.IsChecked;
@@ -217,7 +223,7 @@ namespace PosTouch.App.Pagine
         private string Firma() => string.Join("|", SceltaTipo.Indice, CampoIP.Text, CampoPorta.Text, CampoOperatore.Text, ChkCassetto.IsChecked,
             CampoNomePV.Text, CampoSottotitoloPV.Text, ChkSconti.IsChecked, ChkCambioPrezzo.IsChecked, ChkModificaVendita.IsChecked,
             ChkMostraStrumenti.IsChecked, ChkPrezzoZero.IsChecked, ChkBloccoQuantita.IsChecked, ChkVirgolaImplicita.IsChecked, ChkRigaSingola.IsChecked, ChkBilancia.IsChecked, ChkVarScontrino.IsChecked, ChkVarConto.IsChecked, ChkVarGruppi.IsChecked, ChkRigaPiuMeno.IsChecked, SceltaTema.Indice, ChkTermica.IsChecked,
-            CampoIntest1.Text, CampoIntest2.Text, CampoIntest3.Text, ChkAccorpaConto.IsChecked, ChkNumeroConto.IsChecked, ChkAccorpaVideo.IsChecked,
+            CampoIntest1.Text, CampoIntest2.Text, CampoIntest3.Text, CampoPiede1.Text, CampoPiede2.Text, CampoPiede3.Text, ChkAccorpaConto.IsChecked, ChkNumeroConto.IsChecked, ChkAccorpaVideo.IsChecked,
             ChkAccorpaScontrino.IsChecked, RbPiccola.IsChecked, RbGrande.IsChecked, _fontCategorie, _password, CampoTimeoutConn.Text,
             CampoTimeoutRisp.Text, RbLogDebug.IsChecked, RbLogInfo.IsChecked, RbLogWarn.IsChecked,
             ChkFondoCassa.IsChecked, ChkProponiFondo.IsChecked, ChkMovimentiCassa.IsChecked, ChkFondoLasciato.IsChecked, ChkConteggioObbligatorio.IsChecked, ChkMediaCoperto.IsChecked,

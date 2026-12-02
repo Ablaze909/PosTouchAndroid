@@ -22,7 +22,7 @@ namespace PosTouch.Core.Stampa
         public static byte[] Crea(IList<RigaScontrino> righe, int numero, string intestazione1, string intestazione2,
                                   string intestazione3, bool accorpa, DateTime quando, decimal versato = 0, decimal resto = 0,
                                   bool stampaNumero = false, bool varianti = false, int eliminacode = 0, int coperti = 0,
-                                  IList<string> cliente = null)
+                                  IList<string> cliente = null, IList<string> piede = null)
         {
             const int L = EscPos.Colonne;
             var p = new EscPos();
@@ -96,6 +96,11 @@ namespace PosTouch.Core.Stampa
                 p.Centro().Stile(8).Testo($"N. {eliminacode:D3}").ResetStile().Sinistra();
             }
             p.Centrato(quando.ToString("dd/MM/yyyy - HH:mm:ss", It), false, false);
+            if (piede != null && piede.Any(x => !string.IsNullOrWhiteSpace(x)))
+            {
+                p.Vuota();
+                foreach (var riga in piede.Where(x => !string.IsNullOrWhiteSpace(x))) p.Centrato(riga.Trim(), false, false);   // messaggio di cortesia
+            }
             return p.Byte();   // salto righe e taglio: Finitura (parametri preconti)
         }
 
