@@ -41,7 +41,7 @@ namespace PosTouch.Core.Sale
             {
                 var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
                 string nomeCentro = Stampe.NomeUscita(g.Key);
-                if (st == null && Stampe.UscitaDa(g.Key) == null)
+                if (st == null && Stampe.UscitaCancellata(g.Key))
                 {
                     // l'uscita dell'articolo non esiste più (cancellata): errore di configurazione, NON scelta di non stampare.
                     // Le righe restano da comandare (partono quando l'articolo ha un'uscita valida) e si avvisa.
@@ -209,7 +209,7 @@ namespace PosTouch.Core.Sale
             {
                 var st = InstradamentoStampa.Risolvi(Stampe, Tavolo.SalaId, g.Key);
                 string nomeCentro = Stampe.NomeUscita(g.Key);
-                if (st == null && Stampe.UscitaDa(g.Key) == null) { esito.Avvisi.Add($"{nomeCentro} non esiste più: variazione NON stampata."); LogManager.Warning($"VARIAZIONE {Titolo}: {nomeCentro} inesistente"); continue; }
+                if (st == null && Stampe.UscitaCancellata(g.Key)) { esito.Avvisi.Add($"{nomeCentro} non esiste più: variazione NON stampata."); LogManager.Warning($"VARIAZIONE {Titolo}: {nomeCentro} inesistente"); continue; }
                 if (st == null) { LogManager.Info($"VARIAZIONE {Titolo}: uscita {nomeCentro} senza stampante (non si stampa per scelta)"); continue; }
                 var dati = new DatiComanda
                 {
@@ -254,7 +254,7 @@ namespace PosTouch.Core.Sale
                         Dati = Finitura.Applica(LayoutComanda.Storno(dati, Cfg.StileComandaProdotto, Cfg.StileComandaVariante), st, Cfg.CicalinoComande)
                     });
                 }
-                else if (stampaStorni && g.Key > 0 && Stampe.UscitaDa(g.Key) == null)
+                else if (stampaStorni && g.Key > 0 && Stampe.UscitaCancellata(g.Key))
                 {
                     esito.Avvisi.Add($"{nomeCentro} non esiste più: storno NON stampato ({string.Join(", ", g.Select(r => $"{r.Quantita:0.###} x {r.Descrizione}"))}).");
                     LogManager.Warning($"STORNO {Titolo}: {nomeCentro} inesistente");

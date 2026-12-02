@@ -64,8 +64,7 @@ namespace PosTouch.App.Pagine
             await MessaggioBox.Info($"{tipo} N° {v.Numero}{ora}\n{v.Nome.ToUpperInvariant()}", string.Join("\n", righe));
         }
 
-        /// <summary>Dito tenuto su un ordine aperto: vedi ordine, scheda cliente (o salva come cliente), cambia cliente e orario.</summary>
-        /// <summary>Menu del dito tenuto: parte senza che nessuno ne aspetti l'esito, quindi gli errori si mostrano qui.</summary>
+        // menu del dito tenuto: parte senza che nessuno ne aspetti l'esito, quindi gli errori si mostrano qui
         private async Task MenuAsportoAsync(VoceAsporto v)
         {
             try { await MenuAsportoInternoAsync(v); }
@@ -77,6 +76,7 @@ namespace PosTouch.App.Pagine
             }
         }
 
+        /// <summary>Dito tenuto su un ordine aperto: vedi ordine, scheda cliente (o salva come cliente), cambia cliente e orario.</summary>
         private async Task MenuAsportoInternoAsync(VoceAsporto v)
         {
             if (v.Pagato || v.Tavolo == null) { await AnteprimaAsportoAsync(v); return; }

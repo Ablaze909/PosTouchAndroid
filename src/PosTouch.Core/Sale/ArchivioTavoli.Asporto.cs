@@ -156,11 +156,13 @@ namespace PosTouch.Core.Sale
             // il cliente ha richiamato e ha cambiato orario, indirizzo o tipo: valgono per tutto l'ordine
             // (foglio GIÀ PAGATO, scheda e fasce prendono l'ordine originale)
             var a = t.Asporto;
-            Esegui(c, tx, @"UPDATE AsportoOrdini SET Consegna=$cons, Nome=$nome, Indirizzo=$ind, Telefono=$tel,
+            // tipo (consegna/ritiro) e fattorino solo se l'ordine non è ancora uscito: già partito con un fattorino resta suo
+            Esegui(c, tx, @"UPDATE AsportoOrdini SET Nome=$nome, Indirizzo=$ind, Telefono=$tel,
                                    Orario = CASE WHEN $ora <> '' THEN $ora ELSE Orario END,
                                    SenzaOrario = CASE WHEN $ora <> '' THEN 0 ELSE SenzaOrario END,
-                                   FattorinoId = CASE WHEN $cons = 0 THEN 0 ELSE FattorinoId END,
-                                   Fattorino = CASE WHEN $cons = 0 THEN '' ELSE Fattorino END
+                                   FattorinoId = CASE WHEN Evaso = 0 AND $cons = 0 THEN 0 ELSE FattorinoId END,
+                                   Fattorino = CASE WHEN Evaso = 0 AND $cons = 0 THEN '' ELSE Fattorino END,
+                                   Consegna = CASE WHEN Evaso = 0 THEN $cons ELSE Consegna END
                             WHERE TavoloId = $o",
                    ("$cons", a.Consegna ? 1 : 0), ("$nome", a.Nome ?? ""), ("$ind", a.Indirizzo ?? ""), ("$tel", a.Telefono ?? ""),
                    ("$ora", a.Orario.HasValue ? a.Orario.Value.ToString(FormatoData) : ""), ("$o", a.AggiuntaDi));

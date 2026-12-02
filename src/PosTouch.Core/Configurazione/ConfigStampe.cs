@@ -145,6 +145,12 @@ namespace PosTouch.Core.Configurazione
         public Uscita UscitaDa(int numero) => Uscite.FirstOrDefault(u => u.Numero == numero);
 
         /// <summary>
+        /// L'articolo punta a un'uscita che non c'è più, mentre altre uscite esistono: errore di configurazione (si avvisa).
+        /// Nessuna uscita creata = stampe non impostate, cioè scelta di non stampare (niente avvisi, come "nessuna stampante").
+        /// </summary>
+        public bool UscitaCancellata(int numero) => Uscite.Count > 0 && UscitaDa(numero) == null;
+
+        /// <summary>
         /// Sulla comanda dell'uscita <paramref name="stampa"/> si possono mostrare gli articoli dell'uscita <paramref name="altra"/>?
         /// No se la stampa ha "Escludi altre" o se l'altra ha "Escludi in altre". I propri articoli sempre.
         /// </summary>

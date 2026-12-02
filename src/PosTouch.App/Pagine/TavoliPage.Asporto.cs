@@ -236,8 +236,9 @@ namespace PosTouch.App.Pagine
             _asportoDaRifare = false;
             int giro = ++_giroAsporto;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            List<VoceAsporto> voci;
-            int sospesi;
+            List<VoceAsporto> voci = null;
+            int sospesi = 0;
+            bool errore = false;
             try
             {
                 (voci, sospesi) = await Task.Run(() =>
@@ -251,11 +252,14 @@ namespace PosTouch.App.Pagine
             catch (Exception ex)
             {
                 PosTouch.Core.Diagnostica.LogManager.Error($"Elenco asporto: {ex.Message}");
-                _asportoInCorso = false;
+                errore = true;
+            }
+            finally { _asportoInCorso = false; }
+            if (errore)
+            {
                 if (_asportoDaRifare) CostruisciAsporto();   // un aggiornamento chiesto nel frattempo non va perso
                 return;
             }
-            finally { _asportoInCorso = false; }
             if (giro != _giroAsporto || !_vistaAsporto.IsVisible) return;
             long lettura = sw.ElapsedMilliseconds;
             MostraAsporto(voci, sospesi);

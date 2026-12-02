@@ -50,7 +50,7 @@ namespace PosTouch.Tests
             var righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, ProdottoId = 1, Descrizione = "PIZZA PROSCIUTTO COTTO E FUNGHI CHAMPIGNON FRESCHI", Quantita = 1, PrezzoCentesimi = 900 } };
             string conto = System.Text.Encoding.Latin1.GetString(LayoutConto.Crea(righe, 1, "PIZZERIA", "", "", true, t0, piede: new List<string> { new string('A', 47) + "€" }));
             Ok(conto.Contains("FRESCHI") && !conto.Contains("..."), "conto: descrizione lunga a capo a parola intera");
-            Ok(conto.Split('\n').All(r => r.Length <= 48 + 8), "conto: nessuna riga oltre la carta");
+            Ok(conto.Split('\n').Where(r => r.Contains("PIZZA") || r.Contains("FRESCHI")).All(r => r.Length <= 48), "conto: le righe dell'articolo stanno nella carta");
             Ok(!conto.Contains(new string('A', 47) + "euro"), "messaggio di cortesia con € tagliato alla riga");
 
             // ── scontrino: taglio a parola intera ──
@@ -131,6 +131,12 @@ namespace PosTouch.Tests
                 var s2 = new SessioneTavolo(a, new SpoolerComande(a), () => imp, 1, 8);
                 s2.Carrello.Carica(new List<RigaScontrino> { Articolo("PIZZA", 1, centro: 1) });
                 Uguale(0, s2.EsciConComanda().Avvisi.Count, "uscita senza stampante per scelta: nessun avviso");
+                var vuote = new Impostazioni();
+                vuote.Sale.AbilitaComande = true;
+                vuote.Stampe = new ConfigStampe();
+                var s3 = new SessioneTavolo(a, new SpoolerComande(a), () => vuote, 1, 9);
+                s3.Carrello.Carica(new List<RigaScontrino> { Articolo("DOLCE", 1, centro: 6) });
+                Uguale(0, s3.EsciConComanda().Avvisi.Count, "nessuna uscita creata (stampe non impostate): nessun avviso");
             });
 
             ConArchivio(a =>
