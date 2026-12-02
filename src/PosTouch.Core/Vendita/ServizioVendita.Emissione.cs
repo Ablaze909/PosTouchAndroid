@@ -173,7 +173,7 @@ namespace PosTouch.Core.Vendita
         /// Descrizione come va al registratore: breve o lunga (opzione), senza accenti, tagliata a 38 sull'ultima parola
         /// intera (anche la breve: nomi lunghi arrivati dal PC). I connettori tagliavano a metà parola.
         /// </summary>
-        internal static string TestoRiga(Impostazioni cfg, RigaScontrino riga) =>
+        public static string TestoRiga(Impostazioni cfg, RigaScontrino riga) =>
             TagliaAParola(TestoRT.SenzaAccenti(cfg.DescrizioneLungaScontrino ? riga.DescrizioneLungaOBreve : riga.Descrizione), MaxDescrizioneRT);
 
         private async Task<EsitoVendita> InviaRigheAsync(IFiscalConnector rt, Emissione e)
