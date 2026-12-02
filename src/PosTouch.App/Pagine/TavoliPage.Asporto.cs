@@ -194,13 +194,25 @@ namespace PosTouch.App.Pagine
                 var daSaldare = ContestoCassa.Tavoli.OrdiniDaSaldare();
                 var da0 = giorno ?? oggi.AddDays(-1);
                 var a0 = giorno?.AddDays(1) ?? oggi.AddDays(7);
+                var presi = new HashSet<long>();
                 foreach (var o in ContestoCassa.Tavoli.OrdiniAsporto(da0.AddMinutes(Cfg.MinutiFineGiornata), a0.AddMinutes(Cfg.MinutiFineGiornata)))
                 {
                     if (!o.Pagato || !o.Evaso || conAggiunta.ContainsKey(o.TavoloId)) continue;
                     var v = DaRegistro(o);
                     v.DaSaldare = o.DaFattorino && daSaldare.Contains(o.TavoloId);
                     l.Add(v);
+                    presi.Add(o.TavoloId);
                 }
+                // TUTTI: anche le consegne più vecchie ancora DA SALDARE (soldi in mano al fattorino da giorni)
+                if (giorno == null)
+                    foreach (long id in daSaldare.Where(x => !presi.Contains(x) && !conAggiunta.ContainsKey(x)))
+                    {
+                        var o = ContestoCassa.Tavoli.OrdineRegistro(id);
+                        if (o == null || !o.Pagato || !o.Evaso) continue;
+                        var v = DaRegistro(o);
+                        v.DaSaldare = true;
+                        l.Add(v);
+                    }
             }
             // pagati e non ancora usciti: sempre (come gli aperti, anche quelli rimasti indietro dei giorni prima)
             else foreach (var o in ContestoCassa.Tavoli.OrdiniDaEvadere())
@@ -236,7 +248,13 @@ namespace PosTouch.App.Pagine
                     return (v, tot);
                 });
             }
-            catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Elenco asporto: {ex.Message}"); return; }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Elenco asporto: {ex.Message}");
+                _asportoInCorso = false;
+                if (_asportoDaRifare) CostruisciAsporto();   // un aggiornamento chiesto nel frattempo non va perso
+                return;
+            }
             finally { _asportoInCorso = false; }
             if (giro != _giroAsporto || !_vistaAsporto.IsVisible) return;
             long lettura = sw.ElapsedMilliseconds;

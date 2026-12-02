@@ -16,7 +16,7 @@ namespace PosTouch.Core.Vendita
         {
             var riga = new RigaScontrino
             {
-                Tipo = TipoRiga.Prodotto, ProdottoId = p.Id, Descrizione = descrizione,
+                Tipo = TipoRiga.Prodotto, ProdottoId = p.Id, Descrizione = descrizione, DescrizioneLunga = p.DescrizioneLungaOBreve,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? p.Codice : p.Barcode,
                 RepartoFiscale = p.RepartoFiscale, CategoriaId = p.CategoriaId, CategoriaNome = p.CategoriaNome ?? "",
                 AliquotaIVA = p.AliquotaIVA, PrezzoCentesimi = 0, PrezzoOriginaleCentesimi = p.PrezzoListino(Listino),

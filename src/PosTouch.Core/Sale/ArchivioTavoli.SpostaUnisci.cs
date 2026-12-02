@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.Data.Sqlite;
+using PosTouch.Core.Configurazione;
 using PosTouch.Core.Diagnostica;
 using PosTouch.Core.Modelli;
 
@@ -16,7 +17,8 @@ namespace PosTouch.Core.Sale
         /// 🔀 SPOSTA: il tavolo va sul tavolo di destinazione; se è occupato i due tavoli si SCAMBIANO.
         /// Restituisce true se è stato uno scambio.
         /// </summary>
-        public bool SpostaTavolo(long tavoloId, int salaDest, int numeroDest)
+        /// <param name="soloSeLibero">SPOSTA CONTO su un tavolo libero: se nel frattempo è stato occupato, errore invece dello scambio.</param>
+        public bool SpostaTavolo(long tavoloId, int salaDest, int numeroDest, bool soloSeLibero = false)
         {
             lock (_lock)
             {
@@ -57,6 +59,8 @@ namespace PosTouch.Core.Sale
                             altro = null;
                         }
                     }
+                    if (altro.HasValue && soloSeLibero)
+                        throw new InvalidOperationException("Il tavolo di arrivo è stato occupato nel frattempo: il conto non è stato spostato. Riprova.");
                     if (altro.HasValue)
                     {
                         // scambio: il tavolo di destinazione passa per un numero provvisorio per rispettare UNIQUE(SalaId, Numero)
@@ -67,6 +71,10 @@ namespace PosTouch.Core.Sale
                     else
                         Esegui(c, tx, "UPDATE TavoliAperti SET SalaId=$s, Numero=$n WHERE Id=$id", ("$s", salaDest), ("$n", numeroDest), ("$id", tavoloId));
                     SpostaCoda(c, tx, salaOrig, numOrig, salaDest, numeroDest, scambio: altro.HasValue);
+                    // un conto cliente che diventa un tavolo di sala: via il nome del cliente e il segno del preconto
+                    // (il preconto era stampato col nome del conto)
+                    if (!altro.HasValue && salaOrig == ConfigSale.SalaConti && salaDest != ConfigSale.SalaConti)
+                        Esegui(c, tx, "UPDATE TavoliAperti SET NomeCliente='', Preconto=0 WHERE Id=$id", ("$id", tavoloId));
                     tx.Commit();
                     LogManager.Info($"SPOSTA tavolo {salaOrig}/{numOrig} → {salaDest}/{numeroDest}{(altro.HasValue ? " (scambio)" : "")}");
                     return altro.HasValue;

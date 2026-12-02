@@ -18,14 +18,14 @@ namespace PosTouch.Core.Sale
         /// 🔀 SPOSTA: salva il tavolo (storni compresi, le righe nuove restano da comandare) e lo sposta;
         /// se la destinazione è occupata i tavoli si scambiano. Dopo si torna alla sala.
         /// </summary>
-        public string Sposta(int salaDest, int numeroDest, string nomeDestinazione)
+        public string Sposta(int salaDest, int numeroDest, string nomeDestinazione, bool soloSeLibero = false)
         {
             if (!Carrello.HaArticoli) throw new InvalidOperationException("Il tavolo è vuoto: non c'è niente da spostare.");
             string da = Titolo, daNome = NomeTavolo;
             var comandate = Carrello.Righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && r.CentroProduzioneId > 0).Select(r => r.Copia()).ToList();
             EsciSenzaInvio();
             bool scambio;
-            try { scambio = _archivio.SpostaTavolo(Tavolo.Id, salaDest, numeroDest); }
+            try { scambio = _archivio.SpostaTavolo(Tavolo.Id, salaDest, numeroDest, soloSeLibero); }
             catch
             {
                 _chiusa = false;   // spostamento fallito: il tavolo resta aperto a video e deve continuare a salvarsi
@@ -58,7 +58,7 @@ namespace PosTouch.Core.Sale
             var perTavolo = new List<IList<RigaScontrino>> { mie };
             var aperti = _archivio.Aperti();
             int portataMinima = Tavolo.PortataCorrente;
-            var daAvvisare = new List<(int numero, List<RigaScontrino> righe)>();
+            var daAvvisare = new List<(string da, List<RigaScontrino> righe)>();
             foreach (long id in ids)
             {
                 var r = _archivio.Righe(id);
@@ -80,7 +80,7 @@ namespace PosTouch.Core.Sale
                 SegnaVaiGiaPartiti(r, sua);
                 portataMinima = Math.Min(portataMinima, sua);
                 perTavolo.Add(r);
-                if (altro != null) daAvvisare.Add((altro.Numero, r.Where(x => x.Tipo == TipoRiga.Prodotto && x.Comandata && x.CentroProduzioneId > 0).Select(x => x.Copia()).ToList()));
+                if (altro != null) daAvvisare.Add((NomeDi(altro), r.Where(x => x.Tipo == TipoRiga.Prodotto && x.Comandata && x.CentroProduzioneId > 0).Select(x => x.Copia()).ToList()));
             }
             // lista unita calcolata PRIMA di toccare l'archivio: se qualcosa va storto non si perde niente
             var unite = UnioneTavoli.Unisci(perTavolo, Carrello.SeparatoriPortate);
@@ -100,10 +100,15 @@ namespace PosTouch.Core.Sale
             _storniPendenti.Clear();
             _storniPendenti.AddRange(_archivio.StorniPendenti(Tavolo.Id));
             SalvaBozza();   // ordine per portata e portata corrente salvati subito
-            foreach (var (numero, righeAltro) in daAvvisare)
-                AvvisaCambioTavolo(righeAltro, IsContoCliente ? $"CONTO {numero}" : $"TAVOLO {numero}", NomeTavolo);
+            foreach (var (da, righeAltro) in daAvvisare)
+                AvvisaCambioTavolo(righeAltro, da, NomeTavolo);
             LogManager.Info($"UNISCI in {Titolo}: {Carrello.Righe.Count(r => r.Tipo == TipoRiga.Prodotto)} articoli");
         }
+
+        /// <summary>Nome del tavolo unito com'era sulla sua comanda: un conto cliente resta "CONTO 3" (o il nome del cliente).</summary>
+        private static string NomeDi(TavoloAperto t) => t.SalaId == ConfigSale.SalaConti
+            ? (string.IsNullOrWhiteSpace(t.NomeCliente) ? $"CONTO {t.Numero}" : t.NomeCliente)
+            : $"TAVOLO {t.Numero}";
 
         /// <summary>
         /// Foglio corto ai reparti che hanno già la comanda: "TAVOLO 5 → ORA TAVOLO 12". Un errore non ferma lo spostamento.

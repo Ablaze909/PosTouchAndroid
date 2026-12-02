@@ -21,10 +21,8 @@ namespace PosTouch.Core.Stampa
         public static async Task<string> InviaAsync(string ip, int porta, byte[] dati, TimeSpan attesa, bool controlloStato = false)
             => (await InviaConEsitoAsync(ip, porta, dati, attesa, controlloStato)).errore;
 
-        /// <summary>Stampanti (IP:porta) che non hanno mai risposto alla domanda sullo stato: volte di fila.</summary>
-        private static readonly ConcurrentDictionary<string, int> _mutePerStato = new ConcurrentDictionary<string, int>();
-        /// <summary>Dopo tante volte senza risposta non si chiede più (ogni domanda senza risposta costava 0,8 s).</summary>
-        public const int MaxSenzaRispostaStato = 2;
+        /// <summary>Chi interrogare sullo stato prima di stampare (stampanti che lo sanno dare e stampanti che non rispondono).</summary>
+        public static readonly MemoriaStatoStampanti MemoriaStato = new MemoriaStatoStampanti();
 
         /// <summary>
         /// Come <see cref="InviaAsync"/>, e in più dice se l'invio si è interrotto DOPO aver cominciato a mandare i dati
@@ -39,12 +37,11 @@ namespace PosTouch.Core.Stampa
                 using var st = new StampanteTermica(ip, porta);
                 if (!await st.ConnettiAsync()) return (st.UltimoErrore, false);
                 string chiave = $"{ip}:{porta}";
-                if (controlloStato && (_mutePerStato.TryGetValue(chiave, out var mute) ? mute : 0) < MaxSenzaRispostaStato)
+                if (controlloStato && MemoriaStato.DaChiedere(chiave, DateTime.Now))
                 {
                     var (problema, risposto) = await st.StatoAsync();
-                    if (risposto) _mutePerStato.TryRemove(chiave, out _);
-                    else if (_mutePerStato.AddOrUpdate(chiave, 1, (_, n) => n + 1) == MaxSenzaRispostaStato)
-                        PosTouch.Core.Diagnostica.LogManager.Warning($"Stampante {chiave}: non risponde al controllo di stato, non lo si chiede più (stampa senza controllo)");
+                    if (MemoriaStato.Esito(chiave, risposto, DateTime.Now))
+                        PosTouch.Core.Diagnostica.LogManager.Warning($"Stampante {chiave}: non risponde al controllo di stato, lo si richiede ogni minuto (intanto si stampa senza controllo)");
                     if (problema != null) return (problema, false);
                 }
                 invioIniziato = true;

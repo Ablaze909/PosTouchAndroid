@@ -71,9 +71,17 @@ namespace PosTouch.App.Pagine
             SceltaCentro.Indice = _p.CentroProduzioneId < 0 ? 1 : ic >= 0 ? ic + 2 : 0;
             SceltaCategoria.Voci = _categorie.Select(c => c.Nome).ToList();
             SceltaCategoria.Indice = _categorie.FindIndex(c => c.Id == _p.CategoriaId);
-            CampoDescrizione.Text = _p.Descrizione;
             // lunga uguale alla breve: campo vuoto (si ricompila da sola al salvataggio)
-            CampoDescrizioneLunga.Text = string.Equals(_p.DescrizioneLunga, _p.Descrizione, StringComparison.OrdinalIgnoreCase) ? "" : _p.DescrizioneLunga;
+            string lunga = string.Equals(_p.DescrizioneLunga, _p.Descrizione, StringComparison.OrdinalIgnoreCase) ? "" : _p.DescrizioneLunga;
+            string breve = _p.Descrizione ?? "";
+            if (breve.Length > Prodotto.MaxBreve && string.IsNullOrWhiteSpace(lunga))
+            {
+                // articolo vecchio (es. dal PC) col nome più lungo di 21: il campo lo taglierebbe senza dirlo e il nome
+                // completo andrebbe perso al primo salvataggio. Il nome intero passa nella descrizione lunga.
+                lunga = breve.Length > Prodotto.MaxLunga ? breve.Substring(0, Prodotto.MaxLunga) : breve;
+            }
+            CampoDescrizioneLunga.Text = lunga;
+            CampoDescrizione.Text = breve.Length > Prodotto.MaxBreve ? breve.Substring(0, Prodotto.MaxBreve).TrimEnd() : breve;
             CampoBarcode.Text = _p.Barcode;
             DisegnaBarcode();
             ChkPreferito.IsChecked = _p.IsPreferito;

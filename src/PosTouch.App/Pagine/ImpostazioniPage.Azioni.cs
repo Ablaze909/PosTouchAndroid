@@ -196,6 +196,7 @@ namespace PosTouch.App.Pagine
                     return;
                 }
                 await MessaggioBox.Successo("🧪 DATI AZZERATI", $"Fatto. Copia salvata in:\n{Path.GetFileName(copia)}\n\nOra l'app si chiude: riaprila.");
+                PosTouch.Core.Diagnostica.LogManager.Svuota();   // la traccia dell'azzeramento resta nel log
 #if ANDROID
                 Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
 #else

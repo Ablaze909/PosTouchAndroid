@@ -123,12 +123,15 @@ namespace PosTouch.Core.Sale
             {
                 presenti.Add(job.Id);
                 string chiave = $"{job.IP}:{job.Porta}";
-                if ((job.Stato == StatoJob.Errore || job.Tentativi > 0) && adesso - job.Creato <= ScadenzaRiprovaAutomatica)
+                // ferma = la prima in coda è IN ERRORE (2 tentativi falliti): un solo tentativo fallito può essere un colpo
+                // perso sul Wi-Fi, e la comanda nuova verrebbe segnalata per niente
+                if (job.Stato == StatoJob.Errore && adesso - job.Creato <= ScadenzaRiprovaAutomatica)
                 {
                     if (!ferme.ContainsKey(chiave)) ferme[chiave] = job.UltimoErrore;
                     continue;
                 }
-                if (job.Stato == StatoJob.InAttesa && job.Tentativi == 0 && ferme.TryGetValue(chiave, out var causa))
+                if (job.Tentativi > 0) continue;   // in ritentativo: non è "nuova" e non ferma ancora le altre
+                if (job.Stato == StatoJob.InAttesa && ferme.TryGetValue(chiave, out var causa))
                 {
                     lock (_statoBlocco) { if (!_avvisate.Add(job.Id)) continue; }
                     job.UltimoErrore = causa;
@@ -159,6 +162,8 @@ namespace PosTouch.Core.Sale
         private bool _inPausa;
         /// <summary>Ferma i giri (all'uscita, prima di riordinare gli archivi): una stampa partita a metà ripartirebbe alla riapertura.</summary>
         public void Pausa() => Volatile.Write(ref _inPausa, true);
+        /// <summary>Di nuovo al lavoro (app riaperta senza che il processo fosse chiuso).</summary>
+        public void Riprendi() { Volatile.Write(ref _inPausa, false); Sveglia(); }
         private readonly Dictionary<string, long> _nonPrimaDi = new Dictionary<string, long>();   // TickCount64
         private bool _controlloAvvioFatto;
 
@@ -252,6 +257,14 @@ namespace PosTouch.Core.Sale
                 LogManager.Warning($"SPOOLER ⏳ {job.Descrizione} → {job.Stampante}: {errore} (tentativo {job.Tentativi + 1}){(inParte ? " — interrotta a metà: la prossima esce come RISTAMPA" : "")}");
                 if (inErrore && !giaInErrore)
                 {
+                    // le comande già in coda dietro questa sono contate nel suo avviso ("N stampe in attesa"):
+                    // niente secondo avviso subito dopo per le stesse
+                    try
+                    {
+                        var dietro = _archivio.CodaDaStampare(true).Where(j => j.Id != job.Id && j.IP == job.IP && j.Porta == job.Porta && j.Tentativi == 0).Select(j => j.Id).ToList();
+                        lock (_statoBlocco) foreach (var id in dietro) _avvisate.Add(id);
+                    }
+                    catch (Exception ex) { LogManager.Warning($"SPOOLER: coda non letta per l'avviso: {ex.Message}"); }
                     job.UltimoErrore = errore;
                     StampaInErrore?.Invoke(job);
                     Cambiato?.Invoke(_archivio.ContaInErrore());

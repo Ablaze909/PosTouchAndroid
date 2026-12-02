@@ -158,6 +158,17 @@ namespace PosTouch.Core.Vendita
 
         // ══════════════ 3. RIGHE E SCONTI ══════════════
 
+        /// <summary>Caratteri della descrizione articolo accettati dai registratori (i collegamenti 3i ed Epson tagliano qui).</summary>
+        private const int MaxDescrizioneRT = 38;
+
+        /// <summary>Descrizione tagliata all'ultima parola intera che ci sta (se la parola è lunghissima, taglio secco).</summary>
+        public static string TagliaAParola(string testo, int max)
+        {
+            if (string.IsNullOrEmpty(testo) || testo.Length <= max) return testo ?? "";
+            int spazio = testo.LastIndexOf(' ', max);
+            return spazio >= max / 2 ? testo.Substring(0, spazio).TrimEnd() : testo.Substring(0, max);
+        }
+
         private async Task<EsitoVendita> InviaRigheAsync(IFiscalConnector rt, Emissione e)
         {
             var cfg = e.Cfg;
@@ -167,6 +178,7 @@ namespace PosTouch.Core.Vendita
             {
                 // 3i ed Epson inviano ASCII: "CAFFÈ" o "PIZZA ½+½" verrebbero rifiutati o stampati male (È → E', ½ → 1/2)
                 string descr = TestoRT.SenzaAccenti(cfg.DescrizioneLungaScontrino ? riga.DescrizioneLungaOBreve : riga.Descrizione);
+                if (cfg.DescrizioneLungaScontrino) descr = TagliaAParola(descr, MaxDescrizioneRT);   // il registratore taglierebbe a metà parola
                 LogManager.Debug($"Riga: Rep{riga.RepartoFiscale} {descr} €{riga.PrezzoCentesimi / 100.0:F2} x{riga.Quantita}");
                 if (!await rt.VendiRepartoAsync(riga.RepartoFiscale, descr, riga.PrezzoCentesimi, riga.Quantita))
                 {

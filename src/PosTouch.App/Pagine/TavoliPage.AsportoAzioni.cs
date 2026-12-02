@@ -65,7 +65,19 @@ namespace PosTouch.App.Pagine
         }
 
         /// <summary>Dito tenuto su un ordine aperto: vedi ordine, scheda cliente (o salva come cliente), cambia cliente e orario.</summary>
+        /// <summary>Menu del dito tenuto: parte senza che nessuno ne aspetti l'esito, quindi gli errori si mostrano qui.</summary>
         private async Task MenuAsportoAsync(VoceAsporto v)
+        {
+            try { await MenuAsportoInternoAsync(v); }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Menu ordine asporto N° {v?.Numero}: {ex}");
+                await MessaggioBox.Errore("ASPORTO", $"Operazione non riuscita:\n{ex.Message}");
+                RinfrescaAsporto();
+            }
+        }
+
+        private async Task MenuAsportoInternoAsync(VoceAsporto v)
         {
             if (v.Pagato || v.Tavolo == null) { await AnteprimaAsportoAsync(v); return; }
             var a = v.Tavolo.Asporto ?? new DatiAsporto();
@@ -130,17 +142,23 @@ namespace PosTouch.App.Pagine
             var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(i soldi li prende lui: scontrino al rientro)");
             if (f == null) return;
             string errore = null;
-            try
-            {
-                ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome);
-                var s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, v.Numero);
-                errore = await s.FoglioConsegnaAsync(null, CfgAsporto.CopieFoglio, fattorino: f.Nome, automatico: true);
-            }
+            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); }
             catch (Exception ex)
             {
                 PosTouch.Core.Diagnostica.LogManager.Error($"Affida consegna: {ex}");
                 await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}");
                 return;
+            }
+            // affidata: un errore del foglio non la "disaffida" (prima il messaggio diceva NON affidata, ma lo era)
+            try
+            {
+                var s = ContestoCassa.ApriTavolo(ConfigSale.SalaAsporto, v.Numero);
+                errore = await s.FoglioConsegnaAsync(null, CfgAsporto.CopieFoglio, fattorino: f.Nome, automatico: true);
+            }
+            catch (Exception ex)
+            {
+                PosTouch.Core.Diagnostica.LogManager.Error($"Foglio consegna affidata: {ex}");
+                errore = ex.Message;
             }
             PosTouch.Core.Diagnostica.LogManager.Info($"Consegna N° {v.Numero} affidata a {f.Nome} (da incassare al rientro)");
             if (errore != null) await MessaggioBox.Avviso("🧾 FOGLIO CONSEGNA", errore + "\n\nLa consegna è comunque affidata: nel foglio va scritto INCASSARE a mano.");
@@ -200,8 +218,9 @@ namespace PosTouch.App.Pagine
                         Completo = true, AggiuntaDi = o.TavoloId
                     });
                     s.CreatoOra = true;   // pagata subito, con l'ordine non ancora uscito = anticipo anche lei
-                    // già affidata a un fattorino: l'aggiunta resta sua (porterà anche la differenza)
-                    if (o.Consegna && o.FattorinoId > 0 && !o.DaFattorino)
+                    // già partita con un fattorino: l'aggiunta resta sua (porterà anche la differenza).
+                    // Solo se l'ordine è davvero uscito: tornato "da fare" non ha più un fattorino
+                    if (o.Consegna && o.Evaso && o.FattorinoId > 0 && !o.DaFattorino)
                     {
                         ContestoCassa.Tavoli.AffidaOrdine(s.Tavolo.Id, o.FattorinoId, o.Fattorino);
                         s.Tavolo.Asporto.AffidatoId = o.FattorinoId; s.Tavolo.Asporto.AffidatoNome = o.Fattorino ?? "";
@@ -251,7 +270,7 @@ namespace PosTouch.App.Pagine
             var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(già pagata: il fattorino NON chiede soldi)");
             if (f == null) return;
             // già pagata: il fattorino non porta soldi → niente sospesi, e la consegna è uscita (va tra gli ✓ EVASI)
-            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId); }
+            try { ContestoCassa.Tavoli.AffidaPagatoEUscito(v.TavoloId, f.Id, f.Nome); }
             catch (Exception ex) { await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}"); return; }
             string errore = null;
             var o = v.Registro;

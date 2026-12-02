@@ -27,6 +27,7 @@ if (Environment.GetEnvironmentVariable("POSTOUCH_TEST_DB") != "0")
 
 // test di carico (serata piena simulata): solo su richiesta, flusso "Test di carico" su GitHub
 if (Environment.GetEnvironmentVariable("POSTOUCH_CARICO") == "1")
+    Verifica.Esegui("Revisione v0.41 (stampe, sposta conto, asporto, descrizioni)", TestRevisione41.Esegui);
     Verifica.Esegui("Carico: serata piena con asporto", TestCarico.Esegui);
 
 Console.WriteLine($"\n{Verifica.Totale - Verifica.Errori}/{Verifica.Totale} controlli superati, {Verifica.Errori} errori");

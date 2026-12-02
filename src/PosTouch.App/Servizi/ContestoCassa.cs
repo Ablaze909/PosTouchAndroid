@@ -95,7 +95,7 @@ namespace PosTouch.App.Servizi
 
         public static void Avvia(string cartellaDati)
         {
-            if (CartellaDati != null) return;
+            if (CartellaDati != null) { Spooler?.Riprendi(); return; }   // processo rimasto vivo dopo ESCI: le stampe ripartono
             CartellaDati = cartellaDati;
             LogManager.Inizializza(cartellaDati);
             LogManager.Info($"=== Avvio POS Touch Android {AppInfo.Current.VersionString} (build {AppInfo.Current.BuildString}) ===");
@@ -153,7 +153,9 @@ namespace PosTouch.App.Servizi
             try
             {
                 int ferme = 0;
-                try { ferme = Tavoli.CodaDaStampare(true).Count(j => j.IP == job.IP && j.Porta == job.Porta); } catch { }
+                // solo quelle che usciranno da sole (le stampe di oltre 6 ore fa restano in coda ma solo con RIPROVA a mano)
+                var limite = DateTime.Now.AddHours(-6);
+                try { ferme = await Task.Run(() => Tavoli.CodaDaStampare(true).Count(j => j.IP == job.IP && j.Porta == job.Porta && j.Creato >= limite)); } catch { }
                 // "COMANDA Sala 2 — TAVOLO 20" → "TAVOLO 20"
                 string cosa = job.Descrizione ?? "";
                 int trattino = cosa.LastIndexOf('—');

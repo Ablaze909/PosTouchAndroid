@@ -9,10 +9,11 @@ namespace PosTouch.Core.Stampa
         {
             string e = errore ?? "";
             bool Ha(string s) => e.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0;
+            // prima le cause il cui testo cita altre parole (la taglierina dice "apri il coperchio")
+            if (Ha("Taglierina")) return "Taglierina bloccata: apri, togli la carta inceppata";
+            if (Ha("Testina")) return "Testina calda: attendi qualche minuto";
             if (Ha("Carta finita")) return "Carta finita: cambia il rotolo";
             if (Ha("Coperchio")) return "Coperchio aperto: chiudilo";
-            if (Ha("Taglierina")) return "Taglierina bloccata";
-            if (Ha("Testina")) return "Testina calda: attendi qualche minuto";
             if (Ha("Guasto") || Ha("in errore")) return "Guasto: spegnila e riaccendila";
             if (Ha("occupata")) return "Occupata da un'altra stampa";
             if (Ha("Rete non disponibile")) return "Tablet senza rete (Wi-Fi o cavo)";

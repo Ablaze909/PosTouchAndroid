@@ -141,7 +141,8 @@ namespace PosTouch.App.Pagine
                 {
                     // prima le stampe in invio: chiusa a metà, una comanda già uscita ripartirebbe alla riapertura
                     ContestoCassa.Spooler?.Pausa();   // nessun giro nuovo mentre si riordinano gli archivi
-                    for (int i = 0; i < 50 && ContestoCassa.Spooler?.InVolo == true; i++) await Task.Delay(200);
+                    // un invio può durare fino a circa 30 s (attesa della stampante, collegamento, stato): si aspetta fino a 40 s
+                    for (int i = 0; i < 200 && ContestoCassa.Spooler?.InVolo == true; i++) await Task.Delay(200);
                     var lavoro = Task.Run(() =>
                     {
                         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();   // rilascia i collegamenti rimasti aperti
@@ -152,7 +153,13 @@ namespace PosTouch.App.Pagine
             }
             catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Error($"Ottimizzazione all'uscita: {ex.Message}"); }
             PosTouch.Core.Diagnostica.LogManager.Svuota();
+#if ANDROID
+            // chiusura vera: con il solo Quit Android tiene vivo il processo e alla riapertura lo spooler restava in pausa
+            // (comande in coda senza uscire e senza avvisi)
+            Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+#else
             Application.Current?.Quit();
+#endif
         }
     }
 }

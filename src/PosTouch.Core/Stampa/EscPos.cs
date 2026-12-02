@@ -134,10 +134,11 @@ namespace PosTouch.Core.Stampa
 
         private static readonly char[] Controllo = Enumerable.Range(0, 32).Where(i => i != '\n').Select(i => (char)i).Append((char)127).ToArray();
 
-        private static string Sanitizza(string t)
+        /// <summary>Testo come uscirà sulla carta ("€" → "euro", "⅓" → "1/3"…): serve a contare le colonne prima di andare a capo.</summary>
+        public static string Sanitizza(string t)
         {
             if (string.IsNullOrEmpty(t)) return "";
-            t = t.Replace("€", "euro").Replace("⅓", "1/3").Replace("═", "=").Replace("─", "-")
+            t = t.Replace("€", "euro").Replace("⅓", "1/3").Replace('×', 'x').Replace("═", "=").Replace("─", "-")
                  .Replace("✅", "").Replace("⚠️", "").Replace("❌", "").Replace("🖨️", "")
                  // virgolette e trattini "tipografici" (da descrizioni importate): altrimenti escono come '?'
                  .Replace('‘', '\'').Replace('’', '\'').Replace('“', '"').Replace('”', '"').Replace('–', '-').Replace('—', '-').Replace("…", "...");

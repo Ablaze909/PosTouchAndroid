@@ -80,6 +80,7 @@ namespace PosTouch.Core.Sale
                 {
                     string nome = st.NomeUscita(g.Key);
                     var par = st.StampanteUscita(ConfigStampe.SalaBanco, g.Key);
+                    if (par == null && st.UscitaDa(g.Key) == null) { LogManager.Warning($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} inesistente (articolo con uscita cancellata), non stampata"); continue; }
                     if (par == null) { LogManager.Info($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} senza stampante (non si stampa per scelta)"); continue; }
                     Dictionary<string, List<RigaScontrino>> altri = cfg.StampaRiepilogoAltriCentri ? st.AltriPer(g.Key, gruppi) : null;
                     var dati = new DatiComanda

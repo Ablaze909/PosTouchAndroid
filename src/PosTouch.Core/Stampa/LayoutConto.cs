@@ -50,8 +50,11 @@ namespace PosTouch.Core.Stampa
                 string prezzo = E(r.ImportoEuro);
                 string desc = r.Descrizione ?? "";
                 int maxDesc = L - qta.Length - unita.Length - 1 - prezzo.Length - 1;
-                if (desc.Length > maxDesc) desc = desc.Substring(0, Math.Max(maxDesc - 3, 1)) + "...";
-                p.Testo(EscPos.DueColonne($"{qta}{unita} {desc}", prezzo));
+                // descrizione lunga (fino a 50): a capo a parola intera, la seconda riga sotto la descrizione (prima: tagliata con "...")
+                int rientro = Math.Min(qta.Length + unita.Length + 1, L / 2);
+                var parti = LayoutComanda.ACapo(desc, Math.Max(maxDesc, 4), L - rientro);
+                p.Testo(EscPos.DueColonne($"{qta}{unita} {parti[0]}", prezzo));
+                foreach (var seguito in parti.Skip(1)) p.Testo(new string(' ', rientro) + seguito);
                 foreach (var vt in Vendita.Combinazioni.RigheSotto(r.VariantiTesto, varianti))   // gusti sempre, varianti se richieste
                     p.Testo($"    {vt}");
             }
@@ -99,7 +102,12 @@ namespace PosTouch.Core.Stampa
             if (piede != null && piede.Any(x => !string.IsNullOrWhiteSpace(x)))
             {
                 p.Vuota();
-                foreach (var riga in piede.Where(x => !string.IsNullOrWhiteSpace(x))) p.Centrato(riga.Trim(), false, false);   // messaggio di cortesia
+                foreach (var riga in piede.Where(x => !string.IsNullOrWhiteSpace(x)))
+                {
+                    // messaggio di cortesia: contato come esce ("€" → "euro") e mai oltre la riga (non va a capo storto)
+                    string t = EscPos.Sanitizza(riga.Trim());
+                    p.Centrato(t.Length > L ? t.Substring(0, L) : t, false, false);
+                }
             }
             return p.Byte();   // salto righe e taglio: Finitura (parametri preconti)
         }

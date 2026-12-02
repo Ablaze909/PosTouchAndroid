@@ -97,6 +97,12 @@ namespace PosTouch.Core.Sale
                    ("$nome", a.Nome ?? ""), ("$cons", a.Consegna ? 1 : 0), ("$ora", TavoloAperto.ScriviData(a.Orario)), ("$cli", a.ClienteId),
                    ("$tel", a.Telefono ?? ""), ("$ind", a.Indirizzo ?? ""), ("$det", a.Dettagli ?? ""), ("$nc", a.NotaCliente ?? ""),
                    ("$no", a.NotaOrdine ?? ""), ("$comp", a.Completo ? 1 : 0), ("$t", t.Id));
+            // diventato RITIRO: nessun fattorino (prima l'affido restava e il ritiro finiva tra i "da incassare" del fattorino)
+            if (!a.Consegna && a.AffidatoId > 0)
+            {
+                Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=0, AspAffidatoNome='' WHERE Id=$t", ("$t", t.Id));
+                a.AffidatoId = 0; a.AffidatoNome = "";
+            }
             // un'aggiunta non è un ordine nuovo: niente seconda riga nel registro (né un posto in più nella fascia)
             if (a.AggiuntaDi > 0) return;
             if (a.Orario.HasValue)
@@ -143,9 +149,21 @@ namespace PosTouch.Core.Sale
         {
             if (!t.PagatoOra) return;
             bool daFattorino = t.FattorinoId > 0 && t.Asporto.Consegna;
-            // chi la porta: il fattorino dei soldi della differenza, o quello a cui l'aggiunta era affidata (incassata al rientro)
-            int fid = daFattorino ? t.FattorinoId : t.Asporto.AffidatoId;
-            string fnome = daFattorino ? t.FattorinoNome : t.Asporto.AffidatoNome;
+            // chi la porta: il fattorino dei soldi della differenza, o quello a cui l'aggiunta era affidata (incassata al rientro);
+            // un ritiro non ha fattorino
+            int fid = !t.Asporto.Consegna ? 0 : daFattorino ? t.FattorinoId : t.Asporto.AffidatoId;
+            string fnome = fid == 0 ? "" : daFattorino ? t.FattorinoNome : t.Asporto.AffidatoNome;
+            // il cliente ha richiamato e ha cambiato orario, indirizzo o tipo: valgono per tutto l'ordine
+            // (foglio GIÀ PAGATO, scheda e fasce prendono l'ordine originale)
+            var a = t.Asporto;
+            Esegui(c, tx, @"UPDATE AsportoOrdini SET Consegna=$cons, Nome=$nome, Indirizzo=$ind, Telefono=$tel,
+                                   Orario = CASE WHEN $ora <> '' THEN $ora ELSE Orario END,
+                                   SenzaOrario = CASE WHEN $ora <> '' THEN 0 ELSE SenzaOrario END,
+                                   FattorinoId = CASE WHEN $cons = 0 THEN 0 ELSE FattorinoId END,
+                                   Fattorino = CASE WHEN $cons = 0 THEN '' ELSE Fattorino END
+                            WHERE TavoloId = $o",
+                   ("$cons", a.Consegna ? 1 : 0), ("$nome", a.Nome ?? ""), ("$ind", a.Indirizzo ?? ""), ("$tel", a.Telefono ?? ""),
+                   ("$ora", a.Orario.HasValue ? a.Orario.Value.ToString(FormatoData) : ""), ("$o", a.AggiuntaDi));
             // pagata in negozio prima che l'ordine esca = anticipo anche lei; altrimenti è la parte incassata dopo
             bool anticipo = !t.EvasoOra && !daFattorino;
             Esegui(c, tx, @"UPDATE AsportoOrdini SET TotaleCent = TotaleCent + $tot,
@@ -294,10 +312,23 @@ namespace PosTouch.Core.Sale
         {
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro: true);
                 using var tx = c.BeginTransaction();
                 Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=$f, AspAffidatoNome=$n WHERE Id=$t", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
                 Esegui(c, tx, "UPDATE AsportoOrdini SET FattorinoId=$f, Fattorino=$n WHERE TavoloId=$t AND Pagato=1 AND DaFattorino=0", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
+                tx.Commit();
+            }
+        }
+
+        /// <summary>Consegna già pagata affidata a un fattorino: affido e "uscita" in un solo salvataggio (mai uno senza l'altro).</summary>
+        public void AffidaPagatoEUscito(long tavoloId, int fattorinoId, string nome)
+        {
+            lock (_lock)
+            {
+                using var c = Apri(sicuro: true);
+                using var tx = c.BeginTransaction();
+                Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=$f, AspAffidatoNome=$n WHERE Id=$t", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
+                Esegui(c, tx, "UPDATE AsportoOrdini SET FattorinoId=$f, Fattorino=$n, Evaso=1 WHERE TavoloId=$t AND Pagato=1 AND DaFattorino=0", ("$f", fattorinoId), ("$n", nome ?? ""), ("$t", tavoloId));
                 tx.Commit();
             }
         }
@@ -307,8 +338,14 @@ namespace PosTouch.Core.Sale
         {
             lock (_lock)
             {
-                using var c = Apri();
-                Esegui(c, null, "UPDATE AsportoOrdini SET Evaso=$e WHERE TavoloId=$t AND Pagato=1", ("$e", evaso ? 1 : 0), ("$t", tavoloId));
+                using var c = Apri(sicuro: true);
+                // ↩ torna da fare: anche il fattorino a cui era affidata (già pagata) si toglie, altrimenti resterebbe
+                // "fuori con lui" in SOSPESI e un'aggiunta lo erediterebbe (niente sospeso, soldi mancanti a fine turno).
+                // Con i soldi in mano al fattorino (DaFattorino) il fattorino resta: si gestisce in SOSPESI.
+                Esegui(c, null, evaso
+                        ? "UPDATE AsportoOrdini SET Evaso=1 WHERE TavoloId=$t AND Pagato=1"
+                        : "UPDATE AsportoOrdini SET Evaso=0, FattorinoId=CASE WHEN DaFattorino=1 THEN FattorinoId ELSE 0 END, Fattorino=CASE WHEN DaFattorino=1 THEN Fattorino ELSE '' END WHERE TavoloId=$t AND Pagato=1",
+                       ("$t", tavoloId));
             }
         }
 
@@ -317,121 +354,6 @@ namespace PosTouch.Core.Sale
         {
             return OrdiniAsporto(da, a).Where(o => o.TavoloId != escludiTavoloId && !o.SenzaOrario)
                 .GroupBy(o => FasceAsporto.InizioFascia(cfg, o.Orario)).ToDictionary(g => g.Key, g => g.Count());
-        }
-
-        // ══════════════ archivio clienti ══════════════
-
-        private const string ColonneCliente = "Id, Nome, Telefono, Telefono2, Email, Via, Comune, Citofono, Scala, Piano, Interno, Note, Ordini, UltimoOrdine";
-
-        private static Cliente LeggiCliente(SqliteDataReader r) => new Cliente
-        {
-            Id = r.GetInt64(0), Nome = r.GetString(1), Telefono = r.GetString(2), Telefono2 = r.GetString(3), Email = r.GetString(4),
-            Via = r.GetString(5), Comune = r.GetString(6), Citofono = r.GetString(7), Scala = r.GetString(8), Piano = r.GetString(9),
-            Interno = r.GetString(10), Note = r.GetString(11), Ordini = r.GetInt32(12), UltimoOrdine = TavoloAperto.LeggiData(r.GetString(13))
-        };
-
-        /// <summary>Clienti per nome o telefono (vuoto = i più recenti).</summary>
-        public List<Cliente> CercaClienti(string testo, int massimo = 50)
-        {
-            testo = (testo ?? "").Trim();
-            string cifre = new string(testo.Where(char.IsDigit).ToArray());
-            lock (_lock)
-            {
-                using var c = Apri();
-                using var cmd = c.CreateCommand();
-                if (testo.Length == 0)
-                    cmd.CommandText = $"SELECT {ColonneCliente} FROM Clienti ORDER BY UltimoOrdine DESC, Nome LIMIT $max";
-                else
-                {
-                    cmd.CommandText = $@"SELECT {ColonneCliente} FROM Clienti
-                                         WHERE Nome LIKE $t ESCAPE '\' OR (length($c) >= 3 AND (REPLACE(REPLACE(REPLACE(REPLACE(Telefono,' ',''),'/',''),'-',''),'.','') LIKE $cc OR REPLACE(REPLACE(REPLACE(REPLACE(Telefono2,' ',''),'/',''),'-',''),'.','') LIKE $cc))
-                                         ORDER BY CASE WHEN Nome LIKE $inizio ESCAPE '\' THEN 0 ELSE 1 END, Nome COLLATE NOCASE LIMIT $max";
-                    string esc = testo.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-                    cmd.Parameters.AddWithValue("$t", $"%{esc}%");
-                    cmd.Parameters.AddWithValue("$inizio", $"{esc}%");
-                    cmd.Parameters.AddWithValue("$c", cifre);
-                    cmd.Parameters.AddWithValue("$cc", $"%{cifre}%");
-                }
-                cmd.Parameters.AddWithValue("$max", massimo);
-                var l = new List<Cliente>();
-                using var r = cmd.ExecuteReader();
-                while (r.Read()) l.Add(LeggiCliente(r));
-                return l;
-            }
-        }
-
-        public Cliente LeggiCliente(long id)
-        {
-            lock (_lock)
-            {
-                using var c = Apri();
-                using var cmd = c.CreateCommand();
-                cmd.CommandText = $"SELECT {ColonneCliente} FROM Clienti WHERE Id = $id";
-                cmd.Parameters.AddWithValue("$id", id);
-                using var r = cmd.ExecuteReader();
-                return r.Read() ? LeggiCliente(r) : null;
-            }
-        }
-
-        /// <summary>Crea o aggiorna la scheda (Id 0 = nuovo): restituisce l'Id.</summary>
-        public long SalvaCliente(Cliente k)
-        {
-            lock (_lock)
-            {
-                using var c = Apri();
-                using var cmd = c.CreateCommand();
-                cmd.CommandText = k.Id > 0
-                    ? @"UPDATE Clienti SET Nome=$nome, Telefono=$tel, Telefono2=$tel2, Email=$mail, Via=$via, Comune=$com, Citofono=$cit,
-                               Scala=$sca, Piano=$pia, Interno=$int, Note=$note WHERE Id=$id; SELECT $id;"
-                    : @"INSERT INTO Clienti (Nome, Telefono, Telefono2, Email, Via, Comune, Citofono, Scala, Piano, Interno, Note)
-                        VALUES ($nome, $tel, $tel2, $mail, $via, $com, $cit, $sca, $pia, $int, $note); SELECT last_insert_rowid();";
-                cmd.Parameters.AddWithValue("$id", k.Id);
-                cmd.Parameters.AddWithValue("$nome", (k.Nome ?? "").Trim());
-                cmd.Parameters.AddWithValue("$tel", k.Telefono ?? "");
-                cmd.Parameters.AddWithValue("$tel2", k.Telefono2 ?? "");
-                cmd.Parameters.AddWithValue("$mail", k.Email ?? "");
-                cmd.Parameters.AddWithValue("$via", k.Via ?? "");
-                cmd.Parameters.AddWithValue("$com", k.Comune ?? "");
-                cmd.Parameters.AddWithValue("$cit", k.Citofono ?? "");
-                cmd.Parameters.AddWithValue("$sca", k.Scala ?? "");
-                cmd.Parameters.AddWithValue("$pia", k.Piano ?? "");
-                cmd.Parameters.AddWithValue("$int", k.Interno ?? "");
-                cmd.Parameters.AddWithValue("$note", k.Note ?? "");
-                k.Id = Convert.ToInt64(cmd.ExecuteScalar());
-                return k.Id;
-            }
-        }
-
-        public int ContaClienti()
-        {
-            lock (_lock)
-            {
-                using var c = Apri();
-                using var cmd = c.CreateCommand();
-                cmd.CommandText = "SELECT COUNT(*) FROM Clienti";
-                return Convert.ToInt32(cmd.ExecuteScalar());
-            }
-        }
-
-        public void EliminaCliente(long id)
-        {
-            lock (_lock)
-            {
-                using var c = Apri();
-                Esegui(c, null, "DELETE FROM Clienti WHERE Id=$id", ("$id", id));
-            }
-        }
-
-        /// <summary>Storico: un ordine in più per il cliente (chiamato quando l'ordine viene confermato la prima volta).</summary>
-        public void RegistraOrdineCliente(long id)
-        {
-            if (id <= 0) return;
-            lock (_lock)
-            {
-                using var c = Apri();
-                Esegui(c, null, "UPDATE Clienti SET Ordini = Ordini + 1, UltimoOrdine = $d WHERE Id = $id",
-                       ("$d", DateTime.Now.ToString(FormatoData)), ("$id", id));
-            }
         }
     }
 }

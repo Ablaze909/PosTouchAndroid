@@ -73,9 +73,15 @@ namespace PosTouch.Core.Stampa
             var p = new EscPos();
             p.Centro().Grassetto(true).DoppiaDimensione().Testo("TEST STILI").Normale().Grassetto(false).Sinistra().Testo(Trattini);
             for (int id = 1; id <= 12; id++)
-                p.Stile(id).Testo($"{id:00} {EscPos.NomiStili[id - 1].Substring(EscPos.NomiStili[id - 1].IndexOf(' ') + 1)}").ResetStile();
+            {
+                // ogni nome nella sua riga: negli stili larghi va a capo a parola intera invece di spezzarsi
+                p.Stile(id);
+                foreach (var riga in ACapo($"{id:00} {EscPos.NomiStili[id - 1].Substring(EscPos.NomiStili[id - 1].IndexOf(' ') + 1)}", L / EscPos.LarghezzaStile(id), L / EscPos.LarghezzaStile(id)))
+                    p.Testo(riga);
+                p.ResetStile();
+            }
             p.Testo(Trattini);
-            p.Centro().Grassetto(true).Testo($"ESEMPIO: articoli {stileProdotto}, gusti {(stileGusto > 0 ? stileGusto : stileVariante)}, varianti {stileVariante}, separatori {stileSeparatore}").Grassetto(false).Sinistra();
+            p.Centro().Grassetto(true).Testo($"ESEMPIO: art. {stileProdotto} gusti {(stileGusto > 0 ? stileGusto : stileVariante)} var. {stileVariante} sep. {stileSeparatore}").Grassetto(false).Sinistra();
             p.Testo(Trattini);
             Articolo(p, d, new RigaScontrino { Descrizione = "MARGHERITA", Quantita = 2, VariantiTesto = "+ MOZZARELLA DI BUFALA|SENZA BASILICO|*BEN COTTA" }, "", stileProdotto, stileVariante);
             Articolo(p, d, new RigaScontrino { Descrizione = "PIZZA 2 GUSTI", Quantita = 1, VariantiTesto = "½ DIAVOLA|½ CAPRICCIOSA|+ PEPERONCINO" }, "", stileProdotto, stileVariante);
@@ -91,6 +97,7 @@ namespace PosTouch.Core.Stampa
         /// <summary>Divide un testo in righe a parola intera (le parole più lunghe della riga si spezzano).</summary>
         public static List<string> ACapo(string testo, int primaRiga, int altreRighe)
         {
+            testo = testo == null ? null : EscPos.Sanitizza(testo);   // si conta il testo come esce ("€" diventa "euro")
             var righe = new List<string>();
             var corrente = new System.Text.StringBuilder();
             int max = Math.Max(4, primaRiga);
@@ -117,7 +124,9 @@ namespace PosTouch.Core.Stampa
         public static string RigaSeparatore(string nome, int stile)
         {
             int spazio = L / EscPos.LarghezzaStile(stile);
-            int trattini = Math.Clamp((spazio - nome.Length) / 2, 1, 9);
+            nome = EscPos.Sanitizza(nome ?? "");
+            if (nome.Length > spazio) nome = nome.Substring(0, spazio);   // mai a capo: nome lungo nei caratteri larghi
+            int trattini = Math.Clamp((spazio - nome.Length) / 2, 0, 9);
             var t = new string('-', trattini);
             return t + nome + t;
         }

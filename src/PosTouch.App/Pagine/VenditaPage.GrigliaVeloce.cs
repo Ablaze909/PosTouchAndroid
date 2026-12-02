@@ -19,7 +19,18 @@ namespace PosTouch.App.Pagine
         private bool _scorriVeloceInCima;
         /// <summary>Sempre la STESSA lista: cambiando categoria se ne cambia il contenuto e Android riusa i tasti già costruiti
         /// (con una lista nuova li buttava e li rifaceva: 1,3–1,9 s a ogni categoria nella 0.39.0).</summary>
-        private readonly Controlli.ListaRicaricabile<Prodotto> _articoliVeloci = new();
+        private readonly Controlli.ListaRicaricabile<TastoVeloce> _articoliVeloci = new();
+
+        /// <summary>
+        /// Cartellino del tasto: articolo e prezzo già calcolato per il listino in uso. Ogni ricarica ne crea di nuovi, così
+        /// il tasto riusato si riscrive SEMPRE (con l'articolo nudo, cambiando solo il listino restava il prezzo vecchio).
+        /// </summary>
+        private sealed class TastoVeloce
+        {
+            public TastoVeloce(Prodotto p, int listino) { Articolo = p; Prezzo = p.PrezzoDisplayListino(listino); }
+            public Prodotto Articolo { get; }
+            public string Prezzo { get; }
+        }
         private int[] _idMostrati = Array.Empty<int>();
         private (int catalogo, int impostazioni, int listino) _versioneMostrataVeloce = (-1, -1, -1);
 
@@ -40,7 +51,8 @@ namespace PosTouch.App.Pagine
             if (versione == _versioneMostrataVeloce && id.AsSpan().SequenceEqual(_idMostrati)) { _scorriVeloceInCima = false; return; }
             _versioneMostrataVeloce = versione;
             _idMostrati = id;
-            _articoliVeloci.Ricarica(articoli);   // i tasti già costruiti si ricollegano ai nuovi articoli
+            int listino = Carrello.Listino;
+            _articoliVeloci.Ricarica(articoli.Select(a => new TastoVeloce(a, listino)));   // i tasti già costruiti si ricollegano ai cartellini nuovi
             if (_scorriVeloceInCima && articoli.Count > 0)
             {
                 _scorriVeloceInCima = false;
@@ -121,19 +133,21 @@ namespace PosTouch.App.Pagine
             };
             tasto.BindingContextChanged += (s, e) =>
             {
-                if (tasto.BindingContext is not Prodotto p) return;
+                if (tasto.BindingContext is not TastoVeloce t) return;
+                var p = t.Articolo;
                 var testo = Ui.ColoreSicuro(p.ColoreTesto, "#FFFFFF");
                 descrizione.Text = p.Descrizione;
                 descrizione.TextColor = testo;
                 descrizione.FontSize = Math.Clamp(p.DimensioneFontTasto, 8, 20) * Math.Clamp(lato / 100, 0.9, 1.3);
-                prezzo.Text = p.PrezzoDisplayListino(Carrello.Listino);
+                prezzo.Text = t.Prezzo;
                 prezzo.TextColor = testo;
                 tasto.BackgroundColor = Ui.ColoreSicuro(p.Colore, "#4CAF50");
             };
             Tocco(tasto, async () =>
             {
                 // il tasto viene riusato scorrendo: vale l'articolo collegato ADESSO
-                if (tasto.BindingContext is not Prodotto p) return;
+                if (tasto.BindingContext is not TastoVeloce t) return;
+                var p = t.Articolo;
                 if (_modalitaModifica) await Navigazione.Apri(this, () => new ProdottoPage(p, p.CategoriaId));
                 else await AggiungiProdottoAsync(p);
             });

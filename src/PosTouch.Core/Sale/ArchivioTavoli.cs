@@ -29,7 +29,10 @@ namespace PosTouch.Core.Sale
             CreaSchema();
         }
 
-        private SqliteConnection Apri()
+        /// <param name="sicuro">true per i salvataggi che riguardano soldi (tavolo pagato e liberato, documento emesso,
+        /// sospesi dei fattorini, ordini affidati): scritti subito sulla memoria (FULL), così un calo di corrente subito
+        /// dopo non fa ricomparire aperto un tavolo già incassato. Una sola scrittura in più, solo in quei momenti.</param>
+        private SqliteConnection Apri(bool sicuro = false)
         {
             var c = new SqliteConnection(_connString);
             c.Open();
@@ -37,7 +40,8 @@ namespace PosTouch.Core.Sale
             // NORMAL (standard Android con WAL): il file resta sempre integro anche senza corrente; si può perdere solo
             // l'ultimo salvataggio se la corrente salta in quell'istante. FULL costava 0,5–1 s a salvataggio sulle eMMC economiche.
             // Vendite e operatori restano FULL (si scrivono di rado).
-            cmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=30000; PRAGMA foreign_keys=ON;";
+            // impostato a ogni apertura: una connessione riusata dal pool torna NORMAL dopo un salvataggio sicuro
+            cmd.CommandText = $"PRAGMA journal_mode=WAL; PRAGMA synchronous={(sicuro ? "FULL" : "NORMAL")}; PRAGMA busy_timeout=30000; PRAGMA foreign_keys=ON;";
             cmd.ExecuteNonQuery();
             return c;
         }
@@ -253,9 +257,11 @@ namespace PosTouch.Core.Sale
         private void SalvaInterno(TavoloAperto t, IList<RigaScontrino> righe, IEnumerable<JobStampa> stampe, IEnumerable<StornoRegistrato> storni,
                                   bool liberaSeVuoto, IEnumerable<RigaScontrino> storniPendenti)
         {
+            // tavolo che si libera (pagato o vuoto) o ordine asporto pagato: salvataggio sicuro
+            bool sicuro = t.PagatoOra || (liberaSeVuoto && (righe == null || !righe.Any(r => r.Tipo == TipoRiga.Prodotto)));
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro);
                 using var tx = c.BeginTransaction();
                 try
                 {
@@ -332,32 +338,6 @@ namespace PosTouch.Core.Sale
                     LogManager.Error($"Salvataggio tavolo {t.SalaId}/{t.Numero} fallito: {ex.Message}");
                     throw;
                 }
-            }
-        }
-
-        /// <summary>
-        /// All'avvio: tavoli, conti e ordini da asporto rimasti aperti SENZA righe (app chiusa da Android dopo averli aperti).
-        /// Restavano "fantasma": il cliente dopo ereditava portata, preconto e tempi; l'asporto occupava fascia e numero.
-        /// </summary>
-        public int PulisciTavoliVuoti()
-        {
-            lock (_lock)
-            {
-                using var c = Apri();
-                using var tx = c.BeginTransaction();
-                // vuoto = nessun articolo (solo un'intestazione di portata rimasta non conta) e nessuno storno da inviare
-                const string vuoti = "SELECT Id FROM TavoliAperti t WHERE NOT EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND (r.Tipo = 0 OR r.InStorno = 1))";
-                Esegui(c, tx, $"DELETE FROM AsportoOrdini WHERE Pagato = 0 AND TavoloId IN ({vuoti})");
-                int n;
-                using (var cmd = c.CreateCommand())
-                {
-                    cmd.Transaction = tx;
-                    cmd.CommandText = $"DELETE FROM TavoliAperti WHERE Id IN ({vuoti})";
-                    n = cmd.ExecuteNonQuery();
-                }
-                tx.Commit();
-                if (n > 0) LogManager.Info($"Avvio: tolti {n} tavoli/ordini aperti senza righe");
-                return n;
             }
         }
 

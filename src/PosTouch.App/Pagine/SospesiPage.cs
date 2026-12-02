@@ -100,7 +100,7 @@ namespace PosTouch.App.Pagine
                 // ordini pagati con un'aggiunta aperta: conta l'aggiunta (da incassare), non l'ordine "già pagato"
                 var conAggiunta = new HashSet<long>(aperti.Where(t => t.Asporto?.AggiuntaDi > 0).Select(t => t.Asporto.AggiuntaDi));
                 // affidate senza incassare: i soldi li porta il fattorino, lo scontrino si fa al rientro
-                foreach (var t in aperti.Where(t => t.Asporto?.AffidatoId > 0))
+                foreach (var t in aperti.Where(t => t.Asporto?.AffidatoId > 0 && t.Asporto.Consegna))   // un ritiro non è del fattorino
                     giro.Add((t.Asporto.AffidatoId, t.Asporto.AffidatoNome, new InGiro
                     {
                         TavoloId = t.Id, Numero = t.Numero, Data = t.Asporto.Orario ?? t.Apertura, Cliente = t.Asporto.Nome ?? "", Indirizzo = t.Asporto.Indirizzo ?? "",
@@ -293,6 +293,18 @@ namespace PosTouch.App.Pagine
             long id = SospesoFattorino.IdDaCodice(testo);
             var aperti = ContestoCassa.Tavoli.SospesiAperti();
             SospesoFattorino trovato = id > 0 ? aperti.FirstOrDefault(s => s.TavoloId == id) : null;
+            // barcode dell'ordine principale: anche i sospesi delle sue aggiunte (tutti insieme, il fattorino li porta insieme)
+            var collegati = id > 0 ? aperti.Where(s => s.TavoloId == id || s.OrdineId == id).ToList() : new List<SospesoFattorino>();
+            if (collegati.Count > 1)
+            {
+                var primo = collegati[0];
+                if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {primo.Numero}", $"{primo.Cliente.ToUpperInvariant()}\nFattorino: {primo.Fattorino.ToUpperInvariant()}\n\n" +
+                        $"{collegati.Count} sospesi (ordine e aggiunte): totale {E(collegati.Sum(x => x.TotaleCent))}\n\nSaldare?"))
+                    Salda(collegati.Select(x => x.Id).ToArray());
+                RimettiFuoco();
+                return;
+            }
+            trovato ??= collegati.FirstOrDefault();
             if (id <= 0 && int.TryParse(testo, out var numero))
             {
                 // stesso numero in giorni diversi (dopo la Z si riparte da 1): si sceglie quale

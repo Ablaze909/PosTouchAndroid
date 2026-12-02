@@ -25,6 +25,8 @@ namespace PosTouch.Core.Sale
         public DateTime? DataSaldo { get; set; }
         /// <summary>Chiusa con il CONTO (non fiscale) invece che con lo scontrino.</summary>
         public bool Conto { get; set; }
+        /// <summary>Sospeso di un'aggiunta: Id dell'ordine principale (0 = è l'ordine stesso).</summary>
+        public long OrdineId { get; set; }
         /// <summary>Codice del barcode del foglio consegna ("A" + id dell'ordine).</summary>
         public string Codice => CodiceConsegna(TavoloId);
 
@@ -95,7 +97,7 @@ namespace PosTouch.Core.Sale
         {
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro: true);
                 Esegui(c, null, "UPDATE TavoliAperti SET DocumentoEmesso = $d WHERE Id = $t", ("$d", DateTime.Now.ToString(FormatoData)), ("$t", tavoloId));
             }
         }
@@ -119,7 +121,8 @@ namespace PosTouch.Core.Sale
 
         public SospesoFattorino SospesoDiOrdine(long tavoloId)
         {
-            var l = LeggiSospesi("WHERE TavoloId = $t ORDER BY Id DESC LIMIT 1", ("$t", tavoloId));
+            // anche il sospeso di un'aggiunta, letto dal barcode del foglio dell'ordine principale
+            var l = LeggiSospesi("WHERE TavoloId = $t OR OrdineId = $t ORDER BY Id DESC LIMIT 1", ("$t", tavoloId));
             return l.FirstOrDefault();
         }
 
@@ -129,7 +132,7 @@ namespace PosTouch.Core.Sale
             {
                 using var c = Apri();
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = "SELECT Id, TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, Saldato, DataSaldo, IFNULL(Conto,0) FROM SospesiFattorini " + filtro;
+                cmd.CommandText = "SELECT Id, TavoloId, Numero, Data, FattorinoId, Fattorino, Cliente, Indirizzo, ContantiCent, CartaCent, Saldato, DataSaldo, IFNULL(Conto,0), IFNULL(OrdineId,0) FROM SospesiFattorini " + filtro;
                 foreach (var (n, v) in parametri) cmd.Parameters.AddWithValue(n, v);
                 var l = new List<SospesoFattorino>();
                 using var r = cmd.ExecuteReader();
@@ -138,7 +141,7 @@ namespace PosTouch.Core.Sale
                     {
                         Id = r.GetInt64(0), TavoloId = r.GetInt64(1), Numero = r.GetInt32(2), Data = TavoloAperto.LeggiData(r.GetString(3)) ?? DateTime.Now,
                         FattorinoId = r.GetInt32(4), Fattorino = r.GetString(5), Cliente = r.GetString(6), Indirizzo = r.GetString(7),
-                        ContantiCent = r.GetInt32(8), CartaCent = r.GetInt32(9), Saldato = r.GetInt32(10) == 1, DataSaldo = TavoloAperto.LeggiData(r.GetString(11)), Conto = r.GetInt32(12) == 1
+                        ContantiCent = r.GetInt32(8), CartaCent = r.GetInt32(9), Saldato = r.GetInt32(10) == 1, DataSaldo = TavoloAperto.LeggiData(r.GetString(11)), Conto = r.GetInt32(12) == 1, OrdineId = r.GetInt64(13)
                     });
                 return l;
             }
@@ -149,7 +152,7 @@ namespace PosTouch.Core.Sale
         {
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro: true);
                 using var tx = c.BeginTransaction();
                 int n = 0;
                 foreach (var id in ids.Distinct())
@@ -177,7 +180,7 @@ namespace PosTouch.Core.Sale
             string sda = da.ToString(FormatoData), sa = a.ToString(FormatoData);
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro: true);
                 using var cmd = c.CreateCommand();
                 // = incassate da lui nel turno − saldate a lui nel turno (quelle incassate e saldate nel turno si annullano);
                 // le righe vecchie (operatore 0) valgono per tutti, come prima
@@ -206,7 +209,7 @@ namespace PosTouch.Core.Sale
         {
             lock (_lock)
             {
-                using var c = Apri();
+                using var c = Apri(sicuro: true);
                 Esegui(c, null, "UPDATE SospesiFattorini SET Saldato = 0, DataSaldo = '' WHERE Id = $id", ("$id", id));
             }
         }

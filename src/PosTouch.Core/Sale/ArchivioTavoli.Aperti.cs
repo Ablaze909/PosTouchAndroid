@@ -73,5 +73,31 @@ namespace PosTouch.Core.Sale
                 return lista;
             }
         }
+
+        /// <summary>
+        /// All'avvio: tavoli, conti e ordini da asporto rimasti aperti SENZA righe (app chiusa da Android dopo averli aperti).
+        /// Restavano "fantasma": il cliente dopo ereditava portata, preconto e tempi; l'asporto occupava fascia e numero.
+        /// </summary>
+        public int PulisciTavoliVuoti()
+        {
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var tx = c.BeginTransaction();
+                // vuoto = nessun articolo (solo un'intestazione di portata rimasta non conta) e nessuno storno da inviare
+                const string vuoti = "SELECT Id FROM TavoliAperti t WHERE NOT EXISTS (SELECT 1 FROM RigheTavolo r WHERE r.TavoloId = t.Id AND (r.Tipo = 0 OR r.InStorno = 1))";
+                Esegui(c, tx, $"DELETE FROM AsportoOrdini WHERE Pagato = 0 AND TavoloId IN ({vuoti})");
+                int n;
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.Transaction = tx;
+                    cmd.CommandText = $"DELETE FROM TavoliAperti WHERE Id IN ({vuoti})";
+                    n = cmd.ExecuteNonQuery();
+                }
+                tx.Commit();
+                if (n > 0) LogManager.Info($"Avvio: tolti {n} tavoli/ordini aperti senza righe");
+                return n;
+            }
+        }
     }
 }

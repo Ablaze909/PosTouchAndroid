@@ -21,6 +21,7 @@ namespace PosTouch.Core.Vendita
                 var esistente = r.IsAPeso || !intera ? null : risultato.FirstOrDefault(x => !x.IsAPeso && x.Quantita == decimal.Truncate(x.Quantita) &&
                     x.RepartoFiscale == r.RepartoFiscale &&
                     x.Descrizione == r.Descrizione &&
+                    x.DescrizioneLungaOBreve == r.DescrizioneLungaOBreve &&   // stessa breve ma lunghe diverse: articoli diversi
                     x.PrezzoCentesimi == r.PrezzoCentesimi &&
                     (x.VariantiTesto ?? "") == (r.VariantiTesto ?? ""));   // varianti diverse = righe diverse
                 if (esistente != null)

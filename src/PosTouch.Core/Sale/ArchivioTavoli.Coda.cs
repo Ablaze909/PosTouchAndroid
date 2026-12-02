@@ -60,7 +60,7 @@ namespace PosTouch.Core.Sale
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine), ("$n", d.NomeOrigine),
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", d.NomeDestinazione), ("$data", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")));
                 // tentativi da capo: sulla stampante nuova ha di nuovo tutti i suoi tentativi (prima: errore al primo intoppo)
-                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
+                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0, Ristampa=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", $"{d.NomeDestinazione} (deviata da {d.NomeOrigine})"),
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine));
                 tx.Commit();
@@ -80,7 +80,7 @@ namespace PosTouch.Core.Sale
             lock (_lock)
             {
                 using var c = Apri();
-                Esegui(c, null, "UPDATE CodaStampa SET IP=$ip, Porta=$p, Stampante=$n, Stato=0, Tentativi=0 WHERE Id=$id",
+                Esegui(c, null, "UPDATE CodaStampa SET IP=$ip, Porta=$p, Stampante=$n, Stato=0, Tentativi=0, Ristampa=CASE WHEN IP=$ip AND Porta=$p THEN Ristampa ELSE 0 END WHERE Id=$id",
                        ("$ip", ip), ("$p", porta), ("$n", nome), ("$id", id));
             }
         }
