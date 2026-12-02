@@ -48,8 +48,10 @@ namespace PosTouch.Core.Configurazione
         public bool EscludiAltre { get; set; }
         /// <summary>Gli articoli di questa uscita non compaiono sulle comande delle altre (es. le bibite non escono piccole in CUCINA).</summary>
         public bool EscludiInAltre { get; set; }
+        /// <summary>Comanda di questa uscita con la descrizione lunga degli articoli (stile "descrizione lunga").</summary>
+        public bool UsaDescrizioneLunga { get; set; }
 
-        public Uscita Copia() => new Uscita { Numero = Numero, Nome = Nome, EscludiAltre = EscludiAltre, EscludiInAltre = EscludiInAltre };
+        public Uscita Copia() => new Uscita { Numero = Numero, Nome = Nome, EscludiAltre = EscludiAltre, EscludiInAltre = EscludiInAltre, UsaDescrizioneLunga = UsaDescrizioneLunga };
     }
 
     /// <summary>Le stampe di una sala (o di tutte, se le impostazioni per sala sono spente).</summary>

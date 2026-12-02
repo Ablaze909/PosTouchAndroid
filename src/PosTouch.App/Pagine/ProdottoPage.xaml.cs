@@ -33,7 +33,7 @@ namespace PosTouch.App.Pagine
                 ? new Prodotto { CategoriaId = categoriaId, Colore = catProposta?.Colore ?? "#4CAF50", ColoreTesto = "#FFFFFF", DimensioneFontTasto = 12 }
                 : new Prodotto
                 {
-                    Id = esistente.Id, Codice = esistente.Codice, Barcode = esistente.Barcode, Descrizione = esistente.Descrizione,
+                    Id = esistente.Id, Codice = esistente.Codice, Barcode = esistente.Barcode, Descrizione = esistente.Descrizione, DescrizioneLunga = esistente.DescrizioneLunga,
                     PrezzoCentesimi = esistente.PrezzoCentesimi, CostoCentesimi = esistente.CostoCentesimi, CategoriaId = esistente.CategoriaId,
                     Colore = esistente.Colore, ColoreTesto = esistente.ColoreTesto, DimensioneFontTasto = esistente.DimensioneFontTasto,
                     IsPreferito = esistente.IsPreferito, Attivo = esistente.Attivo, CentroProduzioneId = esistente.CentroProduzioneId,
@@ -72,6 +72,8 @@ namespace PosTouch.App.Pagine
             SceltaCategoria.Voci = _categorie.Select(c => c.Nome).ToList();
             SceltaCategoria.Indice = _categorie.FindIndex(c => c.Id == _p.CategoriaId);
             CampoDescrizione.Text = _p.Descrizione;
+            // lunga uguale alla breve: campo vuoto (si ricompila da sola al salvataggio)
+            CampoDescrizioneLunga.Text = string.Equals(_p.DescrizioneLunga, _p.Descrizione, StringComparison.OrdinalIgnoreCase) ? "" : _p.DescrizioneLunga;
             CampoBarcode.Text = _p.Barcode;
             DisegnaBarcode();
             ChkPreferito.IsChecked = _p.IsPreferito;
@@ -115,6 +117,7 @@ namespace PosTouch.App.Pagine
             AnteprimaNome.TextColor = AnteprimaPrezzo.TextColor = testo;
             AnteprimaNome.FontSize = _p.DimensioneFontTasto;
             AnteprimaNome.Text = string.IsNullOrWhiteSpace(CampoDescrizione.Text) ? "PRODOTTO" : CampoDescrizione.Text.ToUpperInvariant();
+            EtichettaBreve.Text = $"Descrizione breve * ({(CampoDescrizione.Text ?? "").Length}/{Prodotto.MaxBreve})";
             AnteprimaPrezzo.Text = $"€ {_p.PrezzoEuro:F2}".Replace('.', ',');
         }
 
@@ -226,6 +229,7 @@ namespace PosTouch.App.Pagine
             _p.VariantiProporzionali = ChkProporzionali.IsChecked;
             _p.CentroProduzioneId = SceltaCentro.Indice == 1 ? -1 : SceltaCentro.Indice >= 2 ? _centri[SceltaCentro.Indice - 2].Numero : 0;
             _p.Descrizione = CampoDescrizione.Text.Trim().ToUpperInvariant();
+            _p.DescrizioneLunga = (CampoDescrizioneLunga.Text ?? "").Trim().ToUpperInvariant();   // vuota: il salvataggio mette la breve
             _p.CategoriaId = cat.Id;
             _p.Barcode = (CampoBarcode.Text ?? "").Trim();
             _p.IsPreferito = ChkPreferito.IsChecked;
@@ -262,5 +266,8 @@ namespace PosTouch.App.Pagine
                 await MessaggioBox.Errore("ERRORE", ex.Message);
             }
         }
+
+        private void OnContaLunga(object sender, TextChangedEventArgs e)
+            => EtichettaLunga.Text = $"Descrizione lunga ({(CampoDescrizioneLunga.Text ?? "").Length}/{Prodotto.MaxLunga}, vuota = come la breve)";
     }
 }

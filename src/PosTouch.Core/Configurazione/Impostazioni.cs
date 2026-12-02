@@ -91,6 +91,10 @@ namespace PosTouch.Core.Configurazione
         public bool AccorpaRigheVideo { get; set; } = true;
         /// <summary>Raggruppa righe identiche (reparto+descrizione+prezzo) prima dell'invio all'RT.</summary>
         public bool AccorpaRigheScontrino { get; set; } = true;
+        /// <summary>Scontrino con la descrizione lunga degli articoli (l'RT ne stampa al massimo 38 caratteri).</summary>
+        public bool DescrizioneLungaScontrino { get; set; }
+        /// <summary>Conto e preconto con la descrizione lunga degli articoli.</summary>
+        public bool DescrizioneLungaConto { get; set; }
 
         // ── 🖥️ VENDITA: interfaccia ──
         /// <summary>"Piccola" (38), "Media" (52), "Grande" (68): altezza tasti categorie.</summary>

@@ -99,6 +99,7 @@ namespace PosTouch.Core.Dati
             AggiungiColonna(conn, "Prodotti", "ColoreTestoTasto", "TEXT DEFAULT '#FFFFFF'");
             AggiungiColonna(conn, "Prodotti", "Attivo", "INTEGER DEFAULT 1");
             AggiungiColonna(conn, "Prodotti", "CostoCentesimi", "INTEGER DEFAULT 0");
+            AggiungiColonna(conn, "Prodotti", "DescrizioneLunga", "TEXT DEFAULT ''");
             AggiungiColonna(conn, "Prodotti", "DimensioneFontTasto", "INTEGER DEFAULT 12");
             AggiungiColonna(conn, "Categorie", "Icona", "TEXT DEFAULT ''");
             AggiungiColonna(conn, "Categorie", "CentroProduzioneId", "INTEGER NOT NULL DEFAULT 0");

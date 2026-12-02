@@ -62,6 +62,13 @@ namespace PosTouch.Tests
                 Righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PIZZA 2 GUSTI", Quantita = 1, CentroProduzioneId = 1, VariantiTesto = "½ DIAVOLA|+ BUFALA" } } };
             string tg = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(dg, 8, 4, 0, false, 5));
             Ok(tg.Contains("1  PIZZA 2 GUSTI") && tg.Contains("      + BUFALA") && !tg.Contains("       + BUFALA"), "varianti rientrate sotto il nome dell'articolo");
+            // uscita con descrizione lunga (stile 6, 45 caratteri per riga) e gusti in uno stile diverso dalle varianti
+            var dlu = new DatiComanda { NomeCentro = "PIZZERIA", NomeTavolo = "TAVOLO 5", NomeSala = "SALA", Quando = giorno.AddHours(20), DescrizioneLunga = true, StileLunga = 6, StileGusto = 3,
+                Righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PROSC. FUNGHI", DescrizioneLunga = "PIZZA PROSCIUTTO COTTO E FUNGHI", Quantita = 1, CentroProduzioneId = 1, VariantiTesto = "½ DIAVOLA|+ BUFALA" } } };
+            string tdl = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(dlu, 8, 4, 0, false, 5));
+            Ok(tdl.Contains("1  PIZZA PROSCIUTTO COTTO E FUNGHI") && !tdl.Contains("PROSC. FUNGHI"), "uscita con descrizione lunga: stampa la lunga su una riga");
+            var conto = PosTouch.Core.Stampa.LayoutConto.ConDescrizioneLunga(dlu.Righe);
+            Ok(conto[0].Descrizione == "PIZZA PROSCIUTTO COTTO E FUNGHI" && dlu.Righe[0].Descrizione == "PROSC. FUNGHI", "conto con la lunga senza toccare le righe originali");
             var sep = LayoutComanda.ProvaStili(8, 5, 4);
             Ok(sep.Length > 200, "test stili: si costruisce");
             var lunga = new DatiComanda { NomeCentro = "PIZZERIA", NomeTavolo = "TAVOLO 5", NomeSala = "SALA", Quando = giorno.AddHours(20),

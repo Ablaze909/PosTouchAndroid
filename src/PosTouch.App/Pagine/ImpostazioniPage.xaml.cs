@@ -118,6 +118,8 @@ namespace PosTouch.App.Pagine
             SceltaTema.Indice = Math.Clamp(i.TemaInterfaccia, 0, 2);
             ChkAccorpaVideo.IsChecked = i.AccorpaRigheVideo;
             ChkAccorpaScontrino.IsChecked = i.AccorpaRigheScontrino;
+            ChkLungaScontrino.IsChecked = i.DescrizioneLungaScontrino;
+            ChkLungaConto.IsChecked = i.DescrizioneLungaConto;
             RbPiccola.IsChecked = i.DimensioniTastiCategorie == "Piccola";
             RbGrande.IsChecked = i.DimensioniTastiCategorie == "Grande";
             RbMedia.IsChecked = !RbPiccola.IsChecked && !RbGrande.IsChecked;
@@ -195,6 +197,8 @@ namespace PosTouch.App.Pagine
             n.TemaInterfaccia = Math.Clamp(SceltaTema.Indice, 0, 2);
             n.AccorpaRigheVideo = ChkAccorpaVideo.IsChecked;
             n.AccorpaRigheScontrino = ChkAccorpaScontrino.IsChecked;
+            n.DescrizioneLungaScontrino = ChkLungaScontrino.IsChecked;
+            n.DescrizioneLungaConto = ChkLungaConto.IsChecked;
             n.DimensioniTastiCategorie = RbPiccola.IsChecked ? "Piccola" : RbGrande.IsChecked ? "Grande" : "Media";
             n.FontSizeCategorie = _fontCategorie;
             n.PinImpostazioni = _password;
@@ -216,7 +220,8 @@ namespace PosTouch.App.Pagine
             CampoIntest1.Text, CampoIntest2.Text, CampoIntest3.Text, ChkAccorpaConto.IsChecked, ChkNumeroConto.IsChecked, ChkAccorpaVideo.IsChecked,
             ChkAccorpaScontrino.IsChecked, RbPiccola.IsChecked, RbGrande.IsChecked, _fontCategorie, _password, CampoTimeoutConn.Text,
             CampoTimeoutRisp.Text, RbLogDebug.IsChecked, RbLogInfo.IsChecked, RbLogWarn.IsChecked,
-            ChkFondoCassa.IsChecked, ChkProponiFondo.IsChecked, ChkMovimentiCassa.IsChecked, ChkFondoLasciato.IsChecked, ChkConteggioObbligatorio.IsChecked, ChkMediaCoperto.IsChecked);
+            ChkFondoCassa.IsChecked, ChkProponiFondo.IsChecked, ChkMovimentiCassa.IsChecked, ChkFondoLasciato.IsChecked, ChkConteggioObbligatorio.IsChecked, ChkMediaCoperto.IsChecked,
+            ChkGrigliaVeloce.IsChecked, ChkLungaScontrino.IsChecked, ChkLungaConto.IsChecked);
 
     }
 }

@@ -82,6 +82,10 @@ namespace PosTouch.Core.Configurazione
         public int StileComandaProdotto { get; set; } = 8;
         public int StileComandaVariante { get; set; } = 5;
         public int StileComandaSeparatore { get; set; } = 4;
+        /// <summary>Gusti delle combinazioni (½ MARGHERITA): stile a parte dalle varianti.</summary>
+        public int StileComandaGusto { get; set; } = 5;
+        /// <summary>Articoli con la descrizione lunga (uscite con "usa descrizione lunga").</summary>
+        public int StileComandaLunga { get; set; } = 6;
 
         // ── portate ──
         public bool AbilitaPortate { get; set; } = false;

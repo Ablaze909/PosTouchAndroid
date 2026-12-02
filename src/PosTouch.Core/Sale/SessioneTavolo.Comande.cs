@@ -63,6 +63,7 @@ namespace PosTouch.Core.Sale
                     Precedenti = IsAsporto && riordino && Cfg.Asporto.OrdineCompleto
                         ? righe.Where(r => r.Tipo == TipoRiga.Prodotto && r.Comandata && r.CentroProduzioneId == g.Key).ToList() : null
                 };
+                dati.ConImpostazioni(Cfg, Stampe);
                 stampe.Add(new JobStampa
                 {
                     Tipo = TipoJob.Comanda,
@@ -202,6 +203,7 @@ namespace PosTouch.Core.Sale
                     ClienteGrande = Cfg.Asporto.ClienteDoppiaLarghezza, Variazioni = differenze,
                     Righe = Cfg.Asporto.OrdineCompleto ? g.ToList() : new List<RigaScontrino>()
                 };
+                dati.ConImpostazioni(Cfg, Stampe);
                 stampe.Add(new JobStampa
                 {
                     Tipo = TipoJob.Comanda, Descrizione = $"VARIAZIONE {Titolo} → {nomeCentro}",
@@ -230,6 +232,7 @@ namespace PosTouch.Core.Sale
                 if (stampato)
                 {
                     var dati = new DatiComanda { NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala, Righe = g.ToList(), Asporto = DatiAsportoStampa };
+                    dati.ConImpostazioni(Cfg, Stampe);
                     stampe.Add(new JobStampa
                     {
                         Tipo = TipoJob.Storno, Descrizione = $"STORNO {Titolo} → {nomeCentro}",

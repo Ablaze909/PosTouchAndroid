@@ -197,6 +197,8 @@
                         <HorizontalStackLayout><CheckBox x:Name="ChkAccorpaVideo" Color="#4CAF50" /><Label Text="🔗 Accorpa righe uguali a video (es. 2× caffè → una riga)" Style="{StaticResource Spunta}" /></HorizontalStackLayout>
                         <Label Text="Se disattivo: ogni tap crea una riga separata." FontSize="13" TextColor="#999999" Margin="38,0,0,6" />
                         <HorizontalStackLayout><CheckBox x:Name="ChkAccorpaScontrino" Color="#4CAF50" /><Label Text="🔗 Accorpa righe uguali su scontrino fiscale" Style="{StaticResource Spunta}" /></HorizontalStackLayout>
+                        <HorizontalStackLayout><CheckBox x:Name="ChkLungaScontrino" Color="#4CAF50" /><Label Text="📝 Usa descrizione lunga sullo scontrino (il registratore ne stampa al massimo 38 caratteri)" Style="{StaticResource Spunta}" /></HorizontalStackLayout>
+                        <HorizontalStackLayout><CheckBox x:Name="ChkLungaConto" Color="#4CAF50" /><Label Text="📝 Usa descrizione lunga su conto e preconto" Style="{StaticResource Spunta}" /></HorizontalStackLayout>
                         <Label Text="Se disattivo: ogni riga viene inviata all'RT separatamente." FontSize="13" TextColor="#999999" Margin="38,0,0,0" />
                     </VerticalStackLayout>
                 </Border>

@@ -127,6 +127,7 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "TavoliAperti", "FinePasto", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "TavoliAperti", "DocumentoEmesso", "TEXT NOT NULL DEFAULT ''");
                 AggiungiColonna(c, "RigheTavolo", "VariantiTesto", "TEXT");
+                AggiungiColonna(c, "RigheTavolo", "DescrizioneLunga", "TEXT");
                 AggiungiColonna(c, "RigheTavolo", "InStorno", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "RigheTavolo", "SovrapprezzoCent", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "SalaId", "INTEGER NOT NULL DEFAULT 0");
@@ -195,7 +196,7 @@ namespace PosTouch.Core.Sale
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = @"SELECT Tipo, ProdottoId, Descrizione, Barcode, Quantita, PrezzoCentesimi, PrezzoOriginaleCentesimi,
                                            RepartoFiscale, CategoriaId, CategoriaNome, AliquotaIVA, UnitaPeso, ScontoPercentualeCent,
-                                           CentroProduzioneId, Portata, Comandata, VariantiTesto, SovrapprezzoCent, VaiPartito
+                                           CentroProduzioneId, Portata, Comandata, VariantiTesto, SovrapprezzoCent, VaiPartito, DescrizioneLunga
                                     FROM RigheTavolo WHERE TavoloId=$t AND InStorno=$s ORDER BY Ordine";
                 cmd.Parameters.AddWithValue("$t", tavoloId);
                 cmd.Parameters.AddWithValue("$s", inStorno ? 1 : 0);
@@ -222,7 +223,8 @@ namespace PosTouch.Core.Sale
                         Comandata = r.GetInt32(15) == 1,
                         VariantiTesto = r.IsDBNull(16) ? null : r.GetString(16),
                         SovrapprezzoCent = r.IsDBNull(17) ? 0 : r.GetInt32(17),
-                        VaiPartito = !r.IsDBNull(18) && r.GetInt32(18) == 1
+                        VaiPartito = !r.IsDBNull(18) && r.GetInt32(18) == 1,
+                        DescrizioneLunga = r.IsDBNull(19) ? null : r.GetString(19)
                     });
                 return lista;
             }
@@ -282,10 +284,10 @@ namespace PosTouch.Core.Sale
                         cmd.Transaction = tx;
                         cmd.CommandText = @"INSERT INTO RigheTavolo (TavoloId, Ordine, Tipo, ProdottoId, Descrizione, Barcode, Quantita, PrezzoCentesimi,
                                                 PrezzoOriginaleCentesimi, RepartoFiscale, CategoriaId, CategoriaNome, AliquotaIVA, UnitaPeso,
-                                                ScontoPercentualeCent, CentroProduzioneId, Portata, Comandata, VariantiTesto, InStorno, SovrapprezzoCent, VaiPartito)
-                                            VALUES ($t, $o, $tipo, $p, $d, $b, $q, $pr, $orig, $rep, $cat, $catN, $iva, $up, $sc, $centro, $port, $com, $var, $ins, $sovr, $vai)";
+                                                ScontoPercentualeCent, CentroProduzioneId, Portata, Comandata, VariantiTesto, InStorno, SovrapprezzoCent, VaiPartito, DescrizioneLunga)
+                                            VALUES ($t, $o, $tipo, $p, $d, $b, $q, $pr, $orig, $rep, $cat, $catN, $iva, $up, $sc, $centro, $port, $com, $var, $ins, $sovr, $vai, $dl)";
                         var par = new Dictionary<string, SqliteParameter>();
-                        foreach (var nome in new[] { "$t", "$o", "$tipo", "$p", "$d", "$b", "$q", "$pr", "$orig", "$rep", "$cat", "$catN", "$iva", "$up", "$sc", "$centro", "$port", "$com", "$var", "$ins", "$sovr", "$vai" })
+                        foreach (var nome in new[] { "$t", "$o", "$tipo", "$p", "$d", "$b", "$q", "$pr", "$orig", "$rep", "$cat", "$catN", "$iva", "$up", "$sc", "$centro", "$port", "$com", "$var", "$ins", "$sovr", "$vai", "$dl" })
                             par[nome] = cmd.Parameters.Add(new SqliteParameter(nome, DBNull.Value));
                         cmd.Prepare();
                         foreach (var (r, inStorno) in tutte)
@@ -311,6 +313,7 @@ namespace PosTouch.Core.Sale
                             par["$port"].Value = r.Portata;
                             par["$com"].Value = r.Comandata ? 1 : 0;
                             par["$var"].Value = (object)r.VariantiTesto ?? DBNull.Value;
+                            par["$dl"].Value = (object)r.DescrizioneLunga ?? DBNull.Value;
                             par["$ins"].Value = inStorno ? 1 : 0;
                             cmd.ExecuteNonQuery();
                         }

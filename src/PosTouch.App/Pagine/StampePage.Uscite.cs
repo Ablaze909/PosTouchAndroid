@@ -38,6 +38,7 @@ namespace PosTouch.App.Pagine
             u.Nome = nuova.Nome;
             u.EscludiAltre = nuova.EscludiAltre;
             u.EscludiInAltre = nuova.EscludiInAltre;
+            u.UsaDescrizioneLunga = nuova.UsaDescrizioneLunga;
             Disegna();
         }
 

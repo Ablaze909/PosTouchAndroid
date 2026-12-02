@@ -31,9 +31,9 @@ namespace PosTouch.Core.Dati
                     p.Codice = ProssimoCodice(conn, tx);
                     cmd.CommandText = @"INSERT INTO Prodotti (Codice, Barcode, Descrizione, PrezzoCentesimi, CostoCentesimi, CategoriaId, Colore, ColoreTestoTasto, DimensioneFontTasto, IsPreferito, Attivo, CentroProduzioneId,
                                                               VenditaAPeso, UnitaPeso, IsCodiceBilancia, IsCombinazione, NumeroGusti, PoliticaPrezzo, VariantiProporzionali, IsCoperto,
-                                                              Prezzo2Centesimi, Prezzo3Centesimi, Prezzo4Centesimi)
+                                                              Prezzo2Centesimi, Prezzo3Centesimi, Prezzo4Centesimi, DescrizioneLunga)
                                         VALUES ($cod, $b, $d, $pr, $costo, $cat, $col, $colT, $font, $pref, $att, $centro,
-                                                $peso, $unita, $bil, $comb, $gusti, $pol, $prop, $coperto, $p2, $p3, $p4)";
+                                                $peso, $unita, $bil, $comb, $gusti, $pol, $prop, $coperto, $p2, $p3, $p4, $dl)";
                     cmd.Parameters.AddWithValue("$cod", p.Codice);
                 }
                 else
@@ -41,11 +41,16 @@ namespace PosTouch.Core.Dati
                     cmd.CommandText = @"UPDATE Prodotti SET Barcode=$b, Descrizione=$d, PrezzoCentesimi=$pr, CostoCentesimi=$costo, CategoriaId=$cat,
                                         Colore=$col, ColoreTestoTasto=$colT, DimensioneFontTasto=$font, IsPreferito=$pref, Attivo=$att, CentroProduzioneId=$centro,
                                         VenditaAPeso=$peso, UnitaPeso=$unita, IsCodiceBilancia=$bil, IsCombinazione=$comb, NumeroGusti=$gusti, PoliticaPrezzo=$pol, VariantiProporzionali=$prop, IsCoperto=$coperto,
-                                        Prezzo2Centesimi=$p2, Prezzo3Centesimi=$p3, Prezzo4Centesimi=$p4 WHERE Id=$id";
+                                        Prezzo2Centesimi=$p2, Prezzo3Centesimi=$p3, Prezzo4Centesimi=$p4, DescrizioneLunga=$dl WHERE Id=$id";
                     cmd.Parameters.AddWithValue("$id", p.Id);
                 }
                 cmd.Parameters.AddWithValue("$b", barcode.Length == 0 ? DBNull.Value : barcode);   // NULL come il PC
                 cmd.Parameters.AddWithValue("$d", p.Descrizione.Trim());
+                // salvata solo la breve: la lunga si compila uguale
+                string lunga = string.IsNullOrWhiteSpace(p.DescrizioneLunga) ? p.Descrizione.Trim() : p.DescrizioneLunga.Trim();
+                if (lunga.Length > Prodotto.MaxLunga) lunga = lunga.Substring(0, Prodotto.MaxLunga);
+                p.DescrizioneLunga = lunga;
+                cmd.Parameters.AddWithValue("$dl", lunga);
                 cmd.Parameters.AddWithValue("$pr", p.PrezzoCentesimi);
                 cmd.Parameters.AddWithValue("$cat", p.CategoriaId);
                 cmd.Parameters.AddWithValue("$col", p.Colore ?? "");

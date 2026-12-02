@@ -12,7 +12,7 @@ namespace PosTouch.App.Dialoghi
     {
         private readonly Uscita _u;
         private readonly Entry _nome;
-        private readonly CheckBox _escludiAltre, _escludiInAltre;
+        private readonly CheckBox _escludiAltre, _escludiInAltre, _lunga;
 
         public UscitaBox(Uscita originale)
         {
@@ -20,6 +20,7 @@ namespace PosTouch.App.Dialoghi
             _nome = new Entry { Text = _u.Nome, FontSize = 22, MaxLength = 20, BackgroundColor = Ui.C("#FAFAFA"), TextColor = Ui.C("#111111"), PlaceholderColor = Ui.C("#9E9E9E"), Keyboard = Keyboard.Text };
             _escludiAltre = new CheckBox { IsChecked = _u.EscludiAltre, Color = Ui.C("#00897B") };
             _escludiInAltre = new CheckBox { IsChecked = _u.EscludiInAltre, Color = Ui.C("#00897B") };
+            _lunga = new CheckBox { IsChecked = _u.UsaDescrizioneLunga, Color = Ui.C("#00897B") };
 
             var azioni = new Grid { ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) }, ColumnSpacing = 10 };
             azioni.Add(Ui.Tasto("ANNULLA", "#9E9E9E", altezza: 55, clic: (s, e) => Indietro()), 0, 0);
@@ -35,6 +36,7 @@ namespace PosTouch.App.Dialoghi
                     Ui.Riquadro(_nome, "#FAFAFA", 8, new Thickness(10, 4), "#B0BEC5", 1),
                     Spunta(_escludiAltre, "🚫 Escludi altre", "Sulla comanda di questa uscita non compaiono gli articoli degli altri reparti."),
                     Spunta(_escludiInAltre, "🚫 Escludi in altre", "Gli articoli di questa uscita non compaiono sulle comande degli altri reparti."),
+                    Spunta(_lunga, "📝 Usa descrizione lunga", "Gli articoli escono con la descrizione lunga, nello stile scelto per la descrizione lunga (SALE E STAMPE → Comande)."),
                     new Label { Text = "Valgono per tutte le sale.", FontSize = 12, TextColor = Ui.C("#90A4AE") },
                     azioni
                 }
@@ -73,6 +75,7 @@ namespace PosTouch.App.Dialoghi
             _u.Nome = nome;
             _u.EscludiAltre = _escludiAltre.IsChecked;
             _u.EscludiInAltre = _escludiInAltre.IsChecked;
+            _u.UsaDescrizioneLunga = _lunga.IsChecked;
             Chiudi(_u);
         }
 

@@ -166,7 +166,7 @@ namespace PosTouch.Core.Vendita
             foreach (var riga in daInviare)
             {
                 // 3i ed Epson inviano ASCII: "CAFFÈ" o "PIZZA ½+½" verrebbero rifiutati o stampati male (È → E', ½ → 1/2)
-                string descr = TestoRT.SenzaAccenti(riga.Descrizione);
+                string descr = TestoRT.SenzaAccenti(cfg.DescrizioneLungaScontrino ? riga.DescrizioneLungaOBreve : riga.Descrizione);
                 LogManager.Debug($"Riga: Rep{riga.RepartoFiscale} {descr} €{riga.PrezzoCentesimi / 100.0:F2} x{riga.Quantita}");
                 if (!await rt.VendiRepartoAsync(riga.RepartoFiscale, descr, riga.PrezzoCentesimi, riga.Quantita))
                 {

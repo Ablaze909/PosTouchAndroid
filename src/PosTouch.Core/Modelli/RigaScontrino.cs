@@ -121,6 +121,9 @@ namespace PosTouch.Core.Modelli
 
         /// <summary>Testo stampato in comanda sotto l'articolo (gusti della combinazione, separati da "|").</summary>
         public string VariantiTesto { get; set; }
+        /// <summary>Descrizione lunga dell'articolo (comande delle uscite che la chiedono, scontrino/conto se scelto).</summary>
+        public string DescrizioneLunga { get; set; }
+        public string DescrizioneLungaOBreve => string.IsNullOrWhiteSpace(DescrizioneLunga) ? Descrizione : DescrizioneLunga;
         /// <summary>Conta nel totale (articoli e sconti; subtotale e separatori no).</summary>
         public bool ContaNelTotale => Tipo == TipoRiga.Prodotto || Tipo == TipoRiga.Sconto;
 

@@ -15,7 +15,13 @@ namespace PosTouch.Core.Modelli
         public string BarcodeDisplay => BarcodeAggiuntivi?.Count > 0
             ? (string.IsNullOrEmpty(Barcode) ? BarcodeAggiuntivi[0].Barcode + (BarcodeAggiuntivi.Count > 1 ? $" +{BarcodeAggiuntivi.Count - 1}" : "") : $"{Barcode} +{BarcodeAggiuntivi.Count}")
             : Barcode ?? "";
+        /// <summary>Descrizione breve (tasti, scontrino, comande): max <see cref="MaxBreve"/> caratteri, sta su una riga di comanda.</summary>
         public string Descrizione { get; set; } = "";
+        /// <summary>Descrizione lunga (max <see cref="MaxLunga"/>): sulle uscite che la chiedono, e se scelto su scontrino e conto. Vuota = come la breve.</summary>
+        public string DescrizioneLunga { get; set; } = "";
+        public const int MaxBreve = 21;
+        public const int MaxLunga = 50;
+        public string DescrizioneLungaOBreve => string.IsNullOrWhiteSpace(DescrizioneLunga) ? Descrizione : DescrizioneLunga;
         public int PrezzoCentesimi { get; set; }
         public int CostoCentesimi { get; set; }
         public int CategoriaId { get; set; }

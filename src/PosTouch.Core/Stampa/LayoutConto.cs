@@ -15,6 +15,10 @@ namespace PosTouch.Core.Stampa
         private static readonly CultureInfo It = new CultureInfo("it-IT");
         private static string E(decimal v) => v.ToString("F2", It);
 
+        /// <summary>Copie delle righe con la descrizione lunga al posto della breve (solo per stampare: il conto salvato resta com'è).</summary>
+        public static List<RigaScontrino> ConDescrizioneLunga(IEnumerable<RigaScontrino> righe)
+            => righe.Select(r => { var c = r.Copia(); c.Descrizione = r.DescrizioneLungaOBreve; return c; }).ToList();
+
         public static byte[] Crea(IList<RigaScontrino> righe, int numero, string intestazione1, string intestazione2,
                                   string intestazione3, bool accorpa, DateTime quando, decimal versato = 0, decimal resto = 0,
                                   bool stampaNumero = false, bool varianti = false, int eliminacode = 0, int coperti = 0,

@@ -100,6 +100,7 @@ namespace PosTouch.Core.Sale
                         NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala,
                         NomeSeparatore = nomeSep, Righe = g.ToList(), AltriCentri = null
                     };
+                    dati.ConImpostazioni(Cfg, Stampe);
                     stampe.Add(new JobStampa
                     {
                         Tipo = TipoJob.Vai, Descrizione = $"VAI {nomeSep} {Titolo} → {nomeCentro}",
@@ -164,6 +165,7 @@ namespace PosTouch.Core.Sale
                         NomeCentro = nomeCentro, CentroId = g.Key, NomeTavolo = NomeTavolo, NomeSala = NomeSala,
                         NomeSeparatore = a.NomeSeparatore, Righe = g.ToList(), AltriCentri = altri
                     };
+                    dati.ConImpostazioni(Cfg, Stampe);
                     stampe.Add(new JobStampa
                     {
                         Tipo = TipoJob.Vai, Descrizione = $"VAI {a.NomeSeparatore} {Titolo} → {nomeCentro}",

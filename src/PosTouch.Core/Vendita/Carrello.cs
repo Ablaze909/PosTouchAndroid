@@ -109,6 +109,7 @@ namespace PosTouch.Core.Vendita
                 Tipo = TipoRiga.Prodotto,
                 ProdottoId = p.Id,
                 Descrizione = p.Descrizione,
+                DescrizioneLunga = p.DescrizioneLungaOBreve,
                 Barcode = string.IsNullOrEmpty(p.Barcode) ? p.Codice : p.Barcode,
                 RepartoFiscale = p.RepartoFiscale,
                 CategoriaId = p.CategoriaId,

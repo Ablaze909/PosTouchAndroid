@@ -220,6 +220,7 @@ namespace PosTouch.Core.Dati
                         Codice = l.Testo("Codice"),
                         Barcode = l.Testo("Barcode"),
                         Descrizione = l.Testo("Descrizione"),
+                        DescrizioneLunga = l.Testo("DescrizioneLunga", ""),
                         PrezzoCentesimi = l.Int("PrezzoCentesimi"),
                         CostoCentesimi = l.Int("CostoCentesimi"),
                         CategoriaId = cat,

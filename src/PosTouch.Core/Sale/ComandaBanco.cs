@@ -87,6 +87,7 @@ namespace PosTouch.Core.Sale
                         NomeCentro = nome, CentroId = g.Key, NomeTavolo = titolo, NomeSala = "",
                         Progressivo = progressivo, Righe = g.ToList(), AltriCentri = altri
                     };
+                    dati.ConImpostazioni(cfg, imp.Stampe);
                     var contenuto = LayoutComanda.Comanda(dati, cfg.StileComandaProdotto, cfg.StileComandaSeparatore, 0, cfg.AccorpaStampaComanda, cfg.StileComandaVariante);
                     stampe.Add(new JobStampa
                     {

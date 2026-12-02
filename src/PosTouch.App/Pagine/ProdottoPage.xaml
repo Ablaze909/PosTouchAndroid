@@ -47,9 +47,13 @@
                 <Grid ColumnDefinitions="*,20,*,20,280">
                     <!-- ═══ COLONNA 1: dati principali ═══ -->
                     <VerticalStackLayout>
-                        <Label Text="Descrizione *" Style="{StaticResource Etichetta}" />
+                        <Label x:Name="EtichettaBreve" Text="Descrizione breve * (max 21)" Style="{StaticResource Etichetta}" />
                         <Border Style="{StaticResource Campo}">
-                            <Entry x:Name="CampoDescrizione" FontSize="16" MaxLength="38" TextTransform="Uppercase" BackgroundColor="Transparent" TextChanged="OnAnteprima" />
+                            <Entry x:Name="CampoDescrizione" FontSize="16" MaxLength="21" TextTransform="Uppercase" BackgroundColor="Transparent" TextChanged="OnAnteprima" />
+                        </Border>
+                        <Label x:Name="EtichettaLunga" Text="Descrizione lunga (max 50, vuota = come la breve)" Style="{StaticResource Etichetta}" />
+                        <Border Style="{StaticResource Campo}">
+                            <Entry x:Name="CampoDescrizioneLunga" FontSize="16" MaxLength="50" TextTransform="Uppercase" BackgroundColor="Transparent" TextChanged="OnContaLunga" />
                         </Border>
                         <Grid ColumnDefinitions="*,12,*">
                             <VerticalStackLayout>
