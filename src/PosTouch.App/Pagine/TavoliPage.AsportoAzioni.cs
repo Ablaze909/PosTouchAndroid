@@ -249,9 +249,9 @@ namespace PosTouch.App.Pagine
                 try
                 {
                     string tel = (o.Telefono ?? "").Replace(" ", "");
-                    var k = tel.Length < 5 ? null : (await Task.Run(() => ContestoCassa.Tavoli.CercaClienti(tel, 5)))
+                    var scheda = tel.Length < 5 ? null : (await Task.Run(() => ContestoCassa.Tavoli.CercaClienti(tel, 5)))
                         .FirstOrDefault(c => (c.Telefono ?? "").Replace(" ", "") == tel);
-                    if (k != null) { dati.DaCliente(k); dati.Consegna = o.Consegna; }
+                    if (scheda != null) { dati.DaCliente(scheda); dati.Consegna = o.Consegna; }
                 }
                 catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Nuovo ordine stesso cliente: scheda non letta: {ex.Message}"); }
                 await NuovoAsportoAsync(o.Consegna, dati);
