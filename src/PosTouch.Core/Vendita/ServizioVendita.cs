@@ -46,7 +46,8 @@ namespace PosTouch.Core.Vendita
         public bool InCorso => Volatile.Read(ref _inCorso) == 1;
 
         /// <param name="eliminacode">Comanda da banco: numero stampato in appendice allo scontrino (0 = nessuno).</param>
-        public async Task<EsitoVendita> EmettiAsync(List<RigaScontrino> righe, Pagamento pagamento, int eliminacode = 0)
+        /// <param name="riferimento">Documento partito da un tavolo: segno uguale a quello scritto sul tavolo (va con la vendita nello storico).</param>
+        public async Task<EsitoVendita> EmettiAsync(List<RigaScontrino> righe, Pagamento pagamento, int eliminacode = 0, string riferimento = null)
         {
             if (Interlocked.CompareExchange(ref _inCorso, 1, 0) != 0)
                 return EsitoVendita.Errore("ATTENDERE", "Vendita in corso, attendere il completamento.");
@@ -55,7 +56,7 @@ namespace PosTouch.Core.Vendita
             {
                 rtPreso = await AccessoRT.PrendiAsync(TimeSpan.FromSeconds(10));
                 if (!rtPreso) return EsitoVendita.Errore("REGISTRATORE OCCUPATO", AccessoRT.MessaggioOccupato);
-                return Segna(await EmettiInternoAsync(righe, pagamento, eliminacode));
+                return Segna(await EmettiInternoAsync(righe, pagamento, eliminacode, riferimento));
             }
             catch (Exception ex)
             {
@@ -136,7 +137,7 @@ namespace PosTouch.Core.Vendita
         /// Emissione in fasi (file ServizioVendita.Emissione.cs): ogni fase restituisce null se si può proseguire,
         /// altrimenti l'esito con cui fermarsi. L'ordine è quello del protocollo e non va cambiato.
         /// </summary>
-        private async Task<EsitoVendita> EmettiInternoAsync(List<RigaScontrino> righe, Pagamento pag, int eliminacode)
+        private async Task<EsitoVendita> EmettiInternoAsync(List<RigaScontrino> righe, Pagamento pag, int eliminacode, string riferimento = null)
         {
             _fase = 0;
             _nonRecuperato = false;
@@ -145,6 +146,7 @@ namespace PosTouch.Core.Vendita
 
             var stop = Valida(e, righe);
             if (stop != null) return stop;
+            _ultimoDaRegistrare.Riferimento = riferimento ?? "";
 
             using var rt = _creaRT(e.Cfg);
             stop = await PreparaRTAsync(rt, e)
@@ -165,12 +167,39 @@ namespace PosTouch.Core.Vendita
             if (fermo != null) return fermo;
 
             await OperazioniDopoChiusuraAsync(rt, e);
+            if (footer.Confermato) await RicordaProgressivoAsync(rt);   // scontrino chiuso: il numero di "prima" della prossima vendita
+            else _progressivoNoto = null;
             rt.Disconnect();
             _ultimaVenditaFallita = !footer.Confermato;   // senza conferma, la prossima vendita controlla prima l'RT
 
             var esito = RegistraEsito(_ultimoDaRegistrare, footer, StatoEsito.Riuscito);
             esito.RestoCent = e.RestoCent;
             return esito;
+        }
+
+        /// <summary>
+        /// Riapertura di un tavolo con lo scontrino "in corso" e l'operatore che dice che è USCITO: si registra la vendita
+        /// (senza numero documento) con lo stesso riferimento, senza parlare col registratore.
+        /// </summary>
+        public EsitoVendita RegistraRecuperata(List<RigaScontrino> righe, Pagamento pagamento, string riferimento)
+        {
+            if (Interlocked.CompareExchange(ref _inCorso, 1, 0) != 0)
+                return EsitoVendita.Errore("ATTENDERE", "Vendita in corso, attendere il completamento.");
+            try
+            {
+                _ultimoDaRegistrare = null;
+                var e = new Emissione { Cfg = _impostazioni(), Pagamento = pagamento };
+                var stop = Valida(e, righe);
+                if (stop != null) return stop;
+                var v = _ultimoDaRegistrare;
+                v.Riferimento = riferimento ?? "";
+                _ultimoDaRegistrare = null;
+                _ultimaVenditaFallita = true;   // la prossima vendita controlla prima il registratore
+                _progressivoNoto = null;
+                LogManager.Warning($"Scontrino {riferimento} confermato USCITO alla riapertura del tavolo: registrato €{v.TotaleCentesimi / 100m:F2} {v.MetodoPagamento}");
+                return RegistraEsito(v, null, StatoEsito.Riuscito);
+            }
+            finally { Interlocked.Exchange(ref _inCorso, 0); }
         }
 
         /// <summary>

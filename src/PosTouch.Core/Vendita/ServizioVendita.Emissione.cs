@@ -169,16 +169,22 @@ namespace PosTouch.Core.Vendita
             return spazio >= max / 2 ? testo.Substring(0, spazio).TrimEnd() : testo.Substring(0, max);
         }
 
+        /// <summary>
+        /// Descrizione come va al registratore: breve o lunga (opzione), senza accenti, tagliata a 38 sull'ultima parola
+        /// intera (anche la breve: nomi lunghi arrivati dal PC). I connettori tagliavano a metà parola.
+        /// </summary>
+        internal static string TestoRiga(Impostazioni cfg, RigaScontrino riga) =>
+            TagliaAParola(TestoRT.SenzaAccenti(cfg.DescrizioneLungaScontrino ? riga.DescrizioneLungaOBreve : riga.Descrizione), MaxDescrizioneRT);
+
         private async Task<EsitoVendita> InviaRigheAsync(IFiscalConnector rt, Emissione e)
         {
             var cfg = e.Cfg;
-            var daInviare = cfg.AccorpaRigheScontrino ? AccorpamentoRighe.Accorpa(e.Prodotti) : e.Prodotti;
+            var daInviare = cfg.AccorpaRigheScontrino ? AccorpamentoRighe.Accorpa(e.Prodotti, r => TestoRiga(cfg, r)) : e.Prodotti;
             _fase = 1;
             foreach (var riga in daInviare)
             {
                 // 3i ed Epson inviano ASCII: "CAFFÈ" o "PIZZA ½+½" verrebbero rifiutati o stampati male (È → E', ½ → 1/2)
-                string descr = TestoRT.SenzaAccenti(cfg.DescrizioneLungaScontrino ? riga.DescrizioneLungaOBreve : riga.Descrizione);
-                if (cfg.DescrizioneLungaScontrino) descr = TagliaAParola(descr, MaxDescrizioneRT);   // il registratore taglierebbe a metà parola
+                string descr = TestoRiga(cfg, riga);
                 LogManager.Debug($"Riga: Rep{riga.RepartoFiscale} {descr} €{riga.PrezzoCentesimi / 100.0:F2} x{riga.Quantita}");
                 if (!await rt.VendiRepartoAsync(riga.RepartoFiscale, descr, riga.PrezzoCentesimi, riga.Quantita))
                 {

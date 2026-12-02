@@ -139,8 +139,36 @@ namespace PosTouch.App.Servizi
             try { Tavoli.PulisciTavoliVuoti(); } catch (Exception ex) { LogManager.Error($"Pulizia tavoli vuoti: {ex.Message}"); }
             Spooler = new SpoolerComande(Tavoli);
             Spooler.StampaInErrore += job => MainThread.BeginInvokeOnMainThread(() => _ = AvvisoStampaAsync(job));
+            Spooler.CicloBloccato += errore => MainThread.BeginInvokeOnMainThread(() => _ = PosTouch.App.Dialoghi.MessaggioBox.Errore("🖨️ COMANDE FERME",
+                $"Le comande non riescono a uscire: l'archivio delle stampe dà errore.\n{errore}\n\nChiudi e riapri l'app. Se si ripete, chiama l'assistenza (IMPOSTAZIONI → INVIA LOG)."));
             Spooler.Avvia();
+            _ = ControllaArchiviAsync();
             ComandaBanco = new ComandaBanco(Tavoli, Spooler, () => Impostazioni, () => Catalogo);
+        }
+
+        /// <summary>
+        /// Controllo degli archivi tavoli e vendite (prima solo operatori): dietro le quinte, 20 s dopo l'avvio, per non
+        /// appesantire la partenza. Un archivio rovinato da uno spegnimento brusco si scopre subito, non a fine serata.
+        /// </summary>
+        private static async Task ControllaArchiviAsync()
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(20));
+                var problemi = await Task.Run(() =>
+                {
+                    var l = new List<string>();
+                    try { if (Tavoli.Problema() is string p) l.Add($"TAVOLI: {p}"); } catch (Exception ex) { l.Add($"TAVOLI: {ex.Message}"); }
+                    try { if (Vendite.Problema() is string p) l.Add($"VENDITE: {p}"); } catch (Exception ex) { l.Add($"VENDITE: {ex.Message}"); }
+                    return l;
+                });
+                if (problemi.Count == 0) { LogManager.Info("Controllo archivi tavoli e vendite: a posto"); return; }
+                LogManager.Error("ARCHIVIO DANNEGGIATO: " + string.Join(" | ", problemi));
+                MainThread.BeginInvokeOnMainThread(() => _ = PosTouch.App.Dialoghi.MessaggioBox.Errore("⚠️ ARCHIVIO DANNEGGIATO",
+                    "Il controllo degli archivi ha trovato un problema:\n" + string.Join("\n", problemi) +
+                    "\n\nPuoi continuare a lavorare, ma chiama l'assistenza: in IMPOSTAZIONI invia il log e una copia dei dati."));
+            }
+            catch (Exception ex) { LogManager.Warning($"Controllo archivi: {ex.Message}"); }
         }
 
         /// <summary>Stampanti con l'avviso "stampa non riuscita" già a video: un avviso per stampante, non uno per comanda.</summary>

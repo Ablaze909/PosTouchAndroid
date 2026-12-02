@@ -259,7 +259,7 @@ namespace PosTouch.App.Pagine
         {
             if (!await MessaggioBox.Domanda($"🛵 CONSEGNA N° {numero}", $"{(cliente ?? "").ToUpperInvariant()}\n\nGià pagata in cassa: il fattorino NON porta soldi.\n\nSegnare come CONSEGNATA?"))
             { RimettiFuoco(); return; }
-            try { ContestoCassa.Tavoli.SegnaEvaso(tavoloId); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.SegnaEvaso(tavoloId)); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", ex.Message); }
             Carica();
             RimettiFuoco();
@@ -276,9 +276,36 @@ namespace PosTouch.App.Pagine
             RimettiFuoco();
         }
 
+        private static long Gruppo(SospesoFattorino s) => s.OrdineId > 0 ? s.OrdineId : s.TavoloId;
+
+        /// <summary>
+        /// Saldo di un ordine: il sospeso trovato insieme a quelli delle sue aggiunte DELLO STESSO fattorino (scritto a mano
+        /// o col barcode è uguale). Con fattorini diversi si chiede chi è rientrato: prima si saldavano anche i soldi di
+        /// un altro fattorino ancora fuori.
+        /// </summary>
+        private async Task SaldaOrdineAsync(SospesoFattorino trovato, List<SospesoFattorino> aperti)
+        {
+            var ordine = aperti.Where(s => Gruppo(s) == Gruppo(trovato)).ToList();
+            var fattorini = ordine.Select(s => (s.FattorinoId, s.Fattorino)).Distinct().ToList();
+            int fid = trovato.FattorinoId;
+            if (fattorini.Count > 1)
+            {
+                int k = await SceltaBox.Testi($"🛵 N° {trovato.Numero}: CHI È RIENTRATO?",
+                    fattorini.Select(f => $"🛵 {(f.Fattorino ?? "").ToUpperInvariant()}  {E(ordine.Where(s => s.FattorinoId == f.FattorinoId).Sum(s => s.TotaleCent))}").ToList(), 1);
+                if (k < 0) return;
+                fid = fattorini[k].FattorinoId;
+            }
+            var daSaldare = ordine.Where(s => s.FattorinoId == fid).ToList();
+            var primo = daSaldare[0];
+            string quanti = daSaldare.Count > 1 ? $"{daSaldare.Count} sospesi (ordine e aggiunte): totale {E(daSaldare.Sum(x => x.TotaleCent))}" : $"Totale {E(primo.TotaleCent)} ({Pagamento(primo)})";
+            string altri = ordine.Count > daSaldare.Count ? "\n(quelli dell'altro fattorino restano da saldare)" : "";
+            if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {primo.Numero}", $"{(primo.Cliente ?? "").ToUpperInvariant()}\nFattorino: {(primo.Fattorino ?? "").ToUpperInvariant()}\n\n{quanti}{altri}\n\nSaldare?"))
+                Salda(daSaldare.Select(x => x.Id).ToArray());
+        }
+
         private async void Salda(IEnumerable<long> ids)
         {
-            try { ContestoCassa.Tavoli.SaldaSospesi(ids.ToList()); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.SaldaSospesi(ids.ToList())); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", $"Non saldato:\n{ex.Message}"); return; }
             Carica();
             RimettiFuoco();
@@ -292,29 +319,19 @@ namespace PosTouch.App.Pagine
             if (testo.Length == 0) return;
             long id = SospesoFattorino.IdDaCodice(testo);
             var aperti = ContestoCassa.Tavoli.SospesiAperti();
-            SospesoFattorino trovato = id > 0 ? aperti.FirstOrDefault(s => s.TavoloId == id) : null;
-            // barcode dell'ordine principale: anche i sospesi delle sue aggiunte (tutti insieme, il fattorino li porta insieme)
-            var collegati = id > 0 ? aperti.Where(s => s.TavoloId == id || s.OrdineId == id).ToList() : new List<SospesoFattorino>();
-            if (collegati.Count > 1)
-            {
-                var primo = collegati[0];
-                if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {primo.Numero}", $"{primo.Cliente.ToUpperInvariant()}\nFattorino: {primo.Fattorino.ToUpperInvariant()}\n\n" +
-                        $"{collegati.Count} sospesi (ordine e aggiunte): totale {E(collegati.Sum(x => x.TotaleCent))}\n\nSaldare?"))
-                    Salda(collegati.Select(x => x.Id).ToArray());
-                RimettiFuoco();
-                return;
-            }
-            trovato ??= collegati.FirstOrDefault();
+            // barcode dell'ordine principale: anche i sospesi delle sue aggiunte (si saldano insieme, ma solo dello stesso fattorino)
+            SospesoFattorino trovato = id > 0 ? aperti.Where(s => s.TavoloId == id || s.OrdineId == id).OrderByDescending(s => s.TavoloId == id).FirstOrDefault() : null;
             if (id <= 0 && int.TryParse(testo, out var numero))
             {
                 // stesso numero in giorni diversi (dopo la Z si riparte da 1): si sceglie quale
-                var stessi = aperti.Where(s => s.Numero == numero).OrderByDescending(s => s.Data).ToList();
+                // un ordine con le sue aggiunte è una voce sola (prima due voci, e se ne saldava una)
+                var stessi = aperti.Where(s => s.Numero == numero).GroupBy(Gruppo).Select(g => g.OrderBy(x => x.Data).First()).OrderByDescending(s => s.Data).ToList();
                 // anche un ordine di oggi ancora aperto con lo stesso numero (prima vinceva il sospeso di ieri senza chiedere)
                 var apertoStesso = ContestoCassa.Tavoli.Aperti().FirstOrDefault(t => t.SalaId == ConfigSale.SalaAsporto && t.Occupato && t.Numero == numero);
                 if (stessi.Count == 1 && apertoStesso == null) trovato = stessi[0];
                 else if (stessi.Count > 0)
                 {
-                    var voci = stessi.Select(x => $"{x.Data:dd/MM HH:mm}  {(x.Cliente ?? "").ToUpperInvariant()}  {E(x.TotaleCent)}").ToList();
+                    var voci = stessi.Select(x => $"{x.Data:dd/MM HH:mm}  {(x.Cliente ?? "").ToUpperInvariant()}  {E(aperti.Where(y => Gruppo(y) == Gruppo(x)).Sum(y => y.TotaleCent))}").ToList();
                     if (apertoStesso != null) voci.Add($"ORDINE APERTO (da incassare)  {(apertoStesso.NomeCliente ?? "").ToUpperInvariant()}");
                     int k = await SceltaBox.Testi($"🛵 N° {numero}: quale?", voci, 1);
                     if (k < 0) { RimettiFuoco(); return; }
@@ -323,9 +340,7 @@ namespace PosTouch.App.Pagine
             }
             if (trovato != null)
             {
-                if (await MessaggioBox.Domanda($"🛵 CONSEGNA N° {trovato.Numero}", $"{trovato.Cliente.ToUpperInvariant()}\nFattorino: {trovato.Fattorino.ToUpperInvariant()}\n\n" +
-                        $"Totale {E(trovato.TotaleCent)} ({Pagamento(trovato)})\n\nSaldare?"))
-                    Salda(new[] { trovato.Id });
+                await SaldaOrdineAsync(trovato, aperti);
                 RimettiFuoco();
                 return;
             }
@@ -365,7 +380,7 @@ namespace PosTouch.App.Pagine
             if (k < 0) { RimettiFuoco(); return; }
             var c = l[k];
             if (!await MessaggioBox.Domanda("↩ RIAPRI", $"La consegna N° {c.Numero} ({(c.Cliente ?? "").ToUpperInvariant()}) torna tra i sospesi di {(c.Fattorino ?? "").ToUpperInvariant()}.\n\nContinuare?")) { RimettiFuoco(); return; }
-            try { ContestoCassa.Tavoli.RiapriSospeso(c.Id); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.RiapriSospeso(c.Id)); }
             catch (Exception ex) { await MessaggioBox.Errore("SOSPESI", $"Non riaperta:\n{ex.Message}"); return; }
             Carica();
             RimettiFuoco();

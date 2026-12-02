@@ -139,6 +139,12 @@ namespace PosTouch.Tests
                 if (Guasto == Guasto3i.FooterNonSupportato) await Xoff(); else _footerJson = true;
                 return true;
             }
+            if (c.EndsWith("84F"))
+            {
+                // numero azzeramento (4 cifre) + numero scontrino (4 cifre), terminatore @@
+                await Invia(Encoding.ASCII.GetBytes($"0007{ScontriniEmessi:D4}@@"));
+                return true;
+            }
             if (c.EndsWith("25F")) { if (ScontrinoAperto) { ScontrinoAperto = false; Annulli++; _totaleCent = _pagatoCent = 0; } return true; }
             char ultimo = c[c.Length - 1];
             switch (ultimo)

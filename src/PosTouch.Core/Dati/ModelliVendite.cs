@@ -24,6 +24,8 @@ namespace PosTouch.Core.Dati
         /// <summary>Operatore del turno (0 = gestione operatori spenta: si registra come 1, come il PC).</summary>
         public int OperatoreId { get; set; }
         public string OperatoreNome { get; set; } = "";
+        /// <summary>Documento partito da un tavolo: lo stesso segno scritto sul tavolo prima di emettere (vuoto al banco).</summary>
+        public string Riferimento { get; set; } = "";
     }
 
     public class TotaliGiorno

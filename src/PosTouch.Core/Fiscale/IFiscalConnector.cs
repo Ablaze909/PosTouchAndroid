@@ -83,6 +83,11 @@ namespace PosTouch.Core.Fiscale
         Task<string> LeggiStatoRegistratoreAsync();
         Task<string> LeggiStatoRTAsync();
         Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviRTAsync();
+        /// <summary>
+        /// Come <see cref="LeggiProgressiviRTAsync"/> ma con un'attesa breve: si chiede a fine scontrino (aiuto per i casi
+        /// dubbi), e un registratore che non risponde non deve far aspettare la cassa.
+        /// </summary>
+        Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviVeloceAsync() => LeggiProgressiviRTAsync();
         Task<bool> HaScontrinoApertoAsync();
 
         /// <summary>

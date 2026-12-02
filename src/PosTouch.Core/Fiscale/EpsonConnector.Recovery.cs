@@ -110,11 +110,15 @@ namespace PosTouch.Core.Fiscale
                         {
                             // Error 11 = nessun doc aperto = reset ha funzionato!
                             LogManager.Info("Verifica post-reset: Error 11 = ✅ documento pulito");
+                            // non si sa se il reset l'ha annullato o se si era già chiuso DA SOLO (emesso): come "già pulito",
+                            // così dopo una chiusura inviata decide l'operatore (prima risultava un annullo certo → RIPROVA → doppio)
+                            UltimoRecupero = EsitoRecupero.GiaPulito;
                             return true;
                         }
                         if (rVerifica.Success || rVerifica.ErrorCode == 2)
                         {
                             LogManager.Info("Verifica post-reset: VOID OK = documento annullato");
+                            UltimoRecupero = EsitoRecupero.Annullato;
                             await Task.Delay(2000);
                             return true;
                         }

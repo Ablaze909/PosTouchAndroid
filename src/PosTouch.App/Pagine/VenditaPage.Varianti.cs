@@ -59,8 +59,15 @@ namespace PosTouch.App.Pagine
 
         private async void OnSposta(object sender, EventArgs e)
         {
-            if (_sessione == null || CombinazioneAperta() || Attesa.IsVisible) return;
+            if (!UscitaPossibile()) return;   // doppio tocco, uscita o pagamento in corso
             if (_sessione.IsContoCliente) { await SpostaContoAsync(); return; }
+            _uscitaInCorso = true;
+            try { await SpostaTavoloAsync(); }
+            finally { _uscitaInCorso = false; }
+        }
+
+        private async Task SpostaTavoloAsync()
+        {
             (int sala, int numero, string nome)? scelta;
             try { scelta = await SceltaTavoloBox.Sposta(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero); }
             catch (Exception ex) { await MessaggioBox.Errore("SPOSTA", ex.Message); return; }
@@ -83,7 +90,14 @@ namespace PosTouch.App.Pagine
 
         private async void OnUnisci(object sender, EventArgs e)
         {
-            if (_sessione == null || CombinazioneAperta() || Attesa.IsVisible) return;
+            if (!UscitaPossibile()) return;   // doppio tocco, uscita o pagamento in corso
+            _uscitaInCorso = true;
+            try { await UnisciAsync(); }
+            finally { _uscitaInCorso = false; }
+        }
+
+        private async Task UnisciAsync()
+        {
             List<long> ids;
             try { ids = await SceltaTavoloBox.Unisci(_sessione.Tavolo.SalaId, _sessione.Tavolo.Numero); }
             catch (Exception ex) { await MessaggioBox.Errore("UNISCI CONTI", ex.Message); return; }

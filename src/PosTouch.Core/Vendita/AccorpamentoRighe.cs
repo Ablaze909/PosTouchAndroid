@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using PosTouch.Core.Modelli;
@@ -10,8 +11,11 @@ namespace PosTouch.Core.Vendita
     /// </summary>
     public static class AccorpamentoRighe
     {
-        public static List<RigaScontrino> Accorpa(IEnumerable<RigaScontrino> righe)
+        /// <param name="testoRT">Testo che andrà davvero al registratore (breve o lunga, senza accenti, tagliato):
+        /// righe con lo stesso testo stampato si uniscono, con testi diversi no. null = descrizione breve.</param>
+        public static List<RigaScontrino> Accorpa(IEnumerable<RigaScontrino> righe, Func<RigaScontrino, string> testoRT = null)
         {
+            testoRT ??= r => r.Descrizione;
             var risultato = new List<RigaScontrino>();
             foreach (var r in righe)
             {
@@ -20,8 +24,7 @@ namespace PosTouch.Core.Vendita
                 bool intera = r.Quantita == decimal.Truncate(r.Quantita);
                 var esistente = r.IsAPeso || !intera ? null : risultato.FirstOrDefault(x => !x.IsAPeso && x.Quantita == decimal.Truncate(x.Quantita) &&
                     x.RepartoFiscale == r.RepartoFiscale &&
-                    x.Descrizione == r.Descrizione &&
-                    x.DescrizioneLungaOBreve == r.DescrizioneLungaOBreve &&   // stessa breve ma lunghe diverse: articoli diversi
+                    testoRT(x) == testoRT(r) &&   // conta quello che si stampa (con la lunga: lunghe diverse = righe diverse)
                     x.PrezzoCentesimi == r.PrezzoCentesimi &&
                     (x.VariantiTesto ?? "") == (r.VariantiTesto ?? ""));   // varianti diverse = righe diverse
                 if (esistente != null)

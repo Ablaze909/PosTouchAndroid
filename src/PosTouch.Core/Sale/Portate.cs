@@ -40,7 +40,7 @@ namespace PosTouch.Core.Sale
                     if (string.Equals(separatori[i].Trim(), nome, StringComparison.OrdinalIgnoreCase))
                         return i + 1;
             var m = Regex.Match(nome, @"(\d+)\s*$");
-            return m.Success ? int.Parse(m.Groups[1].Value) : 1;
+            return m.Success && int.TryParse(m.Groups[1].Value, out int n) ? n : 1;   // numero enorme: niente eccezione
         }
 
         /// <summary>AssegnaPortateARighe del PC: ogni articolo prende la portata del separatore che lo precede.</summary>

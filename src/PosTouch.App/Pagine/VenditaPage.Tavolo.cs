@@ -84,6 +84,8 @@ namespace PosTouch.App.Pagine
         public async Task ApriTavoloAsync(SessioneTavolo sessione)
         {
             CollegaCarrello(sessione);
+            // app chiusa a metà di uno scontrino: prima di tutto la domanda "è stato stampato?"
+            if (!sessione.Nuovo && !await ControllaDocumentoInCorsoAsync()) return;
             if (sessione.Nuovo) await ChiediCopertiAsync(sessione);
         }
 
@@ -168,6 +170,7 @@ namespace PosTouch.App.Pagine
         private async Task<bool> DocumentoNonGiaEmessoAsync()
         {
             if (_sessione?.Tavolo == null) return true;
+            if (!await ControllaDocumentoInCorsoAsync()) return false;
             DateTime? quando;
             try { quando = await Task.Run(() => ContestoCassa.Tavoli.DocumentoEmesso(_sessione.Tavolo.Id)); }
             catch (Exception ex) { LogManager.Warning($"Controllo documento emesso: {ex.Message}"); return true; }
@@ -193,7 +196,7 @@ namespace PosTouch.App.Pagine
                 catch (Exception ex)
                 {
                     LogManager.Error($"Tavolo pagato ma non liberato: {ex}");
-                    try { ContestoCassa.Tavoli.SegnaDocumentoEmesso(_sessione.Tavolo.Id); }   // chi lo riapre viene avvisato
+                    try { await Task.Run(() => ContestoCassa.Tavoli.SegnaDocumentoEmesso(_sessione.Tavolo.Id)); }   // chi lo riapre viene avvisato
                     catch (Exception ex2) { LogManager.Error($"Segna documento emesso: {ex2.Message}"); }
                     _chiusuraFallita = true;
                     bool asporto = _sessione.IsAsporto && _sessione.Tavolo.FattorinoId > 0;

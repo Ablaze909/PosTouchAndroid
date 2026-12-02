@@ -92,8 +92,10 @@ namespace PosTouch.Core.Dati
         {
             try
             {
-                var radice = Path.GetPathRoot(Path.GetFullPath(percorso));
-                var d = new DriveInfo(string.IsNullOrEmpty(radice) ? "/" : radice);
+                // la cartella dell'archivio, non la radice "/": su Android "/" è la partizione di sistema (spazio ~0)
+                // e la compattazione non partiva mai. Su Linux/Android lo spazio si legge da qualsiasi cartella.
+                var cartella = Path.GetDirectoryName(Path.GetFullPath(percorso));
+                var d = new DriveInfo(string.IsNullOrEmpty(cartella) ? "/" : cartella);
                 return d.AvailableFreeSpace > dimensione * 2 + 20L * 1024 * 1024;
             }
             catch { return true; }   // non si sa: si prova, VACUUM fallisce da solo senza danni se manca spazio

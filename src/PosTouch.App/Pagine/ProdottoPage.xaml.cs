@@ -23,6 +23,8 @@ namespace PosTouch.App.Pagine
         private readonly List<int> Gusti = new() { 2, 3, 4, 5, 6, 7, 8 };
         private static readonly List<string> Politiche = new() { "Prezzo del gusto più caro", "Media dei gusti", "Prezzo fisso dell'articolo" };
 
+        private bool _breveAccorciata;   // nome vecchio oltre 21 caratteri accorciato all'apertura
+
         public ProdottoPage(Prodotto esistente, int categoriaId)
         {
             InitializeComponent();
@@ -78,10 +80,12 @@ namespace PosTouch.App.Pagine
             {
                 // articolo vecchio (es. dal PC) col nome più lungo di 21: il campo lo taglierebbe senza dirlo e il nome
                 // completo andrebbe perso al primo salvataggio. Il nome intero passa nella descrizione lunga.
-                lunga = breve.Length > Prodotto.MaxLunga ? breve.Substring(0, Prodotto.MaxLunga) : breve;
+                lunga = PosTouch.Core.Vendita.ServizioVendita.TagliaAParola(breve, Prodotto.MaxLunga);
             }
             CampoDescrizioneLunga.Text = lunga;
-            CampoDescrizione.Text = breve.Length > Prodotto.MaxBreve ? breve.Substring(0, Prodotto.MaxBreve).TrimEnd() : breve;
+            // nome vecchio più lungo di 21: accorciato a parola intera, e lo si dice sopra il campo (si controlla prima di salvare)
+            _breveAccorciata = breve.Length > Prodotto.MaxBreve;
+            CampoDescrizione.Text = _breveAccorciata ? PosTouch.Core.Vendita.ServizioVendita.TagliaAParola(breve, Prodotto.MaxBreve) : breve;
             CampoBarcode.Text = _p.Barcode;
             DisegnaBarcode();
             ChkPreferito.IsChecked = _p.IsPreferito;
@@ -125,7 +129,7 @@ namespace PosTouch.App.Pagine
             AnteprimaNome.TextColor = AnteprimaPrezzo.TextColor = testo;
             AnteprimaNome.FontSize = _p.DimensioneFontTasto;
             AnteprimaNome.Text = string.IsNullOrWhiteSpace(CampoDescrizione.Text) ? "PRODOTTO" : CampoDescrizione.Text.ToUpperInvariant();
-            EtichettaBreve.Text = $"Descrizione breve * ({(CampoDescrizione.Text ?? "").Length}/{Prodotto.MaxBreve})";
+            EtichettaBreve.Text = $"Descrizione breve * ({(CampoDescrizione.Text ?? "").Length}/{Prodotto.MaxBreve})" + (_breveAccorciata ? "  ⚠️ accorciata: controlla" : "");
             AnteprimaPrezzo.Text = $"€ {_p.PrezzoEuro:F2}".Replace('.', ',');
         }
 

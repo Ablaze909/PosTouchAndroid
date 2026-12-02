@@ -64,8 +64,8 @@ namespace PosTouch.Tests
             {
                 new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PIZZA", DescrizioneLunga = "PIZZA ROSSA", Quantita = 1, PrezzoCentesimi = 500, RepartoFiscale = 1 },
                 new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PIZZA", DescrizioneLunga = "PIZZA BIANCA", Quantita = 1, PrezzoCentesimi = 500, RepartoFiscale = 1 },
-            });
-            Uguale(2, acc.Count, "lunghe diverse non si accorpano");
+            }, r => r.DescrizioneLunga);
+            Uguale(2, acc.Count, "con la lunga sullo scontrino: lunghe diverse non si accorpano");
 
             ConArchivio(a =>
             {
@@ -86,11 +86,11 @@ namespace PosTouch.Tests
                 metodo.Invoke(sp, new object[] { a.CodaDaStampare(true) });
                 lock (avvisi) Uguale(1, avvisi.Count, "in errore dopo 2 tentativi: la comanda nuova viene avvisata");
 
-                // ── DEVIA: niente RISTAMPA sull'altra stampante ──
+                // ── DEVIA: la RISTAMPA resta (decisione v0.42) ──
                 a.EsitoJob(prima.Id, false, "interrotta", true, inviataInParte: true);
                 Ok(a.CodaDaStampare(true).Single(j => j.Id == prima.Id).Ristampa, "interrotta a metà: RISTAMPA");
                 a.DeviaJob(prima.Id, "BAR", "192.0.2.9", 9100);
-                Ok(!a.CodaDaStampare(true).Single(j => j.Id == prima.Id).Ristampa, "deviata su un'altra stampante: niente RISTAMPA");
+                Ok(a.CodaDaStampare(true).Single(j => j.Id == prima.Id).Ristampa, "deviata sulla stampante di riserva: resta RISTAMPA (stesso reparto, metà comanda già uscita)");
             });
 
             ConArchivio(a =>

@@ -33,6 +33,7 @@ namespace PosTouch.Core.Conti
         public bool SenzaStampaPossibile { get; set; }
         internal List<RigaScontrino> Righe { get; set; }
         internal DateTime Quando { get; set; }
+        internal string Riferimento { get; set; }
 
         internal static EsitoConto Errore(string titolo, string messaggio) =>
             new EsitoConto { Stato = StatoConto.NonStampato, Titolo = titolo, Messaggio = messaggio };
@@ -58,7 +59,8 @@ namespace PosTouch.Core.Conti
 
         /// <param name="salaId">Sala del conto (Banco = <see cref="ConfigStampe.SalaBanco"/>): decide la stampante PRECONTI.</param>
         /// <param name="eliminacode">Comanda da banco: numero stampato sul conto (0 = nessuno).</param>
-        public async Task<EsitoConto> StampaAsync(List<RigaScontrino> righe, int salaId = ConfigStampe.SalaBanco, int eliminacode = 0, IList<string> cliente = null)
+        /// <param name="riferimento">Conto partito da un tavolo: segno uguale a quello scritto sul tavolo (va col conto nello storico).</param>
+        public async Task<EsitoConto> StampaAsync(List<RigaScontrino> righe, int salaId = ConfigStampe.SalaBanco, int eliminacode = 0, IList<string> cliente = null, string riferimento = null)
         {
             if (Interlocked.CompareExchange(ref _inCorso, 1, 0) != 0)
                 return EsitoConto.Errore("ATTENDERE", "Stampa in corso...\nAttendere il completamento.");
@@ -106,14 +108,14 @@ namespace PosTouch.Core.Conti
                     LogManager.Error($"Conto N. {numero}: invio interrotto: {ex.Message}");
                     return new EsitoConto
                     {
-                        Stato = StatoConto.Incerto, Numero = numero, Righe = righe, Quando = quando,
+                        Stato = StatoConto.Incerto, Numero = numero, Righe = righe, Quando = quando, Riferimento = riferimento,
                         Titolo = "VERIFICARE IL CONTO",
                         Messaggio = $"La comunicazione con la stampante si è interrotta durante la stampa del conto N. {numero}.\n\n" +
                                     $"Totale: € {totale / 100m:N2}"
                     };
                 }
                 LogManager.Info($"Conto N. {numero} stampato: €{totale / 100m:F2}");
-                return Registra(righe, numero, quando, true);
+                return Registra(righe, numero, quando, true, riferimento);
             }
             catch (Exception ex)
             {
@@ -134,7 +136,7 @@ namespace PosTouch.Core.Conti
         private static EsitoConto NonStampabile(EsitoConto e) { e.SenzaStampaPossibile = true; return e; }
 
         /// <summary>SALVA SENZA STAMPA (come il PC): il conto prende il suo numero e si registra come non stampato.</summary>
-        public EsitoConto SalvaNonStampato(List<RigaScontrino> righe)
+        public EsitoConto SalvaNonStampato(List<RigaScontrino> righe, string riferimento = null)
         {
             int numero;
             try { numero = _archivio.ProssimoNumeroConto(); }
@@ -144,7 +146,7 @@ namespace PosTouch.Core.Conti
                 return EsitoConto.Errore("CONTO NON SALVATO", "Non è stato possibile salvare il conto (archivio non disponibile).\n\nLo scontrino resta a video: riprova tra poco.");
             }
             LogManager.Warning($"Conto N. {numero} salvato SENZA STAMPA: €{righe.Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi) / 100m:F2}");
-            var e = Registra(righe, numero, DateTime.Now, false);
+            var e = Registra(righe, numero, DateTime.Now, false, riferimento);
             if (e.Stato == StatoConto.Stampato) { e.Titolo = "CONTO SALVATO"; e.Messaggio = $"Conto N. {numero} salvato, NON stampato."; }
             else   // né stampato né salvato: resta a video (prima diceva "stampato" e chiudeva)
                 e = EsitoConto.Errore("CONTO NON SALVATO", "Non è stato possibile salvare il conto (archivio non disponibile).\n\nLo scontrino resta a video: riprova tra poco.");
@@ -156,14 +158,31 @@ namespace PosTouch.Core.Conti
         {
             if (incerto?.Righe == null) return incerto;
             LogManager.Warning($"Conto N. {incerto.Numero} confermato a mano dall'operatore");
-            return Registra(incerto.Righe, incerto.Numero, incerto.Quando, true);
+            return Registra(incerto.Righe, incerto.Numero, incerto.Quando, true, incerto.Riferimento);
         }
 
-        private EsitoConto Registra(List<RigaScontrino> righe, int numero, DateTime quando, bool stampato)
+        /// <summary>
+        /// Riapertura di un tavolo col conto "in corso" e l'operatore che dice che è USCITO: si salva con un numero nuovo
+        /// (quello stampato non è noto) e lo stesso riferimento.
+        /// </summary>
+        public EsitoConto RegistraRecuperato(List<RigaScontrino> righe, string riferimento)
+        {
+            int numero;
+            try { numero = _archivio.ProssimoNumeroConto(); }
+            catch (Exception ex)
+            {
+                LogManager.Error($"Conto recuperato: numero non assegnato: {ex.Message}");
+                return EsitoConto.Errore("CONTO NON SALVATO", "Non è stato possibile salvare il conto (archivio non disponibile).\n\nRiprova tra poco.");
+            }
+            LogManager.Warning($"Conto {riferimento} confermato USCITO alla riapertura del tavolo: salvato come N. {numero}");
+            return Registra(righe, numero, DateTime.Now, true, riferimento);
+        }
+
+        private EsitoConto Registra(List<RigaScontrino> righe, int numero, DateTime quando, bool stampato, string riferimento = null)
         {
             try
             {
-                _archivio.SalvaConto(righe, numero, quando, stampato);
+                _archivio.SalvaConto(righe, numero, quando, stampato, riferimento);
                 return new EsitoConto { Stato = StatoConto.Stampato, Numero = numero, Titolo = "CONTO STAMPATO" };
             }
             catch (Exception ex)

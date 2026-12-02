@@ -39,6 +39,19 @@ namespace PosTouch.Core.Dati
             return c.HasValue && c.Value.id > 0 ? (c.Value.id, c.Value.nome ?? "") : (1, "");   // 1 = come il PC senza operatori
         }
 
+        /// <summary>
+        /// Controllo veloce di tutto il file (PRAGMA quick_check): null = a posto. Senza il blocco dell'archivio
+        /// (in WAL la lettura non ferma le scritture): si fa dietro le quinte dopo l'avvio.
+        /// </summary>
+        public string Problema()
+        {
+            using var c = Apri();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "PRAGMA quick_check";
+            string r = cmd.ExecuteScalar() as string;
+            return string.Equals(r, "ok", StringComparison.OrdinalIgnoreCase) ? null : (r ?? "risposta vuota");
+        }
+
         private SqliteConnection Apri()
         {
             var c = new SqliteConnection(_connString);
@@ -138,6 +151,9 @@ namespace PosTouch.Core.Dati
                 AggiungiColonna(c, "RigheVendita", "SovrapprezzoCent", "INTEGER NOT NULL DEFAULT 0");   // varianti a importo fisso sugli articoli a peso
                 AggiungiColonna(c, "ContiRighe", "SovrapprezzoCent", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "Vendite", "OperatoreNome", "TEXT DEFAULT ''");
+                // segno del documento partito da un tavolo: alla riapertura dopo un'app chiusa a metà si sa se è già registrato
+                AggiungiColonna(c, "Vendite", "Riferimento", "TEXT DEFAULT ''");
+                AggiungiColonna(c, "Conti", "Riferimento", "TEXT DEFAULT ''");
                 AggiungiColonna(c, "Conti", "OperatoreNome", "TEXT DEFAULT ''");
             }
         }
@@ -156,6 +172,20 @@ namespace PosTouch.Core.Dati
         }
 
         /// <summary>Salva vendita e righe in un'unica transazione. Restituisce l'Id.</summary>
+        /// <summary>true se uno scontrino o un conto con questo riferimento è già nello storico.</summary>
+        public bool EsisteRiferimento(string riferimento)
+        {
+            if (string.IsNullOrEmpty(riferimento)) return false;
+            lock (_lock)
+            {
+                using var c = Apri();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "SELECT (SELECT COUNT(*) FROM Vendite WHERE Riferimento = $r) + (SELECT COUNT(*) FROM Conti WHERE Riferimento = $r)";
+                cmd.Parameters.AddWithValue("$r", riferimento);
+                return Convert.ToInt64(cmd.ExecuteScalar()) > 0;
+            }
+        }
+
         public long Salva(VenditaRegistrata v)
         {
             lock (_lock)
@@ -170,8 +200,8 @@ namespace PosTouch.Core.Dati
                         cmd.Transaction = tx;
                         cmd.CommandText = @"
                             INSERT INTO Vendite (DataOra, NumeroScontrino, NumeroAzzeramento, TotaleCentesimi, MetodoPagamento,
-                                                 StampatoSuRT, DataEmissioneRT, ContantiCent, CartaCent, OperatoreId, OperatoreNome)
-                            VALUES ($data, $num, $azz, $tot, $metodo, $rt, $dataRT, $cont, $carta, $op, $opNome);
+                                                 StampatoSuRT, DataEmissioneRT, ContantiCent, CartaCent, OperatoreId, OperatoreNome, Riferimento)
+                            VALUES ($data, $num, $azz, $tot, $metodo, $rt, $dataRT, $cont, $carta, $op, $opNome, $rif);
                             SELECT last_insert_rowid();";
                         cmd.Parameters.AddWithValue("$data", v.DataOra.ToString("yyyy-MM-dd HH:mm:ss"));
                         var (opId, opNome) = OperatoreDi(v.OperatoreId, v.OperatoreNome);
@@ -185,6 +215,7 @@ namespace PosTouch.Core.Dati
                         cmd.Parameters.AddWithValue("$dataRT", (object)v.DataEmissioneRT ?? DBNull.Value);
                         cmd.Parameters.AddWithValue("$cont", v.ContantiCent);
                         cmd.Parameters.AddWithValue("$carta", v.CartaCent);
+                        cmd.Parameters.AddWithValue("$rif", v.Riferimento ?? "");
                         id = Convert.ToInt64(cmd.ExecuteScalar());
                     }
 

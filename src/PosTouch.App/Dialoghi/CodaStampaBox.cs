@@ -38,12 +38,20 @@ namespace PosTouch.App.Dialoghi
             // si aggiorna da sola mentre è aperta (stampe che escono o vanno in errore)
             var timer = Dispatcher.CreateTimer();
             timer.Interval = TimeSpan.FromSeconds(3);
-            timer.Tick += (s, e) =>
+            bool inLettura = false;
+            timer.Tick += async (s, e) =>
             {
                 if (Risultato.IsCompleted) { timer.Stop(); return; }   // finestra chiusa
-                if (!Ui.SiPuoRidisegnare) return;   // non sotto il dito
-                try { if (Firma() != _firma) Carica(); }   // si ridisegna solo se qualcosa è cambiato (prima ogni 3 s: tocchi persi)
+                if (!Ui.SiPuoRidisegnare || inLettura) return;   // non sotto il dito
+                inLettura = true;
+                try
+                {
+                    // lettura della coda dietro le quinte (prima ogni 3 s sul thread dello schermo: piccoli scatti)
+                    string firma = await Task.Run(Firma);
+                    if (!Risultato.IsCompleted && Ui.SiPuoRidisegnare && firma != _firma) Carica();   // si ridisegna solo se qualcosa è cambiato
+                }
                 catch (Exception ex) { PosTouch.Core.Diagnostica.LogManager.Warning($"Coda stampa: {ex.Message}"); }
+                finally { inLettura = false; }
             };
             Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), timer.Start);
         }

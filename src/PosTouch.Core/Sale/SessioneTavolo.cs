@@ -224,7 +224,7 @@ namespace PosTouch.Core.Sale
                 Tavolo.TotaleCent = (venduti ?? Carrello.Righe).Where(r => r.ContaNelTotale).Sum(r => r.ImportoCentesimi);
                 Tavolo.RiepilogoPagato = string.Join("\n", art.Select(r => $"{r.Quantita:0.###} x {r.Descrizione}"));
             }
-            _archivio.Salva(Tavolo, new List<RigaScontrino>(), stampe, storni, liberaSeVuoto: true);
+            _archivio.Salva(Tavolo, new List<RigaScontrino>(), stampe, storni, liberaSeVuoto: true, sicuro: true);   // tavolo incassato: subito su memoria
             _chiusa = true;   // uscita salvata: nessun salvataggio successivo può riaprire il tavolo
             _storniPendenti.Clear();
             Sveglia(stampe);
@@ -241,6 +241,8 @@ namespace PosTouch.Core.Sale
         private EsitoTavolo EsciInterno(bool stampaComande, bool stampaStorni)
         {
             var esito = new EsitoTavolo();
+            // sessione già chiusa (spostata, unita, pagata): un'uscita arrivata dopo non manda comande col tavolo vecchio
+            if (_chiusa) { LogManager.Warning($"Uscita da {Titolo} già chiuso: ignorata"); return esito; }
             Carrello.RiordinaPortate();   // prima della comanda: la cucina riceve le portate in ordine (SEGUE prima di SEGUE 2)
             var stampe = new List<JobStampa>();
             // comande attive: si prepara sempre (anche senza uscite: gli articoli restano da comandare con avviso, regola 12)

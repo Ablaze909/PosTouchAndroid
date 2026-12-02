@@ -12,7 +12,7 @@ namespace PosTouch.App.Pagine
         /// </summary>
         private async Task SpostaContoAsync()
         {
-            if (_uscitaInCorso) return;   // doppio tocco o uscita già in corso
+            if (!UscitaPossibile()) return;   // doppio tocco, uscita, combinazione aperta o pagamento in corso
             _uscitaInCorso = true;
             try { await SpostaContoInternoAsync(); }
             finally { _uscitaInCorso = false; }

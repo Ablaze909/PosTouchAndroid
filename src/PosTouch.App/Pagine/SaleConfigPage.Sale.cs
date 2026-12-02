@@ -80,7 +80,10 @@ namespace PosTouch.App.Pagine
             v.Add(Card(griglia));
             v.Add(Ui.Tasto("➕ AGGIUNGI SALA", "#00897B", altezza: 52, clic: (s, e) =>
             {
-                int id = _c.Sale.Count == 0 ? 1 : _c.Sale.Max(x => x.Id) + 1;
+                // mai l'Id di una sala eliminata: con le stampe per sala la nuova ne ereditava stampanti e uscite
+                int maxStampe = 0;
+                try { maxStampe = ContestoCassa.Impostazioni.Stampe?.PerSala?.Keys.Where(k => k > 0).DefaultIfEmpty(0).Max() ?? 0; } catch { }
+                int id = Math.Max(_c.Sale.Count == 0 ? 0 : _c.Sale.Max(x => x.Id), maxStampe) + 1;
                 int primo = _c.Sale.Count == 0 ? 1 : _c.Sale.Max(x => x.NumeroIniziale + x.NumeroTavoli);
                 _c.Sale.Add(new Sala { Id = id, Nome = $"Sala {id}", NumeroTavoli = 10, NumeroIniziale = primo });
                 Mostra(_scheda);

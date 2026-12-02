@@ -60,7 +60,7 @@ namespace PosTouch.Core.Sale
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine), ("$n", d.NomeOrigine),
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", d.NomeDestinazione), ("$data", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")));
                 // tentativi da capo: sulla stampante nuova ha di nuovo tutti i suoi tentativi (prima: errore al primo intoppo)
-                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0, Ristampa=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
+                Esegui(c, tx, "UPDATE CodaStampa SET IP=$ipd, Porta=$pd, Stampante=$nd, Stato=0, Tentativi=0 WHERE IP=$ip AND Porta=$p AND (Stato = 0 OR (Stato = 1 AND DataCreazione >= datetime('now','localtime','-6 hours')))",
                        ("$ipd", d.IPDestinazione), ("$pd", d.PortaDestinazione), ("$nd", $"{d.NomeDestinazione} (deviata da {d.NomeOrigine})"),
                        ("$ip", d.IPOrigine), ("$p", d.PortaOrigine));
                 tx.Commit();
@@ -80,7 +80,7 @@ namespace PosTouch.Core.Sale
             lock (_lock)
             {
                 using var c = Apri();
-                Esegui(c, null, "UPDATE CodaStampa SET IP=$ip, Porta=$p, Stampante=$n, Stato=0, Tentativi=0, Ristampa=CASE WHEN IP=$ip AND Porta=$p THEN Ristampa ELSE 0 END WHERE Id=$id",
+                Esegui(c, null, "UPDATE CodaStampa SET IP=$ip, Porta=$p, Stampante=$n, Stato=0, Tentativi=0 WHERE Id=$id",
                        ("$ip", ip), ("$p", porta), ("$n", nome), ("$id", id));
             }
         }
@@ -125,7 +125,7 @@ namespace PosTouch.Core.Sale
                 using var c = Apri();
                 if (ok) { Esegui(c, null, "DELETE FROM CodaStampa WHERE Id=$id", ("$id", id)); return true; }
                 using var cmd = c.CreateCommand();
-                cmd.CommandText = "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s" + (inviataInParte ? ", Ristampa=1" : "") + " WHERE Id=$id"
+                cmd.CommandText = "UPDATE CodaStampa SET Tentativi = Tentativi + 1, UltimoErrore=$e, UltimoTentativo=$d, Stato=$s, InInvio=0" + (inviataInParte ? ", Ristampa=1" : "") + " WHERE Id=$id"
                                   + (ip != null ? " AND IP=$ip AND Porta=$p" : "");
                 cmd.Parameters.AddWithValue("$e", errore ?? "");
                 cmd.Parameters.AddWithValue("$d", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
@@ -133,6 +133,20 @@ namespace PosTouch.Core.Sale
                 cmd.Parameters.AddWithValue("$id", id);
                 if (ip != null) { cmd.Parameters.AddWithValue("$ip", ip); cmd.Parameters.AddWithValue("$p", porta); }
                 return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        /// <summary>
+        /// Subito prima di mandare una stampa: "in invio", scritto in modo sicuro (FULL) dietro le quinte. Porta su memoria
+        /// anche il salvataggio del tavolo che l'ha creata: se salta la corrente durante l'invio, al riavvio la comanda
+        /// c'è ancora ed esce come RISTAMPA.
+        /// </summary>
+        public void SegnaInInvio(long id)
+        {
+            lock (_lock)
+            {
+                using var c = Apri(sicuro: true);
+                Esegui(c, null, "UPDATE CodaStampa SET InInvio = 1 WHERE Id = $id", ("$id", id));
             }
         }
 

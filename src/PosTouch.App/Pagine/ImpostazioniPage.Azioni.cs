@@ -63,7 +63,17 @@ namespace PosTouch.App.Pagine
             BtnTest.Text = "⏳ TEST IN CORSO...";
             try
             {
-                var esito = await Task.Run(() => new FunzioniCassa(() => prova).TestConnessioneAsync());
+                // con i tempi di attesa appena scritti nella pagina (prima: quelli già salvati, il test poteva ingannare)
+                var esito = await Task.Run(async () =>
+                {
+                    var salvate = PosTouch.Core.Fiscale.ImpostazioniFiscali.Correnti;
+                    try
+                    {
+                        PosTouch.Core.Fiscale.ImpostazioniFiscali.Correnti = prova.ComeImpostazioniFiscali();
+                        return await new FunzioniCassa(() => prova).TestConnessioneAsync();
+                    }
+                    finally { PosTouch.Core.Fiscale.ImpostazioniFiscali.Correnti = salvate; }
+                });
                 if (esito.Ok) await MessaggioBox.Successo("CONNESSIONE RIUSCITA", esito.Messaggio);
                 else await MessaggioBox.Errore("CONNESSIONE FALLITA", esito.Messaggio);
             }
@@ -132,7 +142,16 @@ namespace PosTouch.App.Pagine
             finally { _chiusura = false; }
         }
 
+        // doppio tocco: due import insieme sullo stesso file temporaneo (come per AZZERA)
         private async void OnImportaCatalogo(object sender, EventArgs e)
+        {
+            if (_azzeraInCorso) return;
+            _azzeraInCorso = true;
+            try { await ImportaCatalogoAsync(); }
+            finally { _azzeraInCorso = false; }
+        }
+
+        private async Task ImportaCatalogoAsync()
         {
             // con tavoli o scontrino aperti gli articoli cambierebbero sotto le righe già battute
             // cambia tutto il catalogo: serve anche il permesso del Back office (operatori accesi)
@@ -231,6 +250,14 @@ namespace PosTouch.App.Pagine
         }
 
         private async void OnDatiProva(object sender, EventArgs e)
+        {
+            if (_azzeraInCorso) return;
+            _azzeraInCorso = true;
+            try { await DatiProvaAsync(); }
+            finally { _azzeraInCorso = false; }
+        }
+
+        private async Task DatiProvaAsync()
         {
             if (!await Accesso.VerificaAsync(Permesso.BackOffice, "DATI DI PROVA")) return;
             var blocco = ManutenzioneDati.BloccoDatiProva();

@@ -25,7 +25,7 @@ namespace PosTouch.Core.Sale
         public DateTime? DataSaldo { get; set; }
         /// <summary>Chiusa con il CONTO (non fiscale) invece che con lo scontrino.</summary>
         public bool Conto { get; set; }
-        /// <summary>Sospeso di un'aggiunta: Id dell'ordine principale (0 = è l'ordine stesso).</summary>
+        /// <summary>Id dell'ordine principale (anche per l'ordine stesso); 0 solo nei sospesi delle versioni vecchie.</summary>
         public long OrdineId { get; set; }
         /// <summary>Codice del barcode del foglio consegna ("A" + id dell'ordine).</summary>
         public string Codice => CodiceConsegna(TavoloId);
@@ -180,7 +180,7 @@ namespace PosTouch.Core.Sale
             string sda = da.ToString(FormatoData), sa = a.ToString(FormatoData);
             lock (_lock)
             {
-                using var c = Apri(sicuro: true);
+                using var c = Apri();
                 using var cmd = c.CreateCommand();
                 // = incassate da lui nel turno − saldate a lui nel turno (quelle incassate e saldate nel turno si annullano);
                 // le righe vecchie (operatore 0) valgono per tutti, come prima

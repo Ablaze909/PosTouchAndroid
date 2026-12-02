@@ -40,8 +40,20 @@ namespace PosTouch.App.Servizi
         /// </summary>
         public static Task<string> AzzeraDatiProvaAsync() => Task.Run(() =>
         {
-            string copia = Path.Combine(ContestoCassa.CartellaDati, "copie_azzera", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+            string cartella = Path.Combine(ContestoCassa.CartellaDati, "copie_azzera");
+            string copia = Path.Combine(cartella, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
             LogManager.Warning("🧪 AZZERA DATI DI PROVA richiesto");
+            // si tengono solo le ultime 3 copie (ognuna è una copia completa: prima riempivano la memoria del tablet)
+            try
+            {
+                if (Directory.Exists(cartella))
+                    foreach (var vecchia in Directory.GetDirectories(cartella).OrderByDescending(d => d).Skip(2))
+                    {
+                        Directory.Delete(vecchia, true);
+                        LogManager.Info($"Copia AZZERA vecchia eliminata: {Path.GetFileName(vecchia)}");
+                    }
+            }
+            catch (Exception ex) { LogManager.Warning($"Pulizia copie AZZERA: {ex.Message}"); }
             ContestoCassa.Tavoli.AzzeraDatiProva(copia);
             ContestoCassa.Vendite.AzzeraDatiProva(copia);
             ContestoCassa.Operatori.Archivio.AzzeraDatiProva(copia);

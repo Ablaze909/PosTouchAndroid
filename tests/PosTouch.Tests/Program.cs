@@ -24,6 +24,7 @@ if (Environment.GetEnvironmentVariable("POSTOUCH_TEST_DB") != "0")
     Verifica.Esegui("Driver 3i contro registratore finto (guasti)", TestFinto3i.Esegui);
     Verifica.Esegui("Driver Epson contro stampante finta (guasti)", TestFintoEpson.Esegui);
     Verifica.Esegui("Revisione v0.41 (stampe, sposta conto, asporto, descrizioni)", TestRevisione41.Esegui);
+    Verifica.Esegui("Revisione v0.42 (documento in corso, numero RT, coda stampe, uscite)", TestRevisione42.Esegui);
 }
 
 // test di carico (serata piena simulata): solo su richiesta, flusso "Test di carico" su GitHub

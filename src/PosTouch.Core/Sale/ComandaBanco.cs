@@ -45,10 +45,23 @@ namespace PosTouch.Core.Sale
         public int Prepara(IEnumerable<RigaScontrino> righe)
         {
             var st = Stampe;
+            UsciteRighe.Aggiorna(righe, st);
             if (!RigheDaComandare(righe).Any(r => st.StampanteUscita(ConfigStampe.SalaBanco, r.CentroProduzioneId) != null)) return 0;
             int n = _archivio.ProssimoEliminacode();
             LogManager.Info($"COMANDA BANCO: eliminacode {n}");
             return n;
+        }
+
+        /// <summary>
+        /// Documento al banco senza numero (nessuna comanda esce): avvisi per gli articoli con un'uscita cancellata,
+        /// che altrimenti non arriverebbero in cucina senza che nessuno lo sappia.
+        /// </summary>
+        public List<string> AvvisiSenzaNumero(IEnumerable<RigaScontrino> righe)
+        {
+            if (!Attiva) return new List<string>();
+            var st = Stampe;
+            UsciteRighe.Aggiorna(righe, st);
+            return UsciteRighe.Cancellate(RigheDaComandare(righe), st);
         }
 
         /// <summary>Il numero va in appendice allo scontrino (false = su ticket della termica).</summary>
@@ -69,6 +82,7 @@ namespace PosTouch.Core.Sale
                 var imp = _impostazioni();
                 var st = Stampe;
                 var cfg = imp.Sale;
+                UsciteRighe.Aggiorna(righe, st);
                 var daComandare = RigheDaComandare(righe);
                 if (daComandare.Count == 0) return avvisi;
 
@@ -80,7 +94,13 @@ namespace PosTouch.Core.Sale
                 {
                     string nome = st.NomeUscita(g.Key);
                     var par = st.StampanteUscita(ConfigStampe.SalaBanco, g.Key);
-                    if (par == null && st.UscitaCancellata(g.Key)) { LogManager.Warning($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} inesistente (articolo con uscita cancellata), non stampata"); continue; }
+                    if (par == null && st.UscitaCancellata(g.Key))
+                    {
+                        // prima solo nel log: vendita al banco già pagata e la cucina non sapeva niente
+                        LogManager.Warning($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} inesistente (articolo con uscita cancellata), non stampata");
+                        avvisi.AddRange(UsciteRighe.Cancellate(g, st));
+                        continue;
+                    }
                     if (par == null) { LogManager.Info($"COMANDA BANCO N° {eliminacode:D3}: uscita {nome} senza stampante (non si stampa per scelta)"); continue; }
                     Dictionary<string, List<RigaScontrino>> altri = cfg.StampaRiepilogoAltriCentri ? st.AltriPer(g.Key, gruppi) : null;
                     var dati = new DatiComanda

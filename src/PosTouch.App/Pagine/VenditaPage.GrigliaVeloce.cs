@@ -49,10 +49,11 @@ namespace PosTouch.App.Pagine
             var versione = (ContestoCassa.Catalogo.Versione, ContestoCassa.VersioneImpostazioni, Carrello.Listino);
             var id = articoli.Select(a => a.Id).ToArray();
             if (versione == _versioneMostrataVeloce && id.AsSpan().SequenceEqual(_idMostrati)) { _scorriVeloceInCima = false; return; }
-            _versioneMostrataVeloce = versione;
-            _idMostrati = id;
             int listino = Carrello.Listino;
             _articoliVeloci.Ricarica(articoli.Select(a => new TastoVeloce(a, listino)));   // i tasti già costruiti si ricollegano ai cartellini nuovi
+            // segnati DOPO la ricarica: se fallisce, al prossimo giro si riprova (prima la griglia restava vecchia)
+            _versioneMostrataVeloce = versione;
+            _idMostrati = id;
             if (_scorriVeloceInCima && articoli.Count > 0)
             {
                 _scorriVeloceInCima = false;

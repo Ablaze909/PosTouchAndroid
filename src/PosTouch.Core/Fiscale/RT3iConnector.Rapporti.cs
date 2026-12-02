@@ -241,12 +241,17 @@ namespace PosTouch.Core.Fiscale
         /// Comando 84F: Legge numero azzeramento e numero scontrino corrente dall'RT.
         /// Risposta: "00360027@@" dove 0036=azzeramento, 0027=scontrino
         /// </summary>
-        public async Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviRTAsync()
+        public Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviRTAsync() => LeggiProgressiviAsync(TIMEOUT_RISPOSTA_MS);
+
+        /// <summary>Attesa breve (1,5 s): si usa a fine scontrino, subito prima di chiudere il collegamento.</summary>
+        public Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviVeloceAsync() => LeggiProgressiviAsync(Math.Min(1500, TIMEOUT_RISPOSTA_MS));
+
+        private async Task<(int Azzeramento, int Scontrino)?> LeggiProgressiviAsync(int attesaMs)
         {
             bool inviato = await SendCommandAsync("84F");
             if (!inviato) return null;
             
-            var risposta = await LeggiRispostaAsync(TIMEOUT_RISPOSTA_MS);
+            var risposta = await LeggiRispostaAsync(attesaMs);
             if (string.IsNullOrEmpty(risposta) || risposta.Length < 8)
                 return null;
             

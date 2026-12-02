@@ -25,7 +25,7 @@ namespace PosTouch.Core.Dati
         }
 
         /// <summary>Salva il conto (righe articolo e sconto) in un'unica transazione. Restituisce l'Id.</summary>
-        public long SalvaConto(IList<RigaScontrino> righe, int numero, DateTime quando, bool stampato)
+        public long SalvaConto(IList<RigaScontrino> righe, int numero, DateTime quando, bool stampato, string riferimento = null)
         {
             var valide = new List<RigaScontrino>();
             foreach (var r in righe) if (r.ContaNelTotale || r.Tipo == TipoRiga.Gusto) valide.Add(r);
@@ -42,8 +42,9 @@ namespace PosTouch.Core.Dati
                     using (var cmd = c.CreateCommand())
                     {
                         cmd.Transaction = tx;
-                        cmd.CommandText = @"INSERT INTO Conti (DataOra, TotaleCentesimi, NumeroProgressivo, Stampato, OperatoreId, OperatoreNome)
-                                            VALUES ($d, $t, $n, $s, $op, $opNome); SELECT last_insert_rowid();";
+                        cmd.CommandText = @"INSERT INTO Conti (DataOra, TotaleCentesimi, NumeroProgressivo, Stampato, OperatoreId, OperatoreNome, Riferimento)
+                                            VALUES ($d, $t, $n, $s, $op, $opNome, $rif); SELECT last_insert_rowid();";
+                        cmd.Parameters.AddWithValue("$rif", riferimento ?? "");
                         var (opId, opNome) = OperatoreDi(0, null);
                         cmd.Parameters.AddWithValue("$op", opId);
                         cmd.Parameters.AddWithValue("$opNome", opNome);

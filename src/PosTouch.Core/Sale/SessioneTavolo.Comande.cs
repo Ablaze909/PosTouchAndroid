@@ -21,6 +21,8 @@ namespace PosTouch.Core.Sale
             righe ??= Carrello.Righe;
             var stampe = new List<JobStampa>();
             bool primaComanda = !righe.Any(r => r.Tipo == TipoRiga.Prodotto && r.Comandata);
+            if (UsciteRighe.Aggiorna(righe, Stampe) is int corrette && corrette > 0)
+                LogManager.Info($"COMANDA {Titolo}: {corrette} righe con uscita cancellata riprese dall'articolo");
             var nuove = righe.Where(r => r.Tipo == TipoRiga.Prodotto && !r.Comandata && r.CentroProduzioneId > 0).ToList();
             var senzaCentro = righe.Where(r => r.Tipo == TipoRiga.Prodotto && !r.Comandata && r.CentroProduzioneId <= 0).ToList();
 
@@ -48,7 +50,7 @@ namespace PosTouch.Core.Sale
                     string elenco = string.Join("\n", g.Select(r => $"• {r.Quantita:0.###} x {r.Descrizione}"));
                     esito.Avvisi.Add(chiusura
                         ? $"{nomeCentro} non esiste più: comanda NON stampata.\nIl tavolo è chiuso: AVVISA A VOCE il reparto:\n{elenco}"
-                        : $"{nomeCentro} non esiste più: comanda NON stampata, gli articoli restano da comandare:\n{elenco}\nControlla l'uscita di questi articoli o della loro categoria.");
+                        : $"{nomeCentro} non esiste più: comanda NON stampata, gli articoli restano da comandare:\n{elenco}\nCorreggi l'uscita di questi articoli (o della loro categoria): partono alla prossima uscita dal tavolo.");
                     LogManager.Warning($"COMANDA {Titolo}: {nomeCentro} inesistente, {g.Count()} righe non inviate" + (chiusura ? " (tavolo pagato)" : ""));
                     if (!chiusura) nonInviate.AddRange(g);
                     continue;

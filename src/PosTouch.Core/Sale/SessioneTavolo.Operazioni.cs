@@ -45,6 +45,8 @@ namespace PosTouch.Core.Sale
             if (conSconto > 1) throw new InvalidOperationException("Più di un tavolo ha lo sconto: togli lo sconto dagli altri tavoli prima di unirli, poi rifallo sul tavolo unito.");
             // sconto in percentuale: unito, si ricalcolerebbe anche sugli articoli degli altri tavoli (es. −4 € diventava −10 €)
             // → resta lo stesso importo, come sconto a valore
+            var scontoMio = Carrello.Sconto;
+            (int? pc, string descr) scontoPrima = (scontoMio?.ScontoPercentualeCent, scontoMio?.Descrizione);
             if (Carrello.Sconto is { ScontoPercentualeCent: int pcMio } mio)
             {
                 mio.ScontoPercentualeCent = null;
@@ -84,7 +86,18 @@ namespace PosTouch.Core.Sale
             }
             // lista unita calcolata PRIMA di toccare l'archivio: se qualcosa va storto non si perde niente
             var unite = UnioneTavoli.Unisci(perTavolo, Carrello.SeparatoriPortate);
-            _archivio.UnisciTavoli(Tavolo.Id, ids);
+            try { _archivio.UnisciTavoli(Tavolo.Id, ids); }
+            catch
+            {
+                // unione non fatta: lo sconto del tavolo torna in percentuale com'era (prima restava trasformato in euro)
+                if (scontoMio != null && scontoPrima.pc.HasValue)
+                {
+                    scontoMio.ScontoPercentualeCent = scontoPrima.pc;
+                    scontoMio.Descrizione = scontoPrima.descr;
+                    try { SalvaBozza(); } catch (Exception ex) { LogManager.Warning($"UNISCI annullata: sconto non risalvato: {ex.Message}"); }
+                }
+                throw;
+            }
             // portata corrente = quella del tavolo più indietro: così nessun VAI resta da fare, e i piatti
             // dell'altro tavolo già partiti (VaiPartito) non vengono rimandati in cucina
             Tavolo.PortataCorrente = portataMinima;

@@ -130,6 +130,7 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "TavoliAperti", "UltimoVai", "TEXT DEFAULT ''");
                 AggiungiColonna(c, "TavoliAperti", "FinePasto", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "TavoliAperti", "DocumentoEmesso", "TEXT NOT NULL DEFAULT ''");
+                AggiungiColonna(c, "TavoliAperti", "DocumentoInCorso", "TEXT NOT NULL DEFAULT ''");
                 AggiungiColonna(c, "RigheTavolo", "VariantiTesto", "TEXT");
                 AggiungiColonna(c, "RigheTavolo", "DescrizioneLunga", "TEXT");
                 AggiungiColonna(c, "RigheTavolo", "InStorno", "INTEGER NOT NULL DEFAULT 0");
@@ -138,6 +139,19 @@ namespace PosTouch.Core.Sale
                 AggiungiColonna(c, "CodaStampa", "NumeroTavolo", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "ControlloStato", "INTEGER NOT NULL DEFAULT 0");
                 AggiungiColonna(c, "CodaStampa", "Ristampa", "INTEGER NOT NULL DEFAULT 0");
+                AggiungiColonna(c, "CodaStampa", "InInvio", "INTEGER NOT NULL DEFAULT 0");
+                // stampe che stavano uscendo quando l'app si è chiusa (o è saltata la corrente): forse già uscite,
+                // quindi escono di nuovo con la scritta RISTAMPA (prima uscivano identiche e la cucina preparava due volte)
+                using (var r = c.CreateCommand())
+                {
+                    r.CommandText = "UPDATE CodaStampa SET Ristampa = 1, InInvio = 0 WHERE InInvio = 1";
+                    int n = r.ExecuteNonQuery();
+                    if (n > 0) LogManager.Warning($"Coda stampe: {n} stampe interrotte alla chiusura dell'app, usciranno come RISTAMPA");
+                    // stampe di più di 3 giorni fa: non escono più da sole né con RIPROVA TUTTO, e venivano rilette di continuo
+                    r.CommandText = "DELETE FROM CodaStampa WHERE DataCreazione < datetime('now','localtime','-3 days')";
+                    int vecchie = r.ExecuteNonQuery();
+                    if (vecchie > 0) LogManager.Info($"Coda stampe: tolte {vecchie} stampe di più di 3 giorni fa");
+                }
                 CreaSchemaAsporto(c);
                 CreaSchemaSospesi(c);
                 Esegui(c, null, @"CREATE TABLE IF NOT EXISTS DeviazioniStampa (
@@ -243,10 +257,10 @@ namespace PosTouch.Core.Sale
         /// <param name="storniPendenti">Righe comandate tolte ma non ancora stornate in stampa: salvate a parte (InStorno=1),
         /// così uno storno non si perde se l'app viene chiusa prima di uscire dal tavolo.</param>
         public void Salva(TavoloAperto t, IList<RigaScontrino> righe, IEnumerable<JobStampa> stampe = null, IEnumerable<StornoRegistrato> storni = null,
-                          bool liberaSeVuoto = false, IEnumerable<RigaScontrino> storniPendenti = null)
+                          bool liberaSeVuoto = false, IEnumerable<RigaScontrino> storniPendenti = null, bool sicuro = false)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            try { SalvaInterno(t, righe, stampe, storni, liberaSeVuoto, storniPendenti); }
+            try { SalvaInterno(t, righe, stampe, storni, liberaSeVuoto, storniPendenti, sicuro); }
             finally
             {
                 if (sw.ElapsedMilliseconds > 100)
@@ -255,10 +269,9 @@ namespace PosTouch.Core.Sale
         }
 
         private void SalvaInterno(TavoloAperto t, IList<RigaScontrino> righe, IEnumerable<JobStampa> stampe, IEnumerable<StornoRegistrato> storni,
-                                  bool liberaSeVuoto, IEnumerable<RigaScontrino> storniPendenti)
+                                  bool liberaSeVuoto, IEnumerable<RigaScontrino> storniPendenti, bool sicuro)
         {
-            // tavolo che si libera (pagato o vuoto) o ordine asporto pagato: salvataggio sicuro
-            bool sicuro = t.PagatoOra || (liberaSeVuoto && (righe == null || !righe.Any(r => r.Tipo == TipoRiga.Prodotto)));
+            // sicuro solo per il tavolo PAGATO che si chiude (lo chiede ChiudiPagato): uscire da un tavolo vuoto resta veloce
             lock (_lock)
             {
                 using var c = Apri(sicuro);

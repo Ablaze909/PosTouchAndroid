@@ -101,6 +101,9 @@ namespace PosTouch.Core.Sale
                 using var tx = c.BeginTransaction();
                 try
                 {
+                    foreach (long id in new[] { destinazioneId }.Concat(sorgenti))
+                        if (NomeConDocumento(c, tx, id) is string n)
+                            throw new InvalidOperationException($"Il tavolo {n} ha già uno scontrino o un conto USCITO (o forse uscito) ma non è chiuso.\n\nAprilo e chiudilo prima di unirlo.");
                     foreach (long id in sorgenti)
                     {
                         if (id == destinazioneId) continue;

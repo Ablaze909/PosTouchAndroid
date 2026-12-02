@@ -36,6 +36,10 @@ namespace PosTouch.Core.Sale
         public event Action<JobStampa> StampaInErrore;
         /// <summary>Cambiato il numero di stampe in errore.</summary>
         public event Action<int> Cambiato;
+        /// <summary>Il ciclo delle stampe fallisce di continuo (archivio rovinato o pieno): le comande non escono. Una volta.</summary>
+        public event Action<string> CicloBloccato;
+        private int _giriFalliti;
+        private const int GiriFallitiPerAvviso = 3;
 
         public SpoolerComande(ArchivioTavoli archivio) { _archivio = archivio; }
 
@@ -94,11 +98,15 @@ namespace PosTouch.Core.Sale
                     bool anche = ora - Interlocked.Read(ref _ultimoGiroErrori) >= (long)IntervalloErrori.TotalMilliseconds;
                     if (anche) Interlocked.Exchange(ref _ultimoGiroErrori, ora);
                     _codaVuota = await GiroAsync(anche);
+                    _giriFalliti = 0;
                 }
                 catch (Exception ex)
                 {
                     _codaVuota = false;
                     LogManager.Error($"SPOOLER: errore imprevisto: {ex.Message}");
+                    // prima solo nel log: con la coda rovinata le comande non uscivano e nessuno lo sapeva
+                    if (++_giriFalliti == GiriFallitiPerAvviso)
+                        try { CicloBloccato?.Invoke(ex.Message); } catch { }
                 }
                 // coda vuota: niente letture del database ogni 5 s (una stampa nuova sveglia subito il ciclo)
                 await _sveglia.WaitAsync(TimeSpan.FromSeconds(_codaVuota ? 30 : 5));
@@ -235,6 +243,8 @@ namespace PosTouch.Core.Sale
             {
                 string errore;
                 bool inParte = false;
+                try { _archivio.SegnaInInvio(job.Id); }
+                catch (Exception ex) { LogManager.Warning($"SPOOLER: segno 'in invio' non scritto ({ex.Message}): si stampa lo stesso"); }
                 try { (errore, inParte) = await AccessoStampanti.InviaConEsitoAsync(job.IP, job.Porta, job.Ristampa ? ConRistampa(job.Dati) : job.Dati, TimeSpan.FromSeconds(15), job.ControlloStato); }
                 catch (Exception ex) { errore = PosTouch.Core.Diagnostica.ErroriRete.Testo(ex); }
 

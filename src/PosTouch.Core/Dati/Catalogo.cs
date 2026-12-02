@@ -96,8 +96,10 @@ namespace PosTouch.Core.Dati
         public Prodotto CercaCodiceBilancia(string codice5)
         {
             if (string.IsNullOrWhiteSpace(codice5)) return null;
-            return _prodotti.FirstOrDefault(p => Vendibile(p) && p.IsCodiceBilancia && (p.Barcode == codice5 || p.Codice == codice5))
-                ?? _prodotti.FirstOrDefault(p => Vendibile(p) && (p.Barcode == codice5 || p.Codice == codice5));
+            // dal PC i codici arrivano con spazi in coda (come per l'indice dei barcode)
+            bool Uguale(Prodotto p) => p.Barcode?.Trim() == codice5 || p.Codice?.Trim() == codice5;
+            return _prodotti.FirstOrDefault(p => Vendibile(p) && p.IsCodiceBilancia && Uguale(p))
+                ?? _prodotti.FirstOrDefault(p => Vendibile(p) && Uguale(p));
         }
 
         public Prodotto CercaBarcode(string codice) => CercaBarcodeConQuantita(codice).prodotto;

@@ -98,9 +98,10 @@ namespace PosTouch.Core.Sale
                    ("$tel", a.Telefono ?? ""), ("$ind", a.Indirizzo ?? ""), ("$det", a.Dettagli ?? ""), ("$nc", a.NotaCliente ?? ""),
                    ("$no", a.NotaOrdine ?? ""), ("$comp", a.Completo ? 1 : 0), ("$t", t.Id));
             // diventato RITIRO: nessun fattorino (prima l'affido restava e il ritiro finiva tra i "da incassare" del fattorino)
-            if (!a.Consegna && a.AffidatoId > 0)
+            // (anche se in memoria non c'è: l'affido può essere stato scritto dopo che il tavolo è stato aperto)
+            if (!a.Consegna)
             {
-                Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=0, AspAffidatoNome='' WHERE Id=$t", ("$t", t.Id));
+                Esegui(c, tx, "UPDATE TavoliAperti SET AspAffidatoId=0, AspAffidatoNome='' WHERE Id=$t AND AspAffidatoId<>0", ("$t", t.Id));
                 a.AffidatoId = 0; a.AffidatoNome = "";
             }
             // un'aggiunta non è un ordine nuovo: niente seconda riga nel registro (né un posto in più nella fascia)

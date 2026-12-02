@@ -94,7 +94,7 @@ namespace PosTouch.App.Pagine
             if (scelta == 4 && affida)
             {
                 if (!await MessaggioBox.Domanda("TOGLI AFFIDO", $"La consegna N° {v.Numero} non è più affidata a {a.AffidatoNome.ToUpperInvariant()}.\n\nContinuare?")) return;
-                try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, ""); }
+                try { await Task.Run(() => ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, "")); }
                 catch (Exception ex) { await MessaggioBox.Errore("AFFIDO", ex.Message); }
                 RinfrescaAsporto();
                 return;
@@ -142,7 +142,7 @@ namespace PosTouch.App.Pagine
             var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(i soldi li prende lui: scontrino al rientro)");
             if (f == null) return;
             string errore = null;
-            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, f.Id, f.Nome)); }
             catch (Exception ex)
             {
                 PosTouch.Core.Diagnostica.LogManager.Error($"Affida consegna: {ex}");
@@ -181,7 +181,7 @@ namespace PosTouch.App.Pagine
             if (k == voci.Count - 2) { await AggiuntaAsync(v); return; }
             if (k == 0)
             {
-                try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId); }
+                try { await Task.Run(() => ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId)); }
                 catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", ex.Message); return; }
                 RinfrescaAsporto();
                 return;
@@ -218,13 +218,8 @@ namespace PosTouch.App.Pagine
                         Completo = true, AggiuntaDi = o.TavoloId
                     });
                     s.CreatoOra = true;   // pagata subito, con l'ordine non ancora uscito = anticipo anche lei
-                    // già partita con un fattorino: l'aggiunta resta sua (porterà anche la differenza).
-                    // Solo se l'ordine è davvero uscito: tornato "da fare" non ha più un fattorino
-                    if (o.Consegna && o.Evaso && o.FattorinoId > 0 && !o.DaFattorino)
-                    {
-                        ContestoCassa.Tavoli.AffidaOrdine(s.Tavolo.Id, o.FattorinoId, o.Fattorino);
-                        s.Tavolo.Asporto.AffidatoId = o.FattorinoId; s.Tavolo.Asporto.AffidatoNome = o.Fattorino ?? "";
-                    }
+                    // l'aggiunta si fa solo su un ordine NON ancora uscito (menu dei PAGATI): non eredita mai un fattorino.
+                    // Ordine già uscito o consegnato: dagli EVASI c'è 🆕 NUOVO ORDINE STESSO CLIENTE
                 }
                 catch (Exception ex) { await MessaggioBox.Errore("AGGIUNTA", $"Impossibile aprire l'aggiunta:\n{ex.Message}"); return; }
                 PosTouch.Core.Diagnostica.LogManager.Info($"Aggiunta all'ordine pagato N° {o.Numero} (registro {o.TavoloId})");
@@ -241,11 +236,20 @@ namespace PosTouch.App.Pagine
             bool puoTornare = v.Registro != null && !v.Registro.DaFattorino;
             var voci = new List<string> { "📋 VEDI ORDINE" };
             if (puoTornare) voci.Add(v.Consegna ? "↩ NON CONSEGNATA (torna da fare)" : "↩ NON RITIRATO (torna da fare)");
+            bool nuovo = v.Registro != null;
+            if (nuovo) voci.Add("🆕 NUOVO ORDINE STESSO CLIENTE");
             int k = await SceltaBox.Testi($"{(v.Consegna ? "🛵 CONSEGNA" : "🚶 RITIRO")} N° {v.Numero}  ·  ✓ EVASO\n{v.Nome.ToUpperInvariant()}", voci, 1);
             if (k == 0) { await AnteprimaAsportoAsync(v); return; }
+            if (nuovo && k == voci.Count - 1)
+            {
+                // ordine già uscito: niente aggiunta (soldi e fattorini di due consegne diverse), ma un ordine nuovo già compilato
+                var o = v.Registro;
+                await NuovoAsportoAsync(o.Consegna, new DatiAsporto { Consegna = o.Consegna, Nome = o.Nome, Indirizzo = o.Indirizzo, Telefono = o.Telefono });
+                return;
+            }
             if (k != 1) return;
             if (!await MessaggioBox.Domanda("↩ TORNA DA FARE", $"L'ordine N° {v.Numero} torna nell'elenco come PAGATO da far uscire.\n\nContinuare?")) return;
-            try { ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId, false); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.SegnaEvaso(v.TavoloId, false)); }
             catch (Exception ex) { await MessaggioBox.Errore("ASPORTO", ex.Message); return; }
             RinfrescaAsporto();
         }
@@ -259,7 +263,7 @@ namespace PosTouch.App.Pagine
             if (k == 1) { await ApriAsportoAsync(v.Numero); return; }
             if (k != 2) return;
             if (!await MessaggioBox.Domanda("↩ NON PARTITA", $"La consegna N° {v.Numero} non è più affidata a {v.Fattorino.ToUpperInvariant()} e torna tra quelle da fare.\n\nContinuare?")) return;
-            try { ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, ""); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.AffidaOrdine(v.TavoloId, 0, "")); }
             catch (Exception ex) { await MessaggioBox.Errore("AFFIDO", ex.Message); return; }
             RinfrescaAsporto();
         }
@@ -270,7 +274,7 @@ namespace PosTouch.App.Pagine
             var f = await VenditaPage.ScegliFattorinoAsync($"🛵 A CHI AFFIDI LA CONSEGNA N° {v.Numero}?\n{v.Nome.ToUpperInvariant()}\n(già pagata: il fattorino NON chiede soldi)");
             if (f == null) return;
             // già pagata: il fattorino non porta soldi → niente sospesi, e la consegna è uscita (va tra gli ✓ EVASI)
-            try { ContestoCassa.Tavoli.AffidaPagatoEUscito(v.TavoloId, f.Id, f.Nome); }
+            try { await Task.Run(() => ContestoCassa.Tavoli.AffidaPagatoEUscito(v.TavoloId, f.Id, f.Nome)); }
             catch (Exception ex) { await MessaggioBox.Errore("AFFIDA", $"Consegna NON affidata:\n{ex.Message}"); return; }
             string errore = null;
             var o = v.Registro;
@@ -311,14 +315,15 @@ namespace PosTouch.App.Pagine
         /// ＋ NUOVO: con il cliente all'inizio si apre subito la maschera (annullata = nessun ordine, nessun numero usato);
         /// con il cliente a fine ordine si va diretti alla vendita e la maschera arriva alla porta.
         /// </summary>
-        private async Task NuovoAsportoAsync(bool consegna)
+        /// <param name="cliente">NUOVO ORDINE STESSO CLIENTE: nome, indirizzo e telefono già scritti (la maschera si apre sempre)</param>
+        private async Task NuovoAsportoAsync(bool consegna, DatiAsporto cliente = null)
         {
             if (_apertura) return;
             _apertura = true;
             try
             {
-                var dati = new DatiAsporto { Consegna = consegna };
-                if (!CfgAsporto.ClienteAFineOrdine)
+                var dati = cliente ?? new DatiAsporto { Consegna = consegna };
+                if (!CfgAsporto.ClienteAFineOrdine || cliente != null)
                 {
                     dati = await AsportoBox.Chiedi(dati, 0);
                     if (dati == null) return;

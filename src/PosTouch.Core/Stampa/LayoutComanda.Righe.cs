@@ -25,7 +25,9 @@ namespace PosTouch.Core.Stampa
                 if (t.StartsWith("*"))
                 {
                     int rientroNota = Math.Max(0, colonne - 1);
-                    foreach (var riga in ACapo($" *** {t.Substring(1).Trim()} *** ", L - rientroNota - 2, L - rientroNota - 2))
+                    string nota = EscPos.Sanitizza(t.Substring(1).Replace('\n', ' ').Trim());
+                    if (nota.Length == 0) continue;   // nota fatta solo di simboli tolti in stampa: niente "***  ***" vuoto
+                    foreach (var riga in ACapo($" *** {nota} *** ", L - rientroNota - 2, L - rientroNota - 2))
                         p.Grassetto(true).Testo(new string(' ', rientroNota), false).Inverso(true).Testo(riga, false).Inverso(false).Grassetto(false).Testo("");
                 }
                 else
@@ -125,8 +127,9 @@ namespace PosTouch.Core.Stampa
         {
             int spazio = L / EscPos.LarghezzaStile(stile);
             nome = EscPos.Sanitizza(nome ?? "");
-            if (nome.Length > spazio) nome = nome.Substring(0, spazio);   // mai a capo: nome lungo nei caratteri larghi
-            int trattini = Math.Clamp((spazio - nome.Length) / 2, 0, 9);
+            // mai a capo, e almeno un trattino per lato (senza, "SEGUE 2" da solo non si capiva che era un separatore)
+            if (nome.Length > spazio - 2) nome = nome.Substring(0, Math.Max(0, spazio - 2)).TrimEnd();
+            int trattini = Math.Clamp((spazio - nome.Length) / 2, 1, 9);
             var t = new string('-', trattini);
             return t + nome + t;
         }
