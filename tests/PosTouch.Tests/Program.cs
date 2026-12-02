@@ -23,11 +23,11 @@ if (Environment.GetEnvironmentVariable("POSTOUCH_TEST_DB") != "0")
     Verifica.Esegui("Emissione scontrino (registratore finto)", TestVendita.Esegui);
     Verifica.Esegui("Driver 3i contro registratore finto (guasti)", TestFinto3i.Esegui);
     Verifica.Esegui("Driver Epson contro stampante finta (guasti)", TestFintoEpson.Esegui);
+    Verifica.Esegui("Revisione v0.41 (stampe, sposta conto, asporto, descrizioni)", TestRevisione41.Esegui);
 }
 
 // test di carico (serata piena simulata): solo su richiesta, flusso "Test di carico" su GitHub
 if (Environment.GetEnvironmentVariable("POSTOUCH_CARICO") == "1")
-    Verifica.Esegui("Revisione v0.41 (stampe, sposta conto, asporto, descrizioni)", TestRevisione41.Esegui);
     Verifica.Esegui("Carico: serata piena con asporto", TestCarico.Esegui);
 
 Console.WriteLine($"\n{Verifica.Totale - Verifica.Errori}/{Verifica.Totale} controlli superati, {Verifica.Errori} errori");
