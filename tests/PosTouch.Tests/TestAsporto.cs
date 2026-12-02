@@ -64,6 +64,11 @@ namespace PosTouch.Tests
             Ok(tg.Contains("1  PIZZA 2 GUSTI") && tg.Contains("      + BUFALA") && !tg.Contains("       + BUFALA"), "varianti rientrate sotto il nome dell'articolo");
             var sep = LayoutComanda.ProvaStili(8, 5, 4);
             Ok(sep.Length > 200, "test stili: si costruisce");
+            var lunga = new DatiComanda { NomeCentro = "PIZZERIA", NomeTavolo = "TAVOLO 5", NomeSala = "SALA", Quando = giorno.AddHours(20),
+                Righe = new List<RigaScontrino> { new RigaScontrino { Tipo = TipoRiga.Prodotto, Descrizione = "PROSCIUTTO E FUNGHI PICCANTE", Quantita = 1, CentroProduzioneId = 1 } } };
+            string tl = System.Text.Encoding.Latin1.GetString(LayoutComanda.Comanda(lunga, 8, 4, 0, false, 5));
+            Ok(tl.Contains("1  PROSCIUTTO E FUNGHI\n") && tl.Contains("\n   PICCANTE\n"), "nome lungo: a capo a parola intera, seconda riga sotto il nome");
+            Uguale("PROSCIUTTOCOTTO|ALFORNO", string.Join("|", LayoutComanda.ACapo("PROSCIUTTOCOTTOALFORNO", 15, 15)), "parola più lunga della riga: spezzata");
             Ok(LayoutComanda.RigaSeparatore("SEGUE 2", 4).Length * 2 <= 48 && LayoutComanda.RigaSeparatore("SEGUE", 4) == "---------SEGUE---------",
                "SEGUE 2 sta su una riga (niente trattino a capo), SEGUE resta con 9 trattini");
             Ok(testo.Contains("ORE 20:15") && testo.Contains("ESPOSITO MARIO") && testo.Contains("Via Roma 12") && testo.Contains("Tel. 333 1234567") && testo.Contains("pizze tagliate"),

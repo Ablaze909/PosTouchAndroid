@@ -64,8 +64,21 @@ namespace PosTouch.Core.Stampa
             {
                 var t = parte.Trim();
                 if (t.Length == 0) continue;
-                if (t.StartsWith("*")) p.Grassetto(true).Testo(new string(' ', Math.Max(0, colonne - 1)), false).Inverso(true).Testo($" *** {t.Substring(1).Trim()} *** ", false).Inverso(false).Grassetto(false).Testo("");
-                else p.Stile(stileVariante).Testo(new string(' ', Math.Max(1, colonne / EscPos.LarghezzaStile(stileVariante))) + t).ResetStile();
+                if (t.StartsWith("*"))
+                {
+                    int rientroNota = Math.Max(0, colonne - 1);
+                    foreach (var riga in ACapo($" *** {t.Substring(1).Trim()} *** ", L - rientroNota - 2, L - rientroNota - 2))
+                        p.Grassetto(true).Testo(new string(' ', rientroNota), false).Inverso(true).Testo(riga, false).Inverso(false).Grassetto(false).Testo("");
+                }
+                else
+                {
+                    int larghezza = L / EscPos.LarghezzaStile(stileVariante);
+                    int rientro = Math.Min(larghezza / 2, Math.Max(1, colonne / EscPos.LarghezzaStile(stileVariante)));
+                    var spazi = new string(' ', rientro);
+                    p.Stile(stileVariante);
+                    foreach (var riga in ACapo(t, larghezza - rientro, larghezza - rientro)) p.Testo(spazi + riga);
+                    p.ResetStile();
+                }
             }
         }
 
@@ -73,7 +86,17 @@ namespace PosTouch.Core.Stampa
         private static void Articolo(EscPos p, RigaScontrino r, string prefisso, int stileProdotto, int stileVariante)
         {
             string testa = $"{prefisso}{Qta(r)}  ";
-            p.Stile(stileProdotto).Testo(testa + r.Descrizione).ResetStile();
+            // a capo a parola intera e seconda riga sotto il nome (la stampante da sola tagliava a metà parola e ripartiva dal bordo)
+            int larghezza = L / EscPos.LarghezzaStile(stileProdotto);
+            int rientro = Math.Min(testa.Length, larghezza / 2);
+            p.Stile(stileProdotto);
+            bool prima = true;
+            foreach (var riga in ACapo(r.Descrizione ?? "", larghezza - testa.Length, larghezza - rientro))
+            {
+                p.Testo((prima ? testa : new string(' ', rientro)) + riga);
+                prima = false;
+            }
+            p.ResetStile();
             Varianti(p, r, stileVariante, Math.Min(L / 2, testa.Length * EscPos.LarghezzaStile(stileProdotto)));
         }
 
@@ -97,6 +120,31 @@ namespace PosTouch.Core.Stampa
             p.Stile(stileSeparatore).Centro().Testo(RigaSeparatore("SEGUE 2", stileSeparatore)).ResetStile().Sinistra();
             Articolo(p, new RigaScontrino { Descrizione = "TIRAMISU'", Quantita = 2 }, "", stileProdotto, stileVariante);
             return p.Byte();
+        }
+
+        /// <summary>Divide un testo in righe a parola intera (le parole più lunghe della riga si spezzano).</summary>
+        public static List<string> ACapo(string testo, int primaRiga, int altreRighe)
+        {
+            var righe = new List<string>();
+            var corrente = new System.Text.StringBuilder();
+            int max = Math.Max(4, primaRiga);
+            foreach (var parola0 in (testo ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parola = parola0;
+                while (true)
+                {
+                    int serve = corrente.Length == 0 ? parola.Length : corrente.Length + 1 + parola.Length;
+                    if (serve <= max) { if (corrente.Length > 0) corrente.Append(' '); corrente.Append(parola); break; }
+                    if (corrente.Length > 0) { righe.Add(corrente.ToString()); corrente.Clear(); max = Math.Max(4, altreRighe); continue; }
+                    righe.Add(parola.Substring(0, max)); parola = parola.Substring(max); max = Math.Max(4, altreRighe);   // parola più lunga della riga
+                    if (parola.Length == 0) break;
+                }
+            }
+            if (corrente.Length > 0 || righe.Count == 0) righe.Add(corrente.ToString());
+            // spazi iniziali/finali voluti (es. " *** NOTA *** ") restano sulla prima e sull'ultima riga
+            if (testo != null && testo.StartsWith(" ") && righe.Count > 0) righe[0] = " " + righe[0];
+            if (testo != null && testo.EndsWith(" ") && righe.Count > 0) righe[^1] = righe[^1] + " ";
+            return righe;
         }
 
         /// <summary>---------SEGUE 2--------- : trattini (al massimo 9 per lato) quanti ne stanno su una riga nello stile scelto.</summary>
