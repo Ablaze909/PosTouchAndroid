@@ -29,7 +29,10 @@ namespace PosTouch.Core.Sale
         private long _ultimoGiroErrori = long.MinValue / 2;   // Environment.TickCount64: non salta con l'ora legale
         private int _avviato;
 
-        /// <summary>Una stampa è appena andata in errore (per l'avviso all'operatore).</summary>
+        /// <summary>
+        /// Una stampa è appena andata in errore, OPPURE una comanda nuova è finita in coda dietro una stampante già ferma
+        /// (avviso subito all'uscita dal tavolo, a ogni comanda e non solo alla prima). UltimoErrore = causa.
+        /// </summary>
         public event Action<JobStampa> StampaInErrore;
         /// <summary>Cambiato il numero di stampe in errore.</summary>
         public event Action<int> Cambiato;
@@ -103,6 +106,42 @@ namespace PosTouch.Core.Sale
         }
 
         private bool _codaVuota;
+        /// <summary>Stampe già segnalate come "in coda dietro una stampante ferma" (un avviso per stampa).</summary>
+        private readonly HashSet<long> _avvisate = new HashSet<long>();
+
+        /// <summary>
+        /// Comande nuove (mai tentate) per una stampante già ferma (la prima in coda è in errore o ha già fallito):
+        /// non verranno tentate finché la prima non esce, quindi senza questo nessuno se ne accorgerebbe.
+        /// </summary>
+        private void AvvisaNuoveSuFerme(List<JobStampa> coda)
+        {
+            var ferme = new Dictionary<string, string>();   // IP:porta → causa
+            var daAvvisare = new List<JobStampa>();
+            var presenti = new HashSet<long>();
+            var adesso = DateTime.Now;
+            foreach (var job in coda)
+            {
+                presenti.Add(job.Id);
+                string chiave = $"{job.IP}:{job.Porta}";
+                if ((job.Stato == StatoJob.Errore || job.Tentativi > 0) && adesso - job.Creato <= ScadenzaRiprovaAutomatica)
+                {
+                    if (!ferme.ContainsKey(chiave)) ferme[chiave] = job.UltimoErrore;
+                    continue;
+                }
+                if (job.Stato == StatoJob.InAttesa && job.Tentativi == 0 && ferme.TryGetValue(chiave, out var causa))
+                {
+                    lock (_statoBlocco) { if (!_avvisate.Add(job.Id)) continue; }
+                    job.UltimoErrore = causa;
+                    daAvvisare.Add(job);
+                }
+            }
+            lock (_statoBlocco) _avvisate.RemoveWhere(id => !presenti.Contains(id));
+            foreach (var j in daAvvisare)
+            {
+                LogManager.Warning($"SPOOLER ⏸ {j.Descrizione} → {j.Stampante}: in coda, stampante ferma ({ErroriStampa.Breve(j.UltimoErrore)})");
+                StampaInErrore?.Invoke(j);
+            }
+        }
         /// <summary>Già stampate ma non ancora tolte dalla coda (database non raggiungibile): mai ristampate.</summary>
         private readonly HashSet<long> _giaStampate = new HashSet<long>();
         /// <summary>Stampe in errore da più di tanto (es. dal giorno prima): solo con RIPROVA a mano, mai da sole.</summary>
@@ -131,6 +170,7 @@ namespace PosTouch.Core.Sale
         private Task<bool> GiroAsync(bool ancheInErrore)
         {
             var coda = _archivio.CodaDaStampare(true);   // sempre anche quelle in errore: servono a tenere l'ordine
+            AvvisaNuoveSuFerme(coda);
             if (coda.Count == 0)
             {
                 lock (_statoBlocco) { if (_inVolo.Count == 0) _giaStampate.Clear(); }

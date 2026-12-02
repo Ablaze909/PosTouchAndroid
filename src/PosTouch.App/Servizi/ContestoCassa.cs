@@ -154,10 +154,14 @@ namespace PosTouch.App.Servizi
             {
                 int ferme = 0;
                 try { ferme = Tavoli.CodaDaStampare(true).Count(j => j.IP == job.IP && j.Porta == job.Porta); } catch { }
-                string altre = ferme > 1 ? $"\nIn coda per questa stampante: {ferme} stampe (escono in ordine appena torna).\n" : "\n";
-                await PosTouch.App.Dialoghi.MessaggioBox.Avviso("🖨️ STAMPA NON RIUSCITA",
-                    $"{job.Descrizione}\n\nStampante {job.Stampante} ({job.IP}:{job.Porta}):\n{PosTouch.Core.Diagnostica.ErroriRete.Traduci(job.UltimoErrore)}\n" + altre +
-                    "\nLe stampe restano in CODA e vengono ritentate ogni 20 secondi (per 6 ore, poi solo a mano).\nControlla la stampante o apri 💰 FUNZIONI → CODA STAMPE (o 🖨️ CODA in Sale): RIPROVA o DEVIA.");
+                // "COMANDA Sala 2 — TAVOLO 20" → "TAVOLO 20"
+                string cosa = job.Descrizione ?? "";
+                int trattino = cosa.LastIndexOf('—');
+                if (trattino >= 0) cosa = cosa[(trattino + 1)..].Trim();
+                string inCoda = ferme > 1 ? $"{cosa}: in coda ({ferme} stampe in attesa)" : $"{cosa}: in coda";
+                bool apriCoda = await PosTouch.App.Dialoghi.MessaggioBox.AvvisoStampa($"🖨️ {job.Stampante} NON STAMPA",
+                    $"{inCoda}\n\n{PosTouch.Core.Stampa.ErroriStampa.Breve(job.UltimoErrore)}\n\nUscirà da sola quando torna.");
+                if (apriCoda) await PosTouch.App.Dialoghi.CodaStampaBox.Mostra();
             }
             finally { _avvisiStampa.Remove(chiave); }
         }

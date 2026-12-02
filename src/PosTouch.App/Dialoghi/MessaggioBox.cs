@@ -95,6 +95,9 @@ namespace PosTouch.App.Dialoghi
             return k == 0 ? true : k == 1 ? false : (bool?)null;
         }
 
+        /// <summary>Stampa ferma: OK (false) o 🖨️ CODA STAMPE (true, apre la coda per RIPROVA / DEVIA).</summary>
+        public static Task<bool> AvvisoStampa(string titolo, string messaggio) => Dialogo.Mostra(new MessaggioBox(titolo, messaggio, "⚠️", "OK", "CODA STAMPE", "#9E9E9E", "#EF6C00"));
+
         public static Task<bool> Conferma(string titolo, string messaggio) => Dialogo.Mostra(new MessaggioBox(titolo, messaggio, "⚠️", "ANNULLA", "CONFERMA", "#9E9E9E", "#D32F2F"));
     }
 }
